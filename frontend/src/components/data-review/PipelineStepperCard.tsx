@@ -22,6 +22,7 @@ interface PipelineStepperCardProps {
   onToggleHistory?: () => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  onCheckpointClick?: (feed: DataReviewFeed) => void;
 }
 
 export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
@@ -32,6 +33,7 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
   onToggleHistory,
   isCollapsed: controlledCollapsed,
   onToggleCollapse,
+  onCheckpointClick,
 }) => {
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   const isCollapsed = controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
@@ -156,11 +158,10 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
           )}
 
           <span
-            className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
-              loadedCount === feeds.length
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                : 'bg-amber-50 text-amber-800 border-amber-300'
-            }`}
+            className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${loadedCount === feeds.length
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+              : 'bg-amber-50 text-amber-800 border-amber-300'
+              }`}
           >
             {loadedCount}/{feeds.length} Feeds loaded
           </span>
@@ -190,6 +191,23 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
                   const expectedFormatted = formatDateTime(feed.expectedDate);
                   const loadedFormatted = formatDateTime(feed.loadedAt);
                   const isCurrentlyLoading = loadingFeedId === feed.id || isLoadFeedPending;
+                  const displayName =
+                    feed.name.trim().toLowerCase() === 'price master'
+                      ? 'Units of Measure'
+                      : feed.name;
+
+                  const handleCheckpointActivate = () => {
+                    if (onCheckpointClick) {
+                      onCheckpointClick(feed);
+                    }
+                  };
+
+                  const handleCheckpointKeyDown = (e: React.KeyboardEvent) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleCheckpointActivate();
+                    }
+                  };
 
                   return (
                     <div
@@ -199,36 +217,47 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
                       {/* Connecting Line to Next Step */}
                       {!isLast && (
                         <div
-                          className={`absolute top-4 left-[50%] right-[-50%] h-0.5 z-0 ${
-                            isLoaded && feeds[idx + 1]?.status === 'loaded'
-                              ? 'bg-emerald-500'
-                              : 'bg-gray-200'
-                          }`}
+                          className={`absolute top-4 left-[50%] right-[-50%] h-0.5 z-0 ${isLoaded && feeds[idx + 1]?.status === 'loaded'
+                            ? 'bg-emerald-500'
+                            : 'bg-gray-200'
+                            }`}
                         />
                       )}
 
-                      {/* Step Circle Node */}
+                      {/* Clickable Checkpoint (Circle + Label) */}
                       <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold z-10 shadow-sm transition-transform ${getNodeColor(
-                          feed.status
-                        )}`}
+                        role="button"
+                        tabIndex={0}
+                        onClick={handleCheckpointActivate}
+                        onKeyDown={handleCheckpointKeyDown}
+                        title={`Navigate to ${displayName} in Data review`}
+                        aria-label={`Navigate to ${displayName} in Data review`}
+                        className="group flex flex-col items-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 rounded-lg"
                       >
-                        {isLoaded ? (
-                          <CheckCircle2 className="w-4 h-4" />
-                        ) : feed.status === 'delayed' || feed.status === 'failed' ? (
-                          <AlertTriangle className="w-4 h-4" />
-                        ) : (
-                          <Clock className="w-4 h-4" />
-                        )}
+                        {/* Step Circle Node */}
+                        <div
+                          className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold z-10 shadow-sm transition-transform group-hover:scale-105 ${getNodeColor(
+                            feed.status
+                          )}`}
+                        >
+                          {isLoaded ? (
+                            <CheckCircle2 className="w-4 h-4" />
+                          ) : feed.status === 'delayed' || feed.status === 'failed' ? (
+                            <AlertTriangle className="w-4 h-4" />
+                          ) : (
+                            <Clock className="w-4 h-4" />
+                          )}
+                        </div>
+
+                        <div className="mt-3 flex items-center gap-1.5 mb-1">
+                          <span className="text-xs font-bold text-gray-900 leading-tight group-hover:text-primary-700 transition-colors">
+                            {displayName}
+                          </span>
+                        </div>
                       </div>
 
                       {/* Step Content */}
-                      <div className="mt-3 flex flex-col items-center w-full">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className="text-xs font-bold text-gray-900 leading-tight">
-                            {feed.name}
-                          </span>
-                        </div>
+                      <div className="flex flex-col items-center w-full">
 
                         <div className="flex items-center gap-1 mb-2">
                           <span className="text-[10px] px-1.5 py-0.2 rounded bg-gray-100 text-gray-600 uppercase font-medium tracking-wide">
@@ -248,13 +277,12 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
                           <div className="flex justify-between items-center text-left">
                             <span className="text-gray-400 font-medium">Loaded:</span>
                             <span
-                              className={`font-semibold ${
-                                isLoaded
-                                  ? 'text-emerald-700'
-                                  : feed.status === 'delayed'
+                              className={`font-semibold ${isLoaded
+                                ? 'text-emerald-700'
+                                : feed.status === 'delayed'
                                   ? 'text-red-700'
                                   : 'text-amber-700'
-                              }`}
+                                }`}
                             >
                               {loadedFormatted || (feed.status === 'delayed' ? `Delayed (+${feed.delayHours || 14}h)` : 'Pending')}
                             </span>

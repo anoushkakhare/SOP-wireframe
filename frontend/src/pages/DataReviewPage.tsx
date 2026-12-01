@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { AppShell } from '../components/layout/AppShell';
 import { PipelineStepperCard } from '../components/data-review/PipelineStepperCard';
 import { HistoryTableCard } from '../components/data-review/HistoryTableCard';
@@ -8,6 +8,7 @@ import { InnovationCard } from '../components/data-review/InnovationCard';
 import { SpecialPacksCard } from '../components/data-review/SpecialPacksCard';
 import { SignoffCard } from '../components/data-review/SignoffCard';
 import { SECTIONS, useDataReviewNavStore } from './dataReview/sections';
+import { DataReviewFeed } from '../types';
 
 import {
   useDataReviewPipeline,
@@ -21,6 +22,15 @@ export const DataReviewPage: React.FC = () => {
   const roleTitle = layoutManifest?.roleTitle || user?.roleTitle || 'Demand Planner';
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
+  // Lifted DataReviewCard view state so pipeline checkpoints can navigate directly
+  const [reviewMainTab, setReviewMainTab] = useState<'master' | 'transactional'>('master');
+  const [reviewMasterSubTab, setReviewMasterSubTab] = useState<'product' | 'customer'>('product');
+  const [reviewTxChartType, setReviewTxChartType] = useState<'bar' | 'line'>('bar');
+  const [reviewTxGroupBy, setReviewTxGroupBy] = useState<'category' | 'sop' | 'brand' | 'units'>('category');
+  const [isReviewHighlighted, setIsReviewHighlighted] = useState(false);
+  const highlightTimerRef = useRef<number | null>(null);
+  const [scrollToReviewTrigger, setScrollToReviewTrigger] = useState(0);
+
   // Track collapsed states for each section
   const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>({
     pipeline: false,
@@ -33,6 +43,64 @@ export const DataReviewPage: React.FC = () => {
 
   const toggleSectionCollapse = useCallback((id: string) => {
     setCollapsedMap((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
+
+  const handleCheckpointClick = useCallback((feed: DataReviewFeed) => {
+    const name = feed.name.trim().toLowerCase();
+
+    if (name.includes('product')) {
+      setReviewMainTab('master');
+      setReviewMasterSubTab('product');
+    } else if (name.includes('customer')) {
+      setReviewMainTab('master');
+      setReviewMasterSubTab('customer');
+    } else if (name.includes('price') || name.includes('unit')) {
+      setReviewMainTab('transactional');
+      setReviewTxChartType('bar');
+      setReviewTxGroupBy('units');
+    } else if (name.includes('actual')) {
+      setReviewMainTab('transactional');
+      setReviewTxChartType('bar');
+    } else if (name.includes('forecast')) {
+      setReviewMainTab('transactional');
+      setReviewTxChartType('line');
+    } else if (feed.type === 'master') {
+      setReviewMainTab('master');
+    } else {
+      setReviewMainTab('transactional');
+    }
+
+    // Expand Data review section if collapsed
+    setCollapsedMap((prev) => (prev['review'] ? { ...prev, review: false } : prev));
+    setScrollToReviewTrigger((c) => c + 1);
+  }, []);
+
+  useEffect(() => {
+    if (scrollToReviewTrigger === 0) return;
+
+    const rafId = requestAnimationFrame(() => {
+      const el = document.getElementById('review');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      setIsReviewHighlighted(true);
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+      highlightTimerRef.current = window.setTimeout(() => {
+        setIsReviewHighlighted(false);
+      }, 1000);
+    });
+
+    return () => cancelAnimationFrame(rafId);
+  }, [scrollToReviewTrigger]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
   }, []);
 
   // Listen for nav button clicks to auto-expand collapsed target section
@@ -127,15 +195,15 @@ export const DataReviewPage: React.FC = () => {
               onToggleHistory={() => setIsHistoryOpen((prev) => !prev)}
               isCollapsed={collapsedMap['pipeline']}
               onToggleCollapse={() => toggleSectionCollapse('pipeline')}
+              onCheckpointClick={handleCheckpointClick}
             />
 
             {/* Section 1 sub-panel: Integration status & history */}
             <div
-              className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                isHistoryOpen
-                  ? 'max-h-[2000px] opacity-100 mb-5'
-                  : 'max-h-0 opacity-0 mb-0 pointer-events-none'
-              }`}
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${isHistoryOpen
+                ? 'max-h-[2000px] opacity-100 mb-5'
+                : 'max-h-0 opacity-0 mb-0 pointer-events-none'
+                }`}
               aria-hidden={!isHistoryOpen}
             >
               <HistoryTableCard
@@ -149,11 +217,25 @@ export const DataReviewPage: React.FC = () => {
         );
       case 'review':
         return (
-          <div key="review" id="review" className="scroll-mt-[72px]">
+          <div
+            key="review"
+            id="review"
+            className={`scroll-mt-[84px] rounded-xl transition-all duration-500 ${
+              isReviewHighlighted ? 'ring-2 ring-primary-500 ring-offset-2' : ''
+            }`}
+          >
             <DataReviewCard
               orderNumber={index}
               isCollapsed={collapsedMap['review']}
               onToggleCollapse={() => toggleSectionCollapse('review')}
+              mainTab={reviewMainTab}
+              onMainTabChange={setReviewMainTab}
+              masterSubTab={reviewMasterSubTab}
+              onMasterSubTabChange={setReviewMasterSubTab}
+              txChartType={reviewTxChartType}
+              onTxChartTypeChange={setReviewTxChartType}
+              txGroupBy={reviewTxGroupBy}
+              onTxGroupByChange={setReviewTxGroupBy}
             />
           </div>
         );

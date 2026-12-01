@@ -89,12 +89,28 @@ interface DataReviewCardProps {
   orderNumber?: number;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  mainTab?: 'master' | 'transactional';
+  onMainTabChange?: (tab: 'master' | 'transactional') => void;
+  masterSubTab?: 'product' | 'customer';
+  onMasterSubTabChange?: (subTab: 'product' | 'customer') => void;
+  txChartType?: 'bar' | 'line';
+  onTxChartTypeChange?: (type: 'bar' | 'line') => void;
+  txGroupBy?: 'category' | 'sop' | 'brand' | 'units';
+  onTxGroupByChange?: (groupBy: 'category' | 'sop' | 'brand' | 'units') => void;
 }
 
 export const DataReviewCard: React.FC<DataReviewCardProps> = ({
   orderNumber = 3,
   isCollapsed: controlledCollapsed,
   onToggleCollapse,
+  mainTab: controlledMainTab,
+  onMainTabChange,
+  masterSubTab: controlledMasterSubTab,
+  onMasterSubTabChange,
+  txChartType: controlledTxChartType,
+  onTxChartTypeChange,
+  txGroupBy: controlledTxGroupBy,
+  onTxGroupByChange,
 }) => {
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   const isCardCollapsed = controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
@@ -108,10 +124,20 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
   };
 
   // 1. Top tabs: Master data | Transactional data
-  const [mainTab, setMainTab] = useState<'master' | 'transactional'>('master');
+  const [internalMainTab, setInternalMainTab] = useState<'master' | 'transactional'>('master');
+  const mainTab = controlledMainTab !== undefined ? controlledMainTab : internalMainTab;
+  const setMainTab = (tab: 'master' | 'transactional') => {
+    if (onMainTabChange) onMainTabChange(tab);
+    else setInternalMainTab(tab);
+  };
 
   // 2. Master data sub-tabs: Product hierarchy | Customer hierarchy
-  const [masterSubTab, setMasterSubTab] = useState<'product' | 'customer'>('product');
+  const [internalMasterSubTab, setInternalMasterSubTab] = useState<'product' | 'customer'>('product');
+  const masterSubTab = controlledMasterSubTab !== undefined ? controlledMasterSubTab : internalMasterSubTab;
+  const setMasterSubTab = (subTab: 'product' | 'customer') => {
+    if (onMasterSubTabChange) onMasterSubTabChange(subTab);
+    else setInternalMasterSubTab(subTab);
+  };
 
   // Segmented switches: Tree | Treemap (Default Tree)
   const [productViewType, setProductViewType] = useState<'tree' | 'treemap'>('tree');
@@ -121,9 +147,20 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
   const [customerTreemapLevel, setCustomerTreemapLevel] = useState<number>(1); // Default Customer group (1)
 
   // 3. Transactional data controls
-  const [txChartType, setTxChartType] = useState<'bar' | 'line'>('bar');
+  const [internalTxChartType, setInternalTxChartType] = useState<'bar' | 'line'>('bar');
+  const txChartType = controlledTxChartType !== undefined ? controlledTxChartType : internalTxChartType;
+  const setTxChartType = (type: 'bar' | 'line') => {
+    if (onTxChartTypeChange) onTxChartTypeChange(type);
+    else setInternalTxChartType(type);
+  };
+
   const [txMeasure, setTxMeasure] = useState<'cases' | 'units' | 'value'>('value');
-  const [txGroupBy, setTxGroupBy] = useState<'category' | 'sop' | 'brand'>('category');
+  const [internalTxGroupBy, setInternalTxGroupBy] = useState<'category' | 'sop' | 'brand' | 'units'>('category');
+  const txGroupBy = controlledTxGroupBy !== undefined ? controlledTxGroupBy : internalTxGroupBy;
+  const setTxGroupBy = (groupBy: 'category' | 'sop' | 'brand' | 'units') => {
+    if (onTxGroupByChange) onTxGroupByChange(groupBy);
+    else setInternalTxGroupBy(groupBy);
+  };
   const [txFromPeriod, setTxFromPeriod] = useState<string>('Jan 25');
   const [txToPeriod, setTxToPeriod] = useState<string>('Oct 26');
 
@@ -281,7 +318,7 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
       }
     } else {
       const gLabel =
-        txGroupBy === 'sop' ? 'S&OP group' : txGroupBy === 'brand' ? 'Brand' : 'Category';
+        txGroupBy === 'sop' ? 'S&OP group' : txGroupBy === 'brand' ? 'Brand' : txGroupBy === 'units' ? 'Units' : 'Category';
       const mLabel =
         txMeasure === 'cases' ? 'Cases' : txMeasure === 'units' ? 'Units' : 'Value';
       const cLabel = txChartType === 'bar' ? 'Stacked Bar' : 'Trend Line';
@@ -692,6 +729,7 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
                     <option value="category">Category</option>
                     <option value="sop">S&OP group</option>
                     <option value="brand">Brand</option>
+                    <option value="units">Units</option>
                   </select>
                 </div>
 
