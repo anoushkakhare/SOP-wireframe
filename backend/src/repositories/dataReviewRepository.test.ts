@@ -15,7 +15,7 @@ const expectedNames = [
   'Customer master',
   'Price master',
   'Actuals (SAP/BW)',
-  'Statistical forecast',
+  'Forecast & Planning',
 ];
 expectedNames.forEach(n => {
   if (!feedNames.includes(n)) {
@@ -140,6 +140,19 @@ if (txSop.groupBy !== 'sop' || txSop.measure !== 'cases' || txSop.groups.length 
   throw new Error('S&OP grouping with cases measure failed');
 }
 console.log('✓ Successfully tested getTransactions with seeded anomalies and groupings');
+
+// 9. Bulk fix validation on missing items
+const bulkFixed = dataReviewRepository.bulkFixValidation('missing', [
+  { id: 'mi-2', correctedValue: 'Backfilled 4,200 units' },
+]);
+if (bulkFixed.missingItems.count !== 1) {
+  throw new Error(`Expected missingItems count 1 after bulk fix, got ${bulkFixed.missingItems.count}`);
+}
+const mi2 = bulkFixed.missingItems.rows.find(r => r.id === 'mi-2');
+if (!mi2?.fixed || mi2.correctedValue !== 'Backfilled 4,200 units') {
+  throw new Error(`Expected mi-2 to be fixed by bulk fix, got ${JSON.stringify(mi2)}`);
+}
+console.log('✓ Successfully tested bulkFixValidation');
 
 console.log('All DataReviewRepository tests passed successfully!');
 

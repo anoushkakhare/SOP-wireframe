@@ -173,7 +173,7 @@ export class DataReviewRepository {
         {
           id: 'mi-2',
           feedId: '5',
-          feedName: 'Statistical forecast',
+          feedName: 'Forecast & Planning',
           description: "Missing rows: 4,200 forecast units for APG 'Quick Commerce'",
         },
       ],
@@ -553,8 +553,56 @@ export class DataReviewRepository {
         hist.loadedAt = null;
       }
     });
+    this.validationData.missingItems.rows.forEach(r => {
+      r.fixed = true;
+    });
     this.validationData.missingItems.count = 0;
     return { success: true, pendingFeeds: targetFeedIds };
+  }
+
+  bulkFixValidation(
+    tab: 'mapping' | 'nulls' | 'missing',
+    updates: Array<{ id: string; correctedValue: string }>
+  ): DataValidationData {
+    if (tab === 'mapping') {
+      for (const upd of updates) {
+        const row = this.validationData.mappingGaps.rows.find(r => r.id === upd.id);
+        if (row && !row.fixed) {
+          row.fixed = true;
+          row.fixedType = upd.correctedValue.trim().toLowerCase() === 'transaction' ? 'transaction' : 'master';
+          row.correctedValue = upd.correctedValue.trim();
+          this.validationData.mappingGaps.count = Math.max(0, this.validationData.mappingGaps.count - 5);
+        }
+      }
+      if (this.validationData.mappingGaps.rows.every(r => r.fixed)) {
+        this.validationData.mappingGaps.count = 0;
+      }
+    } else if (tab === 'nulls') {
+      for (const upd of updates) {
+        const row = this.validationData.nullValues.rows.find(r => r.id === upd.id);
+        if (row && !row.fixed) {
+          const val = upd.correctedValue.trim();
+          const lower = val.toLowerCase();
+          row.fixed = true;
+          row.replacedWith =
+            lower === 'zero' || lower === 'mean' || lower === 'median' || lower === 'mode'
+              ? lower
+              : 'custom';
+          row.correctedValue = val;
+          this.validationData.nullValues.count = Math.max(0, this.validationData.nullValues.count - 1);
+        }
+      }
+    } else if (tab === 'missing') {
+      for (const upd of updates) {
+        const row = this.validationData.missingItems.rows.find(r => r.id === upd.id);
+        if (row && !row.fixed) {
+          row.fixed = true;
+          row.correctedValue = upd.correctedValue.trim();
+          this.validationData.missingItems.count = Math.max(0, this.validationData.missingItems.count - 1);
+        }
+      }
+    }
+    return this.getValidationData();
   }
 
   getInnovations(): InnovationProduct[] {

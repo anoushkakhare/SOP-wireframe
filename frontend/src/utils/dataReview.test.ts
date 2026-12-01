@@ -7,7 +7,7 @@ describe('Data Review Readiness Logic', () => {
       { id: '2', name: 'Customer master', status: 'loaded' },
       { id: '3', name: 'Price master', status: 'loaded' },
       { id: '4', name: 'Actuals (SAP/BW)', status: 'delayed' },
-      { id: '5', name: 'Statistical forecast', status: 'pending' },
+      { id: '5', name: 'Forecast & Planning', status: 'pending' },
     ];
     const manualChecks = {
       innovationReviewed: false,
@@ -30,7 +30,7 @@ describe('Data Review Readiness Logic', () => {
       { id: '2', name: 'Customer master', status: 'loaded' },
       { id: '3', name: 'Price master', status: 'loaded' },
       { id: '4', name: 'Actuals (SAP/BW)', status: 'loaded' },
-      { id: '5', name: 'Statistical forecast', status: 'loaded' },
+      { id: '5', name: 'Forecast & Planning', status: 'loaded' },
     ];
     const manualChecks = {
       innovationReviewed: true,
