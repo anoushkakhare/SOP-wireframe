@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Database,
@@ -31,6 +31,7 @@ import { chartService } from '../../services/chartService';
 import { useDataReviewTransactions } from '../../hooks/useDataReview';
 import { LEVELS, LEVEL_MAP } from '../../constants/hierarchy';
 import { HierarchyNode, TreemapNode } from '../../types';
+import { useDataReviewNavStore } from '../../pages/dataReview/sections';
 
 // Static customer hierarchy definition
 export const CUSTOMER_HIERARCHY_DATA = [
@@ -167,6 +168,47 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
   // 4. Fullscreen and docked table state
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isTableCollapsed, setIsTableCollapsed] = useState<boolean>(false); // default docked and open
+  const [isHighlighted, setIsHighlighted] = useState<boolean>(false);
+
+  const pendingFeedTarget = useDataReviewNavStore((s) => s.pendingFeedTarget);
+  const setPendingFeedTarget = useDataReviewNavStore((s) => s.setPendingFeedTarget);
+
+  useEffect(() => {
+    if (!pendingFeedTarget) return;
+
+    setMainTab(pendingFeedTarget.mainTab);
+    if (pendingFeedTarget.masterSubTab) {
+      setMasterSubTab(pendingFeedTarget.masterSubTab);
+    }
+    if (pendingFeedTarget.txChartType) {
+      setTxChartType(pendingFeedTarget.txChartType);
+    }
+    if (pendingFeedTarget.txMeasure) {
+      setTxMeasure(pendingFeedTarget.txMeasure);
+    }
+
+    // Expand Data review section if collapsed
+    window.dispatchEvent(new CustomEvent('sop-data-review-nav-click', { detail: 'data-review' }));
+    setPendingFeedTarget(null);
+    setIsHighlighted(true);
+
+    const scrollTimer = setTimeout(() => {
+      const el = document.getElementById('data-review');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.scrollBy({ top: -12, behavior: 'smooth' });
+      }
+    }, 80);
+
+    const highlightTimer = setTimeout(() => {
+      setIsHighlighted(false);
+    }, 1000);
+
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimeout(highlightTimer);
+    };
+  }, [pendingFeedTarget, setPendingFeedTarget]);
 
   // ── Data Queries ──
   // Hierarchy nodes for Product Tree
@@ -391,7 +433,11 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-5">
+    <div
+      className={`bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-5 transition-shadow duration-300 ${
+        isHighlighted ? 'ring-2 ring-primary-500 shadow-md' : ''
+      }`}
+    >
       {/* ── Section Card Header ── */}
       <button
         type="button"
