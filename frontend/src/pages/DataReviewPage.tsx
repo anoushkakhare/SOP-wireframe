@@ -220,9 +220,8 @@ export const DataReviewPage: React.FC = () => {
           <div
             key="review"
             id="review"
-            className={`scroll-mt-[84px] rounded-xl transition-all duration-500 ${
-              isReviewHighlighted ? 'ring-2 ring-primary-500 ring-offset-2' : ''
-            }`}
+            className={`scroll-mt-[84px] rounded-xl transition-all duration-500 ${isReviewHighlighted ? 'ring-2 ring-primary-500 ring-offset-2' : ''
+              }`}
           >
             <DataReviewCard
               orderNumber={index}
