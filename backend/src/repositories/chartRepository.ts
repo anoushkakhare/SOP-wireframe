@@ -2,6 +2,10 @@ import { aggregate, getPeriodsForGrain } from '../utils/aggregate';
 import masterData from '../data/masterData.json';
 import {
   ForecastLineResponse,
+  ForecastLinesResponse,
+  ForecastLineSeriesItem,
+  BuildupBarItem,
+  BuildupResponse,
   StackedBarResponse,
   StackedBarItem,
   WaterfallResponse,
@@ -12,6 +16,12 @@ import {
   DataQueryParams,
 } from '../types';
 import { LEVELS } from '../constants/hierarchy';
+import {
+  FORECAST_LINE_SERIES_CONFIG,
+  BUILDUP_BAR_CONFIG,
+  ForecastLineSeriesId,
+  BuildupBarId,
+} from '../constants/buildupConfig';
 
 const LEVEL_COLORS: Record<number, string> = Object.fromEntries(
   LEVELS.map(l => [l.id, l.color])
@@ -581,6 +591,120 @@ export class ChartRepository {
     }
 
     return { level: levelStr, data };
+  }
+
+  private buildForecastLineSeries(
+    periodLabels: string[],
+    groups: ReturnType<typeof aggregate>
+  ): ForecastLineSeriesItem[] {
+    const sumNullable = (
+      pLabel: string,
+      getter: (g: (typeof groups)[number]) => number | null | undefined
+    ): number | null => {
+      let hasVal = false;
+      let sum = 0;
+      for (const g of groups) {
+        const v = getter(g);
+        if (v !== null && v !== undefined) {
+          hasVal = true;
+          sum += v;
+        }
+      }
+      return hasVal ? Math.round(sum) : null;
+    };
+
+    const sumNum = (
+      pLabel: string,
+      getter: (g: (typeof groups)[number]) => number | undefined
+    ): number => {
+      let sum = 0;
+      for (const g of groups) {
+        sum += getter(g) || 0;
+      }
+      return Math.round(sum);
+    };
+
+    const extractors: Record<ForecastLineSeriesId, (pLabel: string) => number | null> = {
+      actualsPY2: p => sumNullable(p, g => g.periodActualsPY2[p]),
+      actualsPY1: p => sumNullable(p, g => g.periodActualsPY1[p]),
+      af: p => sumNum(p, g => g.periodAf[p]),
+      selected: p => sumNum(p, g => g.periodSelectedForecast[p]),
+      cd: p => sumNum(p, g => g.periodCdForecast[p]),
+      totalAhead: p => sumNum(p, g => g.periodTotalAhead[p]),
+    };
+
+    return FORECAST_LINE_SERIES_CONFIG.map(def => ({
+      id: def.id,
+      label: def.label,
+      kind: def.kind,
+      defaultVisible: def.defaultVisible,
+      values: periodLabels.map(p => extractors[def.id](p)),
+    }));
+  }
+
+  async getForecastLines(params: DataQueryParams = {}): Promise<ForecastLinesResponse> {
+    const { activePeriods } = getPeriodsForGrain(
+      params.timeGrain as string,
+      params.from,
+      params.to
+    );
+    const groups = aggregate({
+      scope: params.scope,
+      apg: params.apg,
+      level: params.productLevel || 5,
+      timeGrain: params.timeGrain as string,
+      measure: params.measure || params.uom,
+      from: params.from,
+      to: params.to,
+      planningCycle: params.planningCycle,
+      activity: params.activity,
+      edits: params.edits,
+    });
+    const x = activePeriods.map(p => p.label);
+    return {
+      x,
+      series: this.buildForecastLineSeries(x, groups),
+    };
+  }
+
+  async getBuildup(params: DataQueryParams = {}): Promise<BuildupResponse> {
+    const { activePeriods } = getPeriodsForGrain(
+      params.timeGrain as string,
+      params.from,
+      params.to
+    );
+    const groups = aggregate({
+      scope: params.scope,
+      apg: params.apg,
+      level: params.productLevel || 5,
+      timeGrain: params.timeGrain as string,
+      measure: params.measure || params.uom,
+      from: params.from,
+      to: params.to,
+      planningCycle: params.planningCycle,
+      activity: params.activity,
+      edits: params.edits,
+    });
+    const x = activePeriods.map(p => p.label);
+
+    const barExtractors: Record<BuildupBarId, (pLabel: string) => number> = {
+      selected: p => groups.reduce((s, g) => s + (g.periodSelectedForecast[p] || 0), 0),
+      totalAssumptions: p => groups.reduce((s, g) => s + (g.periodTotalAssumptions[p] || 0), 0),
+      mixedBrand: p => groups.reduce((s, g) => s + (g.periodMixedBrand[p] || 0), 0),
+      specialPack: p => groups.reduce((s, g) => s + (g.periodSpecialPack[p] || 0), 0),
+    };
+
+    const bars: BuildupBarItem[] = BUILDUP_BAR_CONFIG.map(def => ({
+      id: def.id,
+      label: def.label,
+      values: x.map(p => Math.round(barExtractors[def.id](p))),
+    }));
+
+    return {
+      x,
+      bars,
+      lines: this.buildForecastLineSeries(x, groups),
+    };
   }
 }
 

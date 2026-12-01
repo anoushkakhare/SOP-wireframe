@@ -461,6 +461,10 @@ for (const cat of SKELETON) {
             const weeklyForecast = {};
             const weeklyOpportunity = {};
             const weeklyRisk = {};
+            const weeklyTotalAssumptions = {};
+            const weeklySpecialPack = {};
+            const weeklyMixedBrand = {};
+            const weeklyCdForecast = {};
             const weeklyForecastByCycle = {
               'Current cycle': {},
               'MRF': {},
@@ -541,6 +545,11 @@ for (const cat of SKELETON) {
               weeklyForecastByCycle['MRF'][w.wLabel] = fcstMRF;
               weeklyForecastByCycle['Prior cycle snapshot'][w.wLabel] = fcstPrior;
 
+              weeklyTotalAssumptions[w.wLabel] = Math.max(0, Math.round(fcstCurrent * (20 + rand(0, 40)) / 1000));
+              weeklySpecialPack[w.wLabel] = Math.max(0, Math.round(fcstCurrent * (10 + rand(0, 20)) / 1000));
+              weeklyMixedBrand[w.wLabel] = Math.max(0, Math.round(fcstCurrent * (10 + rand(0, 10)) / 1000));
+              weeklyCdForecast[w.wLabel] = w.isActual ? v : Math.round(fcstCurrent * (0.94 + rand(0, 4) / 100));
+
               // Rollup into month label
               const m = w.mLabel;
               if (w.isActual) {
@@ -574,6 +583,10 @@ for (const cat of SKELETON) {
               weeklyForecastByCycle,
               weeklyOpportunity,
               weeklyRisk,
+              weeklyTotalAssumptions,
+              weeklySpecialPack,
+              weeklyMixedBrand,
+              weeklyCdForecast,
               pastActuals,
               pastForecast,
               definitions: { opportunity, actualFcst, risk },

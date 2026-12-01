@@ -4,6 +4,7 @@
  */
 import masterData from '../data/masterData.json';
 import { DATA_RANGE } from '../config';
+import { DraftEditOverlay } from '../types';
 
 export type MasterItem = typeof masterData.items[number];
 
@@ -15,6 +16,7 @@ export interface PeriodInfo {
   end: string;
   isActual: boolean;
   priorYearLabel?: string;
+  priorYear2Label?: string;
   grain: string;
 }
 
@@ -211,12 +213,16 @@ export function getPeriodsForGrain(grainName?: string, from?: string, to?: strin
       : p.label.endsWith('27')
         ? p.label.replace(/27$/, '26')
         : undefined;
+    const prior2 = p.label.endsWith('27')
+      ? p.label.replace(/27$/, '25')
+      : undefined;
     return {
       label: p.label,
       start: p.start,
       end: p.end,
       isActual: p.end < TODAY,
       priorYearLabel: prior,
+      priorYear2Label: prior2,
       grain,
     };
   });
@@ -312,6 +318,7 @@ export interface AggregateParams {
   activity?: string;
   pureForecast?: boolean;
   pastPeriodsOnly?: boolean;
+  edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
 }
 
 export interface AggregatedGroup {
@@ -321,10 +328,23 @@ export interface AggregatedGroup {
   parentId?: string | null;
   items: MasterItem[];
   periodForecast: Record<string, number>;
+  periodSelectedForecast: Record<string, number>;
   periodActuals: Record<string, number>;
   periodPlanForecast: Record<string, number>;
   periodOpportunity: Record<string, number>;
   periodRisk: Record<string, number>;
+  periodTotalAssumptions: Record<string, number>;
+  periodSpecialPack: Record<string, number>;
+  periodMixedBrand: Record<string, number>;
+  periodCdForecast: Record<string, number>;
+  periodTotalAhead: Record<string, number>;
+  periodAf: Record<string, number>;
+  periodActualsPY1: Record<string, number | null>;
+  periodActualsPY2: Record<string, number | null>;
+  periodAfPY1: Record<string, number | null>;
+  periodAfPY2: Record<string, number | null>;
+  periodGrowthCur: Record<string, number | null>;
+  periodGrowthPY: Record<string, number | null>;
   monthlyForecast: Record<string, number>;
   monthlyActuals: Record<string, number>;
   monthlyOpportunity: Record<string, number>;
@@ -338,6 +358,74 @@ export interface AggregatedGroup {
   ytgForecast: number;
   priorYtgForecast: number;
   apgForecast: Record<string, number>;
+}
+
+const MONTHS_GRAIN_MAP: Record<string, { q: string; h: string }> = {
+  jan: { q: 'q1', h: 'h1' }, feb: { q: 'q1', h: 'h1' }, mar: { q: 'q1', h: 'h1' },
+  apr: { q: 'q2', h: 'h1' }, may: { q: 'q2', h: 'h1' }, jun: { q: 'q2', h: 'h1' },
+  jul: { q: 'q3', h: 'h2' }, aug: { q: 'q3', h: 'h2' }, sep: { q: 'q3', h: 'h2' },
+  oct: { q: 'q4', h: 'h2' }, nov: { q: 'q4', h: 'h2' }, dec: { q: 'q4', h: 'h2' },
+};
+
+function editPeriodMatches(editPeriod: string, targetPeriod: string): boolean {
+  if (editPeriod === targetPeriod) return true;
+  const ep = editPeriod.toLowerCase().trim();
+  const tp = targetPeriod.toLowerCase().trim();
+  if (ep === tp) return true;
+
+  const mMatch = ep.match(/^([a-z]{3})\s*(\d{2,4})$/);
+  if (mMatch) {
+    const [, mon, yr] = mMatch;
+    const yr2 = yr.slice(-2);
+    const info = MONTHS_GRAIN_MAP[mon];
+    if (info) {
+      if (tp.includes(info.q) && tp.includes(yr2)) return true;
+      if (tp.includes(info.h) && tp.includes(yr2)) return true;
+      if (tp.includes(yr2) && (tp.includes('fy') || tp.match(/\b20\d\d\b/))) return true;
+    }
+  }
+
+  const wMatch = ep.match(/^w(\d{1,2})\s*(\d{2,4})$/);
+  if (wMatch) {
+    const [, wNumStr, yr] = wMatch;
+    const wNum = parseInt(wNumStr, 10);
+    const yr2 = yr.slice(-2);
+    let mon = 'jan';
+    if (wNum >= 5 && wNum <= 8) mon = 'feb';
+    else if (wNum >= 9 && wNum <= 13) mon = 'mar';
+    else if (wNum >= 14 && wNum <= 17) mon = 'apr';
+    else if (wNum >= 18 && wNum <= 21) mon = 'may';
+    else if (wNum >= 22 && wNum <= 26) mon = 'jun';
+    else if (wNum >= 27 && wNum <= 30) mon = 'jul';
+    else if (wNum >= 31 && wNum <= 35) mon = 'aug';
+    else if (wNum >= 36 && wNum <= 39) mon = 'sep';
+    else if (wNum >= 40 && wNum <= 43) mon = 'oct';
+    else if (wNum >= 44 && wNum <= 48) mon = 'nov';
+    else if (wNum >= 49) mon = 'dec';
+
+    if (tp.includes(mon) && tp.includes(yr2)) return true;
+    const info = MONTHS_GRAIN_MAP[mon];
+    if (info) {
+      if (tp.includes(info.q) && tp.includes(yr2)) return true;
+      if (tp.includes(info.h) && tp.includes(yr2)) return true;
+      if (tp.includes(yr2) && (tp.includes('fy') || tp.match(/\b20\d\d\b/))) return true;
+    }
+  }
+  return false;
+}
+
+function editMatchesItem(edit: DraftEditOverlay, it: any): boolean {
+  const editApg = (edit.apg || '').toLowerCase().trim();
+  if (editApg && editApg !== 'all' && editApg !== (it.apg || '').toLowerCase().trim()) {
+    return false;
+  }
+  if (edit.fuId) {
+    return edit.fuId === it.fuId;
+  }
+  if (edit.forecastUnit) {
+    return edit.forecastUnit.toLowerCase().trim() === (it.forecastUnit || '').toLowerCase().trim();
+  }
+  return false;
 }
 
 export const APG_DISPLAY_NAMES: Record<string, string> = {
@@ -376,12 +464,44 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
 
   const { activePeriods, allPeriods } = getPeriodsForGrain(normGrain, from, to);
   const periodWeights = getWeekWeightsForGrain(normGrain);
+  const allPeriodByLabel = new Map(allPeriods.map(ap => [ap.label, ap]));
 
-  // Also pre-map prior year periods
+  // Normalize edit-draft overlay
+  const rawEdits: DraftEditOverlay[] = Array.isArray(params.edits)
+    ? params.edits
+    : params.edits
+      ? Object.values(params.edits)
+      : [];
+  const editShareCount = new Map<DraftEditOverlay, number>();
+  for (const ed of rawEdits) {
+    if (!ed.forecast) continue;
+    let cnt = 0;
+    for (const it of masterData.items as any[]) {
+      if (editMatchesItem(ed, it)) cnt++;
+    }
+    editShareCount.set(ed, Math.max(1, cnt));
+  }
+  const getEditForecastDelta = (it: any, periodLabel: string): number => {
+    if (rawEdits.length === 0) return 0;
+    let delta = 0;
+    for (const ed of rawEdits) {
+      if (!ed.forecast) continue;
+      if (!editMatchesItem(ed, it)) continue;
+      if (!editPeriodMatches(ed.period, periodLabel)) continue;
+      delta += ed.forecast / (editShareCount.get(ed) || 1);
+    }
+    return delta;
+  };
+
+  // Also pre-map prior year periods (1 year and 2 years earlier)
   const priorPeriodMap: Record<string, string | undefined> = {};
+  const prior2PeriodMap: Record<string, string | undefined> = {};
   for (const p of activePeriods) {
-    if (p.priorYearLabel && allPeriods.some(ap => ap.label === p.priorYearLabel)) {
+    if (p.priorYearLabel && allPeriodByLabel.has(p.priorYearLabel)) {
       priorPeriodMap[p.label] = p.priorYearLabel;
+    }
+    if (p.priorYear2Label && allPeriodByLabel.has(p.priorYear2Label)) {
+      prior2PeriodMap[p.label] = p.priorYear2Label;
     }
   }
 
@@ -404,10 +524,23 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
         parentId: node?.parentId ?? null,
         items: [],
         periodForecast: {},
+        periodSelectedForecast: {},
         periodActuals: {},
         periodPlanForecast: {},
         periodOpportunity: {},
         periodRisk: {},
+        periodTotalAssumptions: {},
+        periodSpecialPack: {},
+        periodMixedBrand: {},
+        periodCdForecast: {},
+        periodTotalAhead: {},
+        periodAf: {},
+        periodActualsPY1: {},
+        periodActualsPY2: {},
+        periodAfPY1: {},
+        periodAfPY2: {},
+        periodGrowthCur: {},
+        periodGrowthPY: {},
         monthlyForecast: {},
         monthlyActuals: {},
         monthlyOpportunity: {},
@@ -472,6 +605,10 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
       let pRisk = 0;
       let pPlanUnits = 0;
       let pActUnits = 0;
+      let pTotalAssumptionsUnits = 0;
+      let pSpecialPackUnits = 0;
+      let pMixedBrandUnits = 0;
+      let pCdForecastUnits = 0;
 
       for (const { week: w, weight } of pWeights) {
         if (params.pastPeriodsOnly && !w.isActual) {
@@ -481,6 +618,11 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
         const uAct = (it.weeklyActuals?.[w.wLabel] ?? 0) * weight;
         const rawFcst = it.weeklyForecastByCycle?.[cycleKey]?.[w.wLabel] ?? it.weeklyForecast?.[w.wLabel] ?? 0;
         const uFcst = rawFcst * weight;
+
+        pTotalAssumptionsUnits += (it.weeklyTotalAssumptions?.[w.wLabel] ?? 0) * weight;
+        pSpecialPackUnits += (it.weeklySpecialPack?.[w.wLabel] ?? 0) * weight;
+        pMixedBrandUnits += (it.weeklyMixedBrand?.[w.wLabel] ?? 0) * weight;
+        pCdForecastUnits += (it.weeklyCdForecast?.[w.wLabel] ?? (w.isActual ? (it.weeklyActuals?.[w.wLabel] ?? 0) : rawFcst)) * weight;
 
         if (w.isActual) {
           pActUnits += uAct;
@@ -517,6 +659,17 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
         pOpp = pOpp * factor;
         pRisk = pRisk * factor;
         pPlanUnits = pPlanUnits * factor;
+        pTotalAssumptionsUnits = pTotalAssumptionsUnits * factor;
+        pSpecialPackUnits = pSpecialPackUnits * factor;
+        pMixedBrandUnits = pMixedBrandUnits * factor;
+        pCdForecastUnits = pCdForecastUnits * factor;
+      }
+
+      // Edit-draft overlay: changes selectedForecast, af, totalAhead and growth, NOT assumptions
+      const editDeltaBase = getEditForecastDelta(it, p.label);
+      if (editDeltaBase !== 0) {
+        pUnits += editDeltaBase;
+        pPlanUnits += editDeltaBase;
       }
 
       const val = convert(pUnits);
@@ -524,9 +677,19 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
       const rsk = convert(pRisk);
       const planVal = convert(pPlanUnits);
       const actVal = convert(pActUnits);
+      const totalAssumptionsVal = convert(pTotalAssumptionsUnits);
+      const specialPackVal = convert(pSpecialPackUnits);
+      const mixedBrandVal = convert(pMixedBrandUnits);
+      const cdForecastVal = convert(pCdForecastUnits);
+      const afVal = p.isActual ? actVal : val;
 
       g.periodPlanForecast[p.label] = (g.periodPlanForecast[p.label] || 0) + planVal;
       g.periodActuals[p.label] = (g.periodActuals[p.label] || 0) + actVal;
+      g.periodTotalAssumptions[p.label] = (g.periodTotalAssumptions[p.label] || 0) + totalAssumptionsVal;
+      g.periodSpecialPack[p.label] = (g.periodSpecialPack[p.label] || 0) + specialPackVal;
+      g.periodMixedBrand[p.label] = (g.periodMixedBrand[p.label] || 0) + mixedBrandVal;
+      g.periodCdForecast[p.label] = (g.periodCdForecast[p.label] || 0) + cdForecastVal;
+      g.periodAf[p.label] = (g.periodAf[p.label] || 0) + afVal;
 
       if (params.pureForecast) {
         g.periodForecast[p.label] = (g.periodForecast[p.label] || 0) + val;
@@ -562,16 +725,28 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
       g.monthlyOpportunity[p.label] = g.periodOpportunity[p.label] || 0;
       g.monthlyRisk[p.label] = g.periodRisk[p.label] || 0;
 
-      // Prior year comparison
+      // Prior year comparison (1 year and 2 years earlier)
       const priorLabel = priorPeriodMap[p.label];
       if (priorLabel) {
+        const priorP = allPeriodByLabel.get(priorLabel);
         const priorPWeights = periodWeights[priorLabel] || [];
         let priorUnits = 0;
+        let priorActUnits = 0;
+        let priorFcstUnits = 0;
         for (const { week: pw, weight } of priorPWeights) {
+          const pwAct = (it.weeklyActuals?.[pw.wLabel] ?? 0) * weight;
+          const pwFcst = (it.weeklyForecastByCycle?.[cycleKey]?.[pw.wLabel] ?? it.weeklyForecast?.[pw.wLabel] ?? 0) * weight;
           priorUnits += (it.weeklyActuals?.[pw.wLabel] ?? (it.weeklyForecast?.[pw.wLabel] || 0)) * weight;
+          if (pw.isActual) priorActUnits += pwAct;
+          priorFcstUnits += pw.isActual ? (isActualsCycle ? pwAct : (it.weeklyActuals?.[pw.wLabel] ?? it.weeklyForecast?.[pw.wLabel] ?? 0) * weight) : pwFcst;
         }
         if (factor !== 1.0) {
           priorUnits = priorUnits * factor;
+          priorFcstUnits = priorFcstUnits * factor;
+        }
+        const priorEditDelta = getEditForecastDelta(it, priorLabel);
+        if (priorEditDelta !== 0) {
+          priorFcstUnits += priorEditDelta;
         }
         const priorVal = convert(priorUnits);
         g.priorTotalForecast += priorVal;
@@ -580,6 +755,42 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
         } else {
           g.priorYtgForecast += priorVal;
         }
+
+        const priorActVal = convert(priorActUnits);
+        const priorFcstVal = convert(priorFcstUnits);
+        if (priorP?.isActual || priorActUnits > 0) {
+          g.periodActualsPY1[p.label] = (g.periodActualsPY1[p.label] ?? 0) + priorActVal;
+        } else if (g.periodActualsPY1[p.label] === undefined) {
+          g.periodActualsPY1[p.label] = null;
+        }
+        const afPY1Item = priorP?.isActual ? priorActVal : priorFcstVal;
+        g.periodAfPY1[p.label] = (g.periodAfPY1[p.label] ?? 0) + afPY1Item;
+      } else {
+        g.periodActualsPY1[p.label] = null;
+        g.periodAfPY1[p.label] = null;
+      }
+
+      const prior2Label = prior2PeriodMap[p.label];
+      if (prior2Label) {
+        const prior2P = allPeriodByLabel.get(prior2Label);
+        const prior2PWeights = periodWeights[prior2Label] || [];
+        let prior2ActUnits = 0;
+        for (const { week: pw2, weight } of prior2PWeights) {
+          if (pw2.isActual) {
+            prior2ActUnits += (it.weeklyActuals?.[pw2.wLabel] ?? 0) * weight;
+          }
+        }
+        const prior2ActVal = convert(prior2ActUnits);
+        if (prior2P?.isActual || prior2ActUnits > 0) {
+          g.periodActualsPY2[p.label] = (g.periodActualsPY2[p.label] ?? 0) + prior2ActVal;
+          g.periodAfPY2[p.label] = (g.periodAfPY2[p.label] ?? 0) + prior2ActVal;
+        } else {
+          if (g.periodActualsPY2[p.label] === undefined) g.periodActualsPY2[p.label] = null;
+          if (g.periodAfPY2[p.label] === undefined) g.periodAfPY2[p.label] = null;
+        }
+      } else {
+        g.periodActualsPY2[p.label] = null;
+        g.periodAfPY2[p.label] = null;
       }
     }
   }
@@ -596,7 +807,35 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
     g.priorYtgForecast = Math.round(g.priorYtgForecast);
     for (const k of Object.keys(g.periodForecast)) {
       g.periodForecast[k] = Math.round(g.periodForecast[k]);
+      g.periodSelectedForecast[k] = g.periodForecast[k];
       g.monthlyForecast[k] = g.periodForecast[k];
+
+      g.periodTotalAssumptions[k] = Math.round(g.periodTotalAssumptions[k] || 0);
+      g.periodSpecialPack[k] = Math.round(g.periodSpecialPack[k] || 0);
+      g.periodMixedBrand[k] = Math.round(g.periodMixedBrand[k] || 0);
+      g.periodCdForecast[k] = Math.round(g.periodCdForecast[k] || 0);
+      g.periodTotalAhead[k] =
+        g.periodSelectedForecast[k] +
+        g.periodTotalAssumptions[k] +
+        g.periodSpecialPack[k] +
+        g.periodMixedBrand[k];
+      g.periodAf[k] = Math.round(g.periodAf[k] || 0);
+
+      const py1 = g.periodActualsPY1[k];
+      g.periodActualsPY1[k] = py1 !== null && py1 !== undefined ? Math.round(py1) : null;
+      const py2 = g.periodActualsPY2[k];
+      g.periodActualsPY2[k] = py2 !== null && py2 !== undefined ? Math.round(py2) : null;
+
+      const afPy1Raw = g.periodAfPY1[k];
+      const afPy1 = afPy1Raw !== null && afPy1Raw !== undefined ? Math.round(afPy1Raw) : null;
+      g.periodAfPY1[k] = afPy1;
+
+      const afPy2Raw = g.periodAfPY2[k];
+      const afPy2 = afPy2Raw !== null && afPy2Raw !== undefined ? Math.round(afPy2Raw) : null;
+      g.periodAfPY2[k] = afPy2;
+
+      g.periodGrowthCur[k] = afPy1 !== null && afPy1 !== 0 ? g.periodAf[k] / afPy1 - 1 : null;
+      g.periodGrowthPY[k] = afPy1 !== null && afPy2 !== null && afPy2 !== 0 ? afPy1 / afPy2 - 1 : null;
     }
     for (const k of Object.keys(g.periodActuals)) {
       g.periodActuals[k] = Math.round(g.periodActuals[k]);

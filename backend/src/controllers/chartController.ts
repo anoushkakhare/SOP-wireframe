@@ -3,6 +3,14 @@ import { AuthenticatedRequest } from '../middleware/auth';
 import { chartService } from '../services/chartService';
 import { DataQueryParams } from '../types';
 
+function parseEdits(raw: unknown): DataQueryParams['edits'] {
+  if (!raw) return undefined;
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw); } catch { return undefined; }
+  }
+  return raw as DataQueryParams['edits'];
+}
+
 function extractParams(req: AuthenticatedRequest): DataQueryParams {
   return {
     productLevel: req.query.productLevel ? Number(req.query.productLevel) as any : undefined,
@@ -15,6 +23,7 @@ function extractParams(req: AuthenticatedRequest): DataQueryParams {
     planningCycle: req.query.planningCycle as string | undefined,
     compareTo: req.query.compareTo as string | undefined,
     activity: req.query.activity as string | undefined,
+    edits: parseEdits(req.query.edits ?? req.body?.edits),
   };
 }
 
@@ -25,6 +34,24 @@ export class ChartController {
       res.json(data);
     } catch (err: any) {
       res.status(500).json({ error: err.message || 'Error fetching forecast line data' });
+    }
+  }
+
+  async getForecastLines(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await chartService.getForecastLines(extractParams(req));
+      res.json(data);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'Error fetching forecast lines data' });
+    }
+  }
+
+  async getBuildup(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const data = await chartService.getBuildup(extractParams(req));
+      res.json(data);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'Error fetching buildup data' });
     }
   }
 

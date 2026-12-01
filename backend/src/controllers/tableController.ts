@@ -15,7 +15,13 @@ export class TableController {
       const planningCycle = req.query.planningCycle as string | undefined;
       const compareTo = req.query.compareTo as string | undefined;
       const activity = req.query.activity as string | undefined;
-      const data = await tableService.getTable({ productLevel, scope, apg, timeGrain, measure, from, to, planningCycle, compareTo, activity, filters: req.query });
+      let edits: any;
+      if (typeof req.query.edits === 'string') {
+        try { edits = JSON.parse(req.query.edits); } catch { edits = undefined; }
+      } else if (req.body?.edits) {
+        edits = req.body.edits;
+      }
+      const data = await tableService.getTable({ productLevel, scope, apg, timeGrain, measure, from, to, planningCycle, compareTo, activity, edits, filters: req.query });
       res.json(data);
     } catch (err: any) {
       res.status(500).json({ error: err.message || 'Error fetching table data' });
