@@ -1,5 +1,6 @@
 import { request } from './apiClient';
 import {
+  BulkFixValidationRequest,
   ComboPack,
   DataReviewFeed,
   DataReviewHistoryItem,
@@ -88,6 +89,13 @@ export const dataReviewService = {
   rerunMissingIntegration(): Promise<{ success: boolean; pendingFeeds: string[] }> {
     return request<{ success: boolean; pendingFeeds: string[] }>('/data-review/validation/rerun-integration', {
       method: 'POST',
+    });
+  },
+
+  bulkFixValidation(payload: BulkFixValidationRequest): Promise<DataValidationData> {
+    return request<DataValidationData>('/data-review/validation/bulk-fix', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
   },
 
