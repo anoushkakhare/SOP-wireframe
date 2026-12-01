@@ -338,9 +338,15 @@ export class DataReviewRepository {
     rowCount: number | null;
     source: string;
   }> {
+    const normalizeCalendarName = (name: string) => {
+      if (name === 'Price master') return 'Units of Measure';
+      if (name === 'Statistical forecast') return 'Forecast & Planning';
+      return name;
+    };
+
     const pipelineItems = this.feeds.map(f => ({
       id: f.id,
-      name: f.name,
+      name: normalizeCalendarName(f.name),
       type: f.type,
       date: f.expectedDate,
       status: f.status,
@@ -352,7 +358,7 @@ export class DataReviewRepository {
 
     const additional = this.additionalCalendarFeeds.map(f => ({
       id: f.id,
-      name: f.name,
+      name: normalizeCalendarName(f.name),
       type: f.type,
       date: f.date,
       status: f.status,
@@ -362,7 +368,176 @@ export class DataReviewRepository {
       source: f.source,
     }));
 
-    return [...pipelineItems, ...additional];
+    const octNovFeeds: Array<{
+      id: string;
+      name: string;
+      type: 'master' | 'transactional';
+      date: string;
+      status: 'loaded' | 'delayed' | 'pending' | 'failed';
+      loadedAt: string | null;
+      delayHours: number;
+      rowCount: number | null;
+      source: string;
+    }> = [
+      // October 2026
+      {
+        id: 'oct-product-master',
+        name: 'Product master',
+        type: 'master',
+        date: this.formatDateISO(2026, 9, 2, 8, 0),
+        status: 'loaded',
+        loadedAt: this.formatDateISO(2026, 9, 2, 8, 15),
+        delayHours: 0,
+        rowCount: 14180,
+        source: 'MDM Global',
+      },
+      {
+        id: 'oct-customer-master',
+        name: 'Customer master',
+        type: 'master',
+        date: this.formatDateISO(2026, 9, 2, 8, 30),
+        status: 'loaded',
+        loadedAt: this.formatDateISO(2026, 9, 2, 8, 42),
+        delayHours: 0,
+        rowCount: 3790,
+        source: 'SAP S/4HANA',
+      },
+      {
+        id: 'oct-units-of-measure',
+        name: 'Units of Measure',
+        type: 'master',
+        date: this.formatDateISO(2026, 9, 5, 7, 0),
+        status: 'loaded',
+        loadedAt: this.formatDateISO(2026, 9, 5, 7, 12),
+        delayHours: 0,
+        rowCount: 88950,
+        source: 'SAP Pricing',
+      },
+      {
+        id: 'oct-actuals',
+        name: 'Actuals (SAP/BW)',
+        type: 'transactional',
+        date: this.formatDateISO(2026, 9, 12, 6, 0),
+        status: 'delayed',
+        loadedAt: null,
+        delayHours: 12,
+        rowCount: null,
+        source: 'SAP BW',
+      },
+      {
+        id: 'oct-forecast-planning',
+        name: 'Forecast & Planning',
+        type: 'transactional',
+        date: this.formatDateISO(2026, 9, 19, 10, 0),
+        status: 'loaded',
+        loadedAt: this.formatDateISO(2026, 9, 19, 10, 18),
+        delayHours: 0,
+        rowCount: 24600,
+        source: 'SAS Forecast Engine',
+      },
+      {
+        id: 'oct-promo-refresh',
+        name: 'Promotional calendar refresh',
+        type: 'transactional',
+        date: this.formatDateISO(2026, 9, 23, 9, 0),
+        status: 'pending',
+        loadedAt: null,
+        delayHours: 0,
+        rowCount: null,
+        source: 'Trade Promotion Management (TPM)',
+      },
+      {
+        id: 'oct-actuals-closing',
+        name: 'Actuals (SAP/BW)',
+        type: 'transactional',
+        date: this.formatDateISO(2026, 9, 28, 11, 0),
+        status: 'pending',
+        loadedAt: null,
+        delayHours: 0,
+        rowCount: null,
+        source: 'SAP BW',
+      },
+      // November 2026
+      {
+        id: 'nov-product-master',
+        name: 'Product master',
+        type: 'master',
+        date: this.formatDateISO(2026, 10, 3, 8, 0),
+        status: 'loaded',
+        loadedAt: this.formatDateISO(2026, 10, 3, 8, 14),
+        delayHours: 0,
+        rowCount: 14210,
+        source: 'MDM Global',
+      },
+      {
+        id: 'nov-customer-master',
+        name: 'Customer master',
+        type: 'master',
+        date: this.formatDateISO(2026, 10, 3, 8, 30),
+        status: 'loaded',
+        loadedAt: this.formatDateISO(2026, 10, 3, 8, 40),
+        delayHours: 0,
+        rowCount: 3805,
+        source: 'SAP S/4HANA',
+      },
+      {
+        id: 'nov-units-of-measure',
+        name: 'Units of Measure',
+        type: 'master',
+        date: this.formatDateISO(2026, 10, 4, 7, 0),
+        status: 'loaded',
+        loadedAt: this.formatDateISO(2026, 10, 4, 7, 15),
+        delayHours: 0,
+        rowCount: 89120,
+        source: 'SAP Pricing',
+      },
+      {
+        id: 'nov-actuals',
+        name: 'Actuals (SAP/BW)',
+        type: 'transactional',
+        date: this.formatDateISO(2026, 10, 11, 6, 0),
+        status: 'failed',
+        loadedAt: null,
+        delayHours: 16,
+        rowCount: null,
+        source: 'SAP BW',
+      },
+      {
+        id: 'nov-forecast-planning',
+        name: 'Forecast & Planning',
+        type: 'transactional',
+        date: this.formatDateISO(2026, 10, 18, 10, 0),
+        status: 'loaded',
+        loadedAt: this.formatDateISO(2026, 10, 18, 10, 22),
+        delayHours: 0,
+        rowCount: 24850,
+        source: 'SAS Forecast Engine',
+      },
+      {
+        id: 'nov-promo-refresh',
+        name: 'Promotional calendar refresh',
+        type: 'transactional',
+        date: this.formatDateISO(2026, 10, 25, 9, 0),
+        status: 'pending',
+        loadedAt: null,
+        delayHours: 0,
+        rowCount: null,
+        source: 'Trade Promotion Management (TPM)',
+      },
+      {
+        id: 'nov-forecast-closing',
+        name: 'Forecast & Planning',
+        type: 'transactional',
+        date: this.formatDateISO(2026, 10, 27, 10, 30),
+        status: 'pending',
+        loadedAt: null,
+        delayHours: 0,
+        rowCount: null,
+        source: 'SAS Forecast Engine',
+      },
+    ];
+
+    return [...pipelineItems, ...additional, ...octNovFeeds];
   }
 
   loadFeed(feedId: string): DataReviewFeed | null {

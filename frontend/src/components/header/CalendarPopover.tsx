@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -10,10 +11,26 @@ import {
   Database,
 } from 'lucide-react';
 import { useDataReviewCalendarFeeds } from '../../hooks/useDataReview';
+import {
+  getFeedNavigationTarget,
+  useDataReviewNavStore,
+} from '../../pages/dataReview/sections';
 
 export const CalendarPopover: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const handleFeedNavigate = (feedName: string, e?: React.SyntheticEvent) => {
+    e?.stopPropagation();
+    const target = getFeedNavigationTarget(feedName);
+    setIsOpen(false);
+    useDataReviewNavStore.getState().setPendingFeedTarget(target);
+    if (location.pathname !== '/data-review') {
+      navigate('/data-review');
+    }
+  };
 
   const today = new Date();
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
@@ -279,8 +296,17 @@ export const CalendarPopover: React.FC = () => {
                       return (
                         <div
                           key={feed.id || idx}
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => handleFeedNavigate(feed.name, e)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleFeedNavigate(feed.name, e);
+                            }
+                          }}
                           title={`${feed.name}: ${style.label}`}
-                          className={`text-[9px] px-1 py-0.2 rounded truncate border flex items-center gap-1 ${style.bg}`}
+                          className={`text-[9px] px-1 py-0.2 rounded truncate border flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity ${style.bg}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`} />
                           <span className="truncate">{feed.name}</span>
@@ -339,7 +365,16 @@ export const CalendarPopover: React.FC = () => {
                   return (
                     <div
                       key={feed.id}
-                      className="bg-white border border-gray-200 rounded-lg p-2 text-xs flex items-center justify-between gap-2 shadow-xs"
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => handleFeedNavigate(feed.name, e)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleFeedNavigate(feed.name, e);
+                        }
+                      }}
+                      className="bg-white border border-gray-200 rounded-lg p-2 text-xs flex items-center justify-between gap-2 shadow-xs cursor-pointer hover:bg-gray-50 hover:border-gray-300 transition-colors"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <Database className="w-3.5 h-3.5 text-gray-400 shrink-0" />

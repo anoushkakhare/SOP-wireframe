@@ -49,14 +49,42 @@ export const statusDotColor = (status: SectionStatusType): string => {
   }
 };
 
+export interface DataReviewFeedTarget {
+  mainTab: 'master' | 'transactional';
+  masterSubTab?: 'product' | 'customer';
+  txChartType?: 'bar' | 'line';
+  txMeasure?: 'cases' | 'units' | 'value';
+}
+
+export function getFeedNavigationTarget(feedName: string): DataReviewFeedTarget {
+  const normalized = feedName.trim().toLowerCase();
+  if (normalized.includes('product master')) {
+    return { mainTab: 'master', masterSubTab: 'product' };
+  }
+  if (normalized.includes('customer master')) {
+    return { mainTab: 'master', masterSubTab: 'customer' };
+  }
+  if (normalized.includes('units of measure') || normalized.includes('price master')) {
+    return { mainTab: 'transactional', txChartType: 'bar', txMeasure: 'units' };
+  }
+  if (normalized.includes('forecast') || normalized.includes('statistical')) {
+    return { mainTab: 'transactional', txChartType: 'line' };
+  }
+  return { mainTab: 'transactional', txChartType: 'bar' };
+}
+
 interface NavStore {
   activeSectionId: string;
   setActiveSectionId: (id: string) => void;
+  pendingFeedTarget: DataReviewFeedTarget | null;
+  setPendingFeedTarget: (target: DataReviewFeedTarget | null) => void;
 }
 
 export const useDataReviewNavStore = create<NavStore>((set) => ({
   activeSectionId: (typeof window !== 'undefined' && window.location.hash.slice(1)) || 'pipeline',
   setActiveSectionId: (id) => set({ activeSectionId: id }),
+  pendingFeedTarget: null,
+  setPendingFeedTarget: (target) => set({ pendingFeedTarget: target }),
 }));
 
 export const scrollToSection = (sectionId: string) => {
