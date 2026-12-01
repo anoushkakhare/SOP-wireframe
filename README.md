@@ -1,11 +1,10 @@
+https://docs.google.com/document/d/1nnz5t6rjFOQU25jdIsz1Y9rcSv20ppuaHEBnIZNZ7NQ/edit?usp=sharing
+
 # Demand Planner — Sales & Operations Planning (S&OP) Web Application
 
 A responsive full-stack Sales & Operations Planning (S&OP) web application built to enterprise standards, featuring primary brand indigo theming, role-driven layout manifests, analytics charts, drill-down desegregation, scenario planning, and an interactive bottom tabular dock with live cell editing and change logs.
 
 ---
-
-<img width="2940" height="1912" alt="image" src="https://github.com/user-attachments/assets/a7cde25b-c46b-42e7-802f-2adee087c8db" />
-
 
 ## 🌟 Key Features
 

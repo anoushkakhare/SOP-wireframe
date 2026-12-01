@@ -16,6 +16,8 @@ import {
 } from '../../hooks/useDataReview';
 import { useUiStore } from '../../store/uiStore';
 import { MappingGapRow, NullValueRow } from '../../types';
+import { BulkFixMenu } from './BulkFixMenu';
+import { ValidationTabKey } from '../../utils/bulkFixFile';
 
 interface DataValidationCardProps {
   orderNumber?: number;
@@ -58,8 +60,17 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
     isReplaceNullValuePending,
     rerunMissingIntegration,
     isRerunPending,
+    bulkFixValidation,
+    isBulkFixPending,
   } = useDataReviewMutations();
   const { addToast } = useUiStore();
+
+  const handleApplyBulkFix = async (
+    tab: ValidationTabKey,
+    updates: Array<{ id: string; correctedValue: string }>
+  ) => {
+    await bulkFixValidation({ tab, updates });
+  };
 
   const mappingGaps = validation?.mappingGaps || { count: 0, rows: [] };
   const nullValues = validation?.nullValues || { count: 0, rows: [] };
@@ -232,7 +243,13 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                     Unmapped transactional product codes causing hierarchy reconciliation breaks
                   </p>
                 </div>
-                <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <BulkFixMenu
+                    tab="mapping"
+                    validation={validation}
+                    isBusy={isBulkFixPending}
+                    onApplyBulkFix={handleApplyBulkFix}
+                  />
                   {mappingGaps.count > 0 ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200">
                       <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
@@ -354,10 +371,16 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                     Blank / null values
                   </h3>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Critical attributes requiring statistical or zero replacement imputation
+                    Critical attributes requiring forecast-based or zero replacement imputation
                   </p>
                 </div>
-                <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <BulkFixMenu
+                    tab="nulls"
+                    validation={validation}
+                    isBusy={isBulkFixPending}
+                    onApplyBulkFix={handleApplyBulkFix}
+                  />
                   {nullValues.count > 0 ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
                       <span className="w-2 h-2 rounded-full bg-amber-600 animate-pulse" />
@@ -406,7 +429,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                           {row.fixed ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                              Replaced ({row.replacedWith || 'mean'})
+                              Replaced ({row.replacedWith === 'custom' && row.correctedValue ? row.correctedValue : row.replacedWith || 'mean'})
                             </span>
                           ) : (
                             <div className="relative inline-block text-left">
@@ -484,7 +507,13 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                     Pipeline schema exceptions & incomplete feed extractions
                   </p>
                 </div>
-                <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <BulkFixMenu
+                    tab="missing"
+                    validation={validation}
+                    isBusy={isBulkFixPending}
+                    onApplyBulkFix={handleApplyBulkFix}
+                  />
                   {missingItems.count > 0 ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
                       <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse" />
@@ -504,10 +533,18 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                 {missingItems.rows.map(item => (
                   <div
                     key={item.id}
-                    className="p-3 bg-gray-50 border border-gray-200 rounded-lg flex items-start justify-between gap-3"
+                    className={`p-3 border rounded-lg flex items-start justify-between gap-3 ${
+                      item.fixed
+                        ? 'bg-emerald-50/40 border-emerald-200'
+                        : 'bg-gray-50 border-gray-200'
+                    }`}
                   >
                     <div className="flex items-start gap-2.5">
-                      <AlertTriangle className="w-4 h-4 text-purple-600 mt-0.5 shrink-0" />
+                      {item.fixed ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4 text-purple-600 mt-0.5 shrink-0" />
+                      )}
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-primary-100 text-primary-800 border border-primary-200">
@@ -517,6 +554,12 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                         <p className="text-xs text-gray-700 mt-1">{item.description}</p>
                       </div>
                     </div>
+                    {item.fixed && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        Fixed
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>

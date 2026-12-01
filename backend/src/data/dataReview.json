@@ -51,7 +51,7 @@
     },
     {
       "id": "statistical-forecast",
-      "name": "Statistical forecast",
+      "name": "Forecast & Planning",
       "type": "transactional",
       "day": 18,
       "hour": 10,
@@ -134,7 +134,7 @@
     },
     {
       "feedId": "statistical-forecast",
-      "feedName": "Statistical forecast",
+      "feedName": "Forecast & Planning",
       "type": "transactional",
       "monthOffset": 0,
       "day": 18,
@@ -146,7 +146,7 @@
     },
     {
       "feedId": "statistical-forecast",
-      "feedName": "Statistical forecast",
+      "feedName": "Forecast & Planning",
       "type": "transactional",
       "monthOffset": -1,
       "day": 18,
@@ -206,7 +206,7 @@
     },
     {
       "feedId": "statistical-forecast",
-      "feedName": "Statistical forecast",
+      "feedName": "Forecast & Planning",
       "type": "transactional",
       "monthOffset": -2,
       "day": 18,
@@ -266,7 +266,7 @@
     },
     {
       "feedId": "statistical-forecast",
-      "feedName": "Statistical forecast",
+      "feedName": "Forecast & Planning",
       "type": "transactional",
       "monthOffset": -3,
       "day": 18,
