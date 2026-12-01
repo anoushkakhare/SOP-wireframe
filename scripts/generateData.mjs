@@ -66,38 +66,6 @@ while (true) {
   d = new Date(d.getTime() + 7 * 86400000);
 }
 
-// ─── History-only 2024 ISO Weeks (not part of DATA_RANGE) ────────────────────
-const HISTORY_WEEKS = [];
-let hd = new Date(Date.UTC(2024, 0, 1)); // Mon Jan 01 2024
-while (true) {
-  const thu = new Date(hd.getTime() + 3 * 86400000);
-  const yr = thu.getUTCFullYear();
-  if (yr > 2024) break;
-  const end = new Date(hd.getTime() + 6 * 86400000);
-  const jan4 = new Date(Date.UTC(yr, 0, 4));
-  const jan4Day = (jan4.getUTCDay() + 6) % 7;
-  const thu1 = new Date(jan4.getTime() + (3 - jan4Day) * 86400000);
-  const weekNum = 1 + Math.round((thu.getTime() - thu1.getTime()) / (7 * 86400000));
-  const yrStr = String(yr).slice(2);
-  const wLabel = `W${String(weekNum).padStart(2, '0')} ${yrStr}`;
-  const moIdx = thu.getUTCMonth();
-  const moNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  HISTORY_WEEKS.push({
-    wLabel,
-    mLabel: `${moNames[moIdx]} ${yrStr}`,
-    qLabel: `Q${Math.floor(moIdx / 3) + 1} ${yrStr}`,
-    hLabel: `H${moIdx < 6 ? 1 : 2} ${yrStr}`,
-    yLabel: `FY${yrStr}`,
-    start: hd.toISOString().slice(0, 10),
-    end: end.toISOString().slice(0, 10),
-    thu: thu.toISOString().slice(0, 10),
-    weekNum,
-    year: yr,
-    isActual: true,
-  });
-  hd = new Date(hd.getTime() + 7 * 86400000);
-}
-
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 const SKELETON = [
   {
@@ -595,12 +563,6 @@ for (const cat of SKELETON) {
               }
             });
 
-            // History-only 2024 weekly actuals (seeded, same shape)
-            HISTORY_WEEKS.forEach((hw, hwIdx) => {
-              const seasonal = 1 + 0.15 * Math.sin((hwIdx / 52) * 2 * Math.PI);
-              weeklyActuals[hw.wLabel] = Math.round(weeklyBaseUnits * seasonal * (0.9 + rand(0, 20) / 100));
-            });
-
             items.push({
               id: `item_${itemNum}`,
               fuId: fu.fuId,
@@ -644,7 +606,6 @@ const yearsList = Array.from(new Set(WEEKS.map(w => w.yLabel)));
 
 const output = {
   today: TODAY,
-  historyWeeks: HISTORY_WEEKS,
   weeks: WEEKS,
   months: monthsList,
   quarters: quartersList,

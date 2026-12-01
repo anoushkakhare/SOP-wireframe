@@ -597,15 +597,17 @@ export class ChartRepository {
   private buildForecastLineSeries(
     periodLabels: string[],
     groups: ReturnType<typeof aggregate>,
+    priorCycleGroups: ReturnType<typeof aggregate>,
+    mrfGroups: ReturnType<typeof aggregate>,
     dynamicLabels: Record<string, string>
   ): ForecastLineSeriesItem[] {
     const sumNullable = (
-      pLabel: string,
+      sourceGroups: ReturnType<typeof aggregate>,
       getter: (g: (typeof groups)[number]) => number | null | undefined
     ): number | null => {
       let hasVal = false;
       let sum = 0;
-      for (const g of groups) {
+      for (const g of sourceGroups) {
         const v = getter(g);
         if (v !== null && v !== undefined) {
           hasVal = true;
@@ -616,41 +618,45 @@ export class ChartRepository {
     };
 
     const sumNum = (
-      pLabel: string,
+      sourceGroups: ReturnType<typeof aggregate>,
       getter: (g: (typeof groups)[number]) => number | undefined
     ): number => {
       let sum = 0;
-      for (const g of groups) {
+      for (const g of sourceGroups) {
         sum += getter(g) || 0;
       }
       return Math.round(sum);
     };
 
     const extractors: Record<ForecastLineSeriesId, (pLabel: string) => number | null> = {
-      actualsPY2: p => sumNullable(p, g => g.periodActualsPY2[p]),
-      actualsPY1: p => sumNullable(p, g => g.periodActualsPY1[p]),
-      af: p => sumNum(p, g => g.periodAf[p]),
-      selected: p => sumNum(p, g => g.periodSelectedForecast[p]),
-      cd: p => sumNum(p, g => g.periodCdForecast[p]),
-      totalAhead: p => sumNum(p, g => g.periodTotalAhead[p]),
+      af: p => sumNum(groups, g => g.periodAf[p]),
+      actualsPY1: p => sumNullable(groups, g => g.periodActualsPY1[p]),
+      selected: p => sumNum(groups, g => g.periodSelectedForecast[p]),
+      priorCycle: p => sumNum(priorCycleGroups, g => g.periodSelectedForecast[p]),
+      baseline: p => sumNum(mrfGroups, g => g.periodForecast[p]),
+      totalAhead: p => sumNum(groups, g => g.periodTotalAhead[p]),
+      cd: p => sumNum(groups, g => g.periodCdForecast[p]),
+      actualsPY2: p => sumNullable(groups, g => g.periodActualsPY2[p]),
     };
 
-    return FORECAST_LINE_SERIES_CONFIG.map(def => ({
-      id: def.id,
-      label: dynamicLabels[def.id] || def.label,
-      kind: def.kind,
-      defaultVisible: def.defaultVisible,
-      values: periodLabels.map(p => extractors[def.id](p)),
-    }));
+    return FORECAST_LINE_SERIES_CONFIG
+      .map(def => ({
+        id: def.id,
+        label: dynamicLabels[def.id] || def.label,
+        kind: def.kind,
+        defaultVisible: def.defaultVisible,
+        values: periodLabels.map(p => extractors[def.id](p)),
+      }))
+      .filter(s => s.values.some(v => v !== null));
   }
 
   async getForecastLines(params: DataQueryParams = {}): Promise<ForecastLinesResponse> {
-    const { activePeriods } = getPeriodsForGrain(
+    const { activePeriods, currentPeriodIndex } = getPeriodsForGrain(
       params.timeGrain as string,
       params.from,
       params.to
     );
-    const groups = aggregate({
+    const baseAggParams = {
       scope: params.scope,
       apg: params.apg,
       level: params.productLevel || 5,
@@ -658,15 +664,18 @@ export class ChartRepository {
       measure: params.measure || params.uom,
       from: params.from,
       to: params.to,
-      planningCycle: params.planningCycle,
       activity: params.activity,
       edits: params.edits,
-    });
+    };
+    const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
+    const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
+    const mrfGroups = aggregate({ ...baseAggParams, planningCycle: 'MRF' });
     const x = activePeriods.map(p => p.label);
     const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain as string));
     return {
       x,
-      series: this.buildForecastLineSeries(x, groups, dynamicLabels),
+      currentPeriodIndex,
+      series: this.buildForecastLineSeries(x, groups, priorCycleGroups, mrfGroups, dynamicLabels),
     };
   }
 
@@ -676,7 +685,7 @@ export class ChartRepository {
       params.from,
       params.to
     );
-    const groups = aggregate({
+    const baseAggParams = {
       scope: params.scope,
       apg: params.apg,
       level: params.productLevel || 5,
@@ -684,10 +693,12 @@ export class ChartRepository {
       measure: params.measure || params.uom,
       from: params.from,
       to: params.to,
-      planningCycle: params.planningCycle,
       activity: params.activity,
       edits: params.edits,
-    });
+    };
+    const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
+    const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
+    const mrfGroups = aggregate({ ...baseAggParams, planningCycle: 'MRF' });
     const x = activePeriods.map(p => p.label);
     const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain as string));
 
@@ -707,7 +718,7 @@ export class ChartRepository {
     return {
       x,
       bars,
-      lines: this.buildForecastLineSeries(x, groups, dynamicLabels),
+      lines: this.buildForecastLineSeries(x, groups, priorCycleGroups, mrfGroups, dynamicLabels),
     };
   }
 }

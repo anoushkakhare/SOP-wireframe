@@ -1,10 +1,12 @@
 export type ForecastLineSeriesId =
-  | 'actualsPY2'
-  | 'actualsPY1'
   | 'af'
+  | 'actualsPY1'
   | 'selected'
+  | 'priorCycle'
+  | 'baseline'
+  | 'totalAhead'
   | 'cd'
-  | 'totalAhead';
+  | 'actualsPY2';
 
 export type BuildupBarId =
   | 'selected'
@@ -43,12 +45,14 @@ export interface TableLineDef {
 }
 
 export const FORECAST_LINE_SERIES_CONFIG: readonly ForecastLineSeriesDef[] = [
-  { id: 'actualsPY2', label: 'Actuals, 2 years prior', kind: 'actual', defaultVisible: false },
-  { id: 'actualsPY1', label: 'Actuals, prior year', kind: 'actual', defaultVisible: true },
   { id: 'af', label: 'Actuals + forecast', kind: 'actual', defaultVisible: true },
+  { id: 'actualsPY1', label: 'Actuals, prior year', kind: 'actual', defaultVisible: true },
   { id: 'selected', label: 'Selected forecast', kind: 'forecast', defaultVisible: true },
+  { id: 'priorCycle', label: 'Prior cycle forecast', kind: 'forecast', defaultVisible: true },
+  { id: 'baseline', label: 'Baseline forecast', kind: 'forecast', defaultVisible: false },
+  { id: 'totalAhead', label: 'Total header forecast', kind: 'forecast', defaultVisible: false },
   { id: 'cd', label: 'CD forecast / actuals', kind: 'forecast', defaultVisible: false },
-  { id: 'totalAhead', label: 'Total header forecast', kind: 'forecast', defaultVisible: true },
+  { id: 'actualsPY2', label: 'Actuals, 2 years prior', kind: 'actual', defaultVisible: false },
 ];
 
 export const BUILDUP_BAR_CONFIG: readonly BuildupBarDef[] = [
@@ -88,9 +92,14 @@ export function resolveDynamicLabels(
     );
     if (years.size === 1) {
       const y = Array.from(years)[0];
-      labels.actualsPY2 = `${y - 2} Actuals`;
+      labels.af = `${y} Actuals + forecast`;
       labels.actualsPY1 = `${y - 1} Actuals`;
-      labels.af = 'Actuals + forecast';
+      labels.actualsPY2 = `${y - 2} Actuals`;
+      labels.selected = `${y} Selected forecast`;
+      labels.priorCycle = `${y} Prior cycle forecast`;
+      labels.baseline = `${y} Baseline forecast`;
+      labels.totalAhead = `${y} Total header forecast`;
+      labels.cd = `${y} CD forecast / actuals`;
       labels.growthCur = `Actuals + forecast ${y} vs ${y - 1} %`;
       labels.growthPY = `Actuals + forecast ${y - 1} vs ${y - 2} %`;
     }

@@ -1,6 +1,7 @@
 import { request } from './apiClient';
 import {
   ForecastLineResponse,
+  ForecastLinesResponse,
   StackedBarResponse,
   WaterfallResponse,
   TreemapResponse,
@@ -38,6 +39,10 @@ function toQs(params: DataParams): string {
 export const chartService = {
   async getForecastLine(params: DataParams = {}): Promise<ForecastLineResponse> {
     return request<ForecastLineResponse>(`/charts/forecast-line${toQs(params)}`);
+  },
+
+  async getForecastLines(params: DataParams = {}): Promise<ForecastLinesResponse> {
+    return request<ForecastLinesResponse>(`/charts/forecast-lines${toQs(params)}`);
   },
 
   async getStackedBar(params: DataParams = {}): Promise<StackedBarResponse> {

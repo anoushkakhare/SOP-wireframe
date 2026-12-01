@@ -145,6 +145,7 @@ export interface ForecastLineSeriesItem {
 export interface ForecastLinesResponse {
   x: string[];
   series: ForecastLineSeriesItem[];
+  currentPeriodIndex?: number;
 }
 
 export interface BuildupBarItem {

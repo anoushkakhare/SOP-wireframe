@@ -55,6 +55,13 @@ export function useChartData() {
     staleTime: 1000 * 60 * 5,
   });
 
+  const forecastLinesQuery = useQuery({
+    queryKey: ['forecast-lines', ...keyPrefix],
+    queryFn: () => chartService.getForecastLines(params),
+    staleTime: 1000 * 60 * 5,
+    enabled: !compareTo,
+  });
+
   const stackedBarQuery = useQuery({
     queryKey: ['stacked-bar', ...keyPrefix],
     queryFn: () => chartService.getStackedBar(params),
@@ -266,11 +273,13 @@ export function useChartData() {
 
   return {
     forecastLine: { ...forecastLineQuery, data: forecastLineData },
+    forecastLines: forecastLinesQuery,
     stackedBar: { ...stackedBarQuery, data: stackedBarData },
     waterfall: { ...waterfallQuery, data: waterfallData },
     treemap: { ...treemapQuery, data: treemapData },
     isLoading:
       forecastLineQuery.isLoading ||
+      forecastLinesQuery.isLoading ||
       stackedBarQuery.isLoading ||
       waterfallQuery.isLoading ||
       treemapQuery.isLoading,

@@ -127,7 +127,16 @@ export class TableRepository {
     const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain));
     const rowLabels: Record<string, string> = {};
     for (const def of TABLE_LINE_ROWS_CONFIG) {
-      rowLabels[def.id] = dynamicLabels[def.id] || def.label;
+      const hasAnyValue = rows.some(r =>
+        activePeriods.some(p => (r.lines as any)?.[def.id]?.[p.label] !== null && (r.lines as any)?.[def.id]?.[p.label] !== undefined)
+      );
+      if (hasAnyValue) {
+        rowLabels[def.id] = dynamicLabels[def.id] || def.label;
+      } else {
+        for (const r of rows) {
+          delete (r.lines as any)?.[def.id];
+        }
+      }
     }
 
     return {

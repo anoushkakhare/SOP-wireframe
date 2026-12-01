@@ -275,9 +275,13 @@ export const DemandPlannerPage: React.FC = () => {
               <FullscreenChartFrame title={cl.forecastTrend} onClose={closeFullscreen}>
                 <ForecastLineChart
                   data={chartData.forecastLine.data?.points}
-                  isLoading={chartData.forecastLine.isLoading}
+                  forecastLines={chartData.forecastLines.data}
+                  isLoading={chartData.forecastLine.isLoading || chartData.forecastLines.isLoading}
                   isError={chartData.forecastLine.isError}
-                  onRetry={chartData.forecastLine.refetch}
+                  onRetry={() => {
+                    chartData.forecastLine.refetch();
+                    chartData.forecastLines.refetch();
+                  }}
                 />
               </FullscreenChartFrame>
             )}
@@ -324,9 +328,13 @@ export const DemandPlannerPage: React.FC = () => {
             <ChartCard title={cl.forecastTrend} onToggleFullscreen={() => openFullscreen('chart-line')}>
               <ForecastLineChart
                 data={chartData.forecastLine.data?.points}
-                isLoading={chartData.forecastLine.isLoading}
+                forecastLines={chartData.forecastLines.data}
+                isLoading={chartData.forecastLine.isLoading || chartData.forecastLines.isLoading}
                 isError={chartData.forecastLine.isError}
-                onRetry={chartData.forecastLine.refetch}
+                onRetry={() => {
+                  chartData.forecastLine.refetch();
+                  chartData.forecastLines.refetch();
+                }}
               />
             </ChartCard>
 
