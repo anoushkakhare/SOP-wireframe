@@ -114,9 +114,10 @@ export interface WeekWeight {
  * Returns period-to-weeks weights using allocation by days.
  * A week that straddles two months/quarters/years is split proportionally by days (d/7).
  */
-export function getWeekWeightsForGrain(grainName?: string): Record<string, WeekWeight[]> {
+export function getWeekWeightsForGrain(grainName?: string, includeHistory = false): Record<string, WeekWeight[]> {
   const norm = normalizeGrain(grainName);
-  const weeks = masterData.weeks as any[];
+  const historyWeeks = includeHistory ? ((masterData as any).historyWeeks as any[] || []) : [];
+  const weeks = [...historyWeeks, ...(masterData.weeks as any[])];
   const result: Record<string, Map<string, { week: any; weight: number }>> = {};
 
   for (const w of weeks) {
@@ -208,14 +209,18 @@ export function getPeriodsForGrain(grainName?: string, from?: string, to?: strin
   }
 
   const allPeriods: PeriodInfo[] = Array.from(map.values()).map(p => {
-    const prior = p.label.endsWith('26')
-      ? p.label.replace(/26$/, '25')
+    const prior = p.label.endsWith('25')
+      ? p.label.replace(/25$/, '24')
+      : p.label.endsWith('26')
+        ? p.label.replace(/26$/, '25')
+        : p.label.endsWith('27')
+          ? p.label.replace(/27$/, '26')
+          : undefined;
+    const prior2 = p.label.endsWith('26')
+      ? p.label.replace(/26$/, '24')
       : p.label.endsWith('27')
-        ? p.label.replace(/27$/, '26')
+        ? p.label.replace(/27$/, '25')
         : undefined;
-    const prior2 = p.label.endsWith('27')
-      ? p.label.replace(/27$/, '25')
-      : undefined;
     return {
       label: p.label,
       start: p.start,
@@ -464,7 +469,19 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
 
   const { activePeriods, allPeriods } = getPeriodsForGrain(normGrain, from, to);
   const periodWeights = getWeekWeightsForGrain(normGrain);
+  const priorPeriodWeights = getWeekWeightsForGrain(normGrain, true);
   const allPeriodByLabel = new Map(allPeriods.map(ap => [ap.label, ap]));
+  for (const hLabel of Object.keys(priorPeriodWeights)) {
+    if (hLabel.endsWith('24') && !allPeriodByLabel.has(hLabel)) {
+      allPeriodByLabel.set(hLabel, {
+        label: hLabel,
+        start: '2024-01-01',
+        end: '2024-12-31',
+        isActual: true,
+        grain: normGrain,
+      });
+    }
+  }
 
   // Normalize edit-draft overlay
   const rawEdits: DraftEditOverlay[] = Array.isArray(params.edits)
@@ -729,7 +746,7 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
       const priorLabel = priorPeriodMap[p.label];
       if (priorLabel) {
         const priorP = allPeriodByLabel.get(priorLabel);
-        const priorPWeights = periodWeights[priorLabel] || [];
+        const priorPWeights = priorPeriodWeights[priorLabel] || [];
         let priorUnits = 0;
         let priorActUnits = 0;
         let priorFcstUnits = 0;
@@ -773,7 +790,7 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
       const prior2Label = prior2PeriodMap[p.label];
       if (prior2Label) {
         const prior2P = allPeriodByLabel.get(prior2Label);
-        const prior2PWeights = periodWeights[prior2Label] || [];
+        const prior2PWeights = priorPeriodWeights[prior2Label] || [];
         let prior2ActUnits = 0;
         for (const { week: pw2, weight } of prior2PWeights) {
           if (pw2.isActual) {

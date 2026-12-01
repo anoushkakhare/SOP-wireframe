@@ -1,7 +1,7 @@
-import { aggregate, getPeriodsForGrain } from '../utils/aggregate';
+import { aggregate, getPeriodsForGrain, normalizeGrain } from '../utils/aggregate';
 import masterData from '../data/masterData.json';
 import { TableResponse, PlanningTableRow, DraftEditOverlay } from '../types';
-import { TABLE_LINE_ROWS_CONFIG, TableLineKey } from '../constants/buildupConfig';
+import { TABLE_LINE_ROWS_CONFIG, TableLineKey, resolveDynamicLabels } from '../constants/buildupConfig';
 
 function mapProductLevel(n: number): 'brand' | 'product' {
   return n >= 4 ? 'product' : 'brand';
@@ -124,12 +124,19 @@ export class TableRepository {
       return row;
     });
 
+    const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain));
+    const rowLabels: Record<string, string> = {};
+    for (const def of TABLE_LINE_ROWS_CONFIG) {
+      rowLabels[def.id] = dynamicLabels[def.id] || def.label;
+    }
+
     return {
       period: activePeriods.map(p => p.label),
       currentMonthIndex: currentPeriodIndex,
       level: mapProductLevel(level),
       productLevelNum: level,
       rows,
+      rowLabels,
     };
   }
 

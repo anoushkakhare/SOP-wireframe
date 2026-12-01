@@ -1,4 +1,4 @@
-import { aggregate, getPeriodsForGrain } from '../utils/aggregate';
+import { aggregate, getPeriodsForGrain, normalizeGrain } from '../utils/aggregate';
 import masterData from '../data/masterData.json';
 import {
   ForecastLineResponse,
@@ -21,6 +21,7 @@ import {
   BUILDUP_BAR_CONFIG,
   ForecastLineSeriesId,
   BuildupBarId,
+  resolveDynamicLabels,
 } from '../constants/buildupConfig';
 
 const LEVEL_COLORS: Record<number, string> = Object.fromEntries(
@@ -595,7 +596,8 @@ export class ChartRepository {
 
   private buildForecastLineSeries(
     periodLabels: string[],
-    groups: ReturnType<typeof aggregate>
+    groups: ReturnType<typeof aggregate>,
+    dynamicLabels: Record<string, string>
   ): ForecastLineSeriesItem[] {
     const sumNullable = (
       pLabel: string,
@@ -635,7 +637,7 @@ export class ChartRepository {
 
     return FORECAST_LINE_SERIES_CONFIG.map(def => ({
       id: def.id,
-      label: def.label,
+      label: dynamicLabels[def.id] || def.label,
       kind: def.kind,
       defaultVisible: def.defaultVisible,
       values: periodLabels.map(p => extractors[def.id](p)),
@@ -661,9 +663,10 @@ export class ChartRepository {
       edits: params.edits,
     });
     const x = activePeriods.map(p => p.label);
+    const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain as string));
     return {
       x,
-      series: this.buildForecastLineSeries(x, groups),
+      series: this.buildForecastLineSeries(x, groups, dynamicLabels),
     };
   }
 
@@ -686,6 +689,7 @@ export class ChartRepository {
       edits: params.edits,
     });
     const x = activePeriods.map(p => p.label);
+    const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain as string));
 
     const barExtractors: Record<BuildupBarId, (pLabel: string) => number> = {
       selected: p => groups.reduce((s, g) => s + (g.periodSelectedForecast[p] || 0), 0),
@@ -703,7 +707,7 @@ export class ChartRepository {
     return {
       x,
       bars,
-      lines: this.buildForecastLineSeries(x, groups),
+      lines: this.buildForecastLineSeries(x, groups, dynamicLabels),
     };
   }
 }

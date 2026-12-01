@@ -286,6 +286,7 @@ export interface TableResponse {
   level: ProductLevel;
   productLevelNum?: number;
   rows: PlanningTableRow[];
+  rowLabels?: Record<string, string>;
   compareTo?: string;
   cycleA?: string;
 }

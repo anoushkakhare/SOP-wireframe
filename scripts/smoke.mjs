@@ -178,6 +178,25 @@ async function main() {
         if (pct < 0.001) ok(`KPI total forecast equals sum of selected (${selSum})`);
         else fail(`KPI (${kpiTotal}) vs forecast-lines selected sum (${selSum}) differ by ${(pct * 100).toFixed(2)}%`);
       }
+
+      const py2Series = series.find(s => s.id === 'actualsPY2');
+      const py1Series = series.find(s => s.id === 'actualsPY1');
+      const thSeries = series.find(s => s.id === 'totalAhead');
+      if (py2Series?.label === '2024 Actuals' && py2Series.values.every(v => typeof v === 'number' && v > 0)) {
+        ok('forecast-lines: actualsPY2 labelled "2024 Actuals" with values for every 2026 period');
+      } else {
+        fail(`forecast-lines: actualsPY2 unexpected label/values (${py2Series?.label})`);
+      }
+      if (py1Series?.label === '2025 Actuals' && py1Series.values.every(v => typeof v === 'number' && v > 0)) {
+        ok('forecast-lines: actualsPY1 labelled "2025 Actuals" with values for every 2026 period');
+      } else {
+        fail(`forecast-lines: actualsPY1 unexpected label/values (${py1Series?.label})`);
+      }
+      if (thSeries?.label === 'Total header forecast') {
+        ok('forecast-lines: totalAhead labelled "Total header forecast"');
+      } else {
+        fail(`forecast-lines: totalAhead unexpected label (${thSeries?.label})`);
+      }
     }
   }
 
@@ -225,6 +244,12 @@ async function main() {
       }
     }
     if (!tblMismatch) ok(`table: row.lines present and totalAhead equals sum of 4 parts across ${tblPeriods.length} periods`);
+    const rl = table.json?.rowLabels;
+    if (rl?.actualsPY2 === '2024 Actuals' && rl?.actualsPY1 === '2025 Actuals' && rl?.totalAhead === 'Total header forecast') {
+      ok('table: rowLabels present with dynamic 2026 labels and "Total header forecast"');
+    } else {
+      fail(`table: rowLabels unexpected (${JSON.stringify(rl)})`);
+    }
   }
 
   // 7. Data Review Endpoints
