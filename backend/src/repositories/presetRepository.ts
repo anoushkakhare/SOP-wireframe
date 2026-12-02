@@ -62,3 +62,4 @@ export class PresetRepository {
 }
 
 export const presetRepository = new PresetRepository();
+

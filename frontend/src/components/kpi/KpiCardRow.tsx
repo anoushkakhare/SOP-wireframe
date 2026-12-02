@@ -36,20 +36,20 @@ const KpiGrid: React.FC<{ kpis: KpiItem[] }> = ({ kpis }) => {
 
   const gridStyle: React.CSSProperties = wide
     ? {
-        display: 'grid',
-        gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
-        gap: '12px',
-        width: '100%',
-      }
+      display: 'grid',
+      gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
+      gap: '12px',
+      width: '100%',
+    }
     : {
-        display: 'grid',
-        gridAutoFlow: 'column',
-        gridAutoColumns: 'minmax(160px, 1fr)',
-        gap: '12px',
-        overflowX: 'auto',
-        width: '100%',
-        paddingBottom: '4px',
-      };
+      display: 'grid',
+      gridAutoFlow: 'column',
+      gridAutoColumns: 'minmax(160px, 1fr)',
+      gap: '12px',
+      overflowX: 'auto',
+      width: '100%',
+      paddingBottom: '4px',
+    };
 
   return (
     <div ref={ref} className="no-scrollbar scroll-smooth" style={gridStyle}>
@@ -154,89 +154,89 @@ export const SelectionKpiRow: React.FC<SelectionKpiRowProps> = ({
       <div className="flex items-stretch gap-2">
         <PresetsMenu hierarchyNodes={nodes} />
         <div className="flex-1 min-w-0 flex md:grid md:grid-cols-4 gap-2 overflow-x-auto md:overflow-visible no-scrollbar pb-1 md:pb-0">
-        {/* 1. Product card */}
-        <div className="h-14 md:h-16 min-w-[150px] md:min-w-0 flex-1 shrink-0 md:shrink bg-surface border border-border rounded-card px-3 py-1.5 md:py-2 flex flex-col justify-between shadow-card hover:shadow-md transition-shadow overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase tracking-wider font-semibold text-text-secondary truncate">
-              Product
-            </span>
-            <button
-              type="button"
-              onClick={() => setModalType('product')}
-              title="See the product hierarchy"
-              className="text-text-disabled hover:text-primary-600 transition-colors p-0.5 rounded cursor-pointer"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-            </button>
+          {/* 1. Product card */}
+          <div className="h-14 md:h-16 min-w-[150px] md:min-w-0 flex-1 shrink-0 md:shrink bg-surface border border-border rounded-card px-3 py-1.5 md:py-2 flex flex-col justify-between shadow-card hover:shadow-md transition-shadow overflow-hidden">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-text-secondary truncate">
+                Product
+              </span>
+              <button
+                type="button"
+                onClick={() => setModalType('product')}
+                title="See the product hierarchy"
+                className="text-text-disabled hover:text-primary-600 transition-colors p-0.5 rounded cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs font-medium text-text-primary truncate">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: productDesc.levelColor }}
+              />
+              <span className="truncate" title={productDesc.summary}>
+                {productDesc.summary}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 text-xs font-medium text-text-primary truncate">
-            <span
-              className="w-2 h-2 rounded-full shrink-0"
-              style={{ backgroundColor: productDesc.levelColor }}
-            />
-            <span className="truncate" title={productDesc.summary}>
-              {productDesc.summary}
-            </span>
-          </div>
-        </div>
 
-        {/* 2. Customer card */}
-        <div className="h-14 md:h-16 min-w-[150px] md:min-w-0 flex-1 shrink-0 md:shrink bg-surface border border-border rounded-card px-3 py-1.5 md:py-2 flex flex-col justify-between shadow-card hover:shadow-md transition-shadow overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase tracking-wider font-semibold text-text-secondary truncate">
-              Customer
-            </span>
-            <button
-              type="button"
-              onClick={() => setModalType('customer')}
-              title="See the customer hierarchy"
-              className="text-text-disabled hover:text-primary-600 transition-colors p-0.5 rounded cursor-pointer"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-            </button>
+          {/* 2. Customer card */}
+          <div className="h-14 md:h-16 min-w-[150px] md:min-w-0 flex-1 shrink-0 md:shrink bg-surface border border-border rounded-card px-3 py-1.5 md:py-2 flex flex-col justify-between shadow-card hover:shadow-md transition-shadow overflow-hidden">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-text-secondary truncate">
+                Customer
+              </span>
+              <button
+                type="button"
+                onClick={() => setModalType('customer')}
+                title="See the customer hierarchy"
+                className="text-text-disabled hover:text-primary-600 transition-colors p-0.5 rounded cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs font-medium text-text-primary truncate">
+              <span className="truncate" title={customerText}>
+                {customerText}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 text-xs font-medium text-text-primary truncate">
-            <span className="truncate" title={customerText}>
-              {customerText}
-            </span>
-          </div>
-        </div>
 
-        {/* 3. Time card */}
-        <div className="h-14 md:h-16 min-w-[150px] md:min-w-0 flex-1 shrink-0 md:shrink bg-surface border border-border rounded-card px-3 py-1.5 md:py-2 flex flex-col justify-between shadow-card hover:shadow-md transition-shadow overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase tracking-wider font-semibold text-text-secondary truncate">
-              Time
-            </span>
-            <button
-              type="button"
-              onClick={() => setModalType('time')}
-              title="See the time periods"
-              className="text-text-disabled hover:text-primary-600 transition-colors p-0.5 rounded cursor-pointer"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-            </button>
+          {/* 3. Time card */}
+          <div className="h-14 md:h-16 min-w-[150px] md:min-w-0 flex-1 shrink-0 md:shrink bg-surface border border-border rounded-card px-3 py-1.5 md:py-2 flex flex-col justify-between shadow-card hover:shadow-md transition-shadow overflow-hidden">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-text-secondary truncate">
+                Time
+              </span>
+              <button
+                type="button"
+                onClick={() => setModalType('time')}
+                title="See the time periods"
+                className="text-text-disabled hover:text-primary-600 transition-colors p-0.5 rounded cursor-pointer"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs font-medium text-text-primary truncate">
+              <span className="truncate" title={timeText}>
+                {timeText}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 text-xs font-medium text-text-primary truncate">
-            <span className="truncate" title={timeText}>
-              {timeText}
-            </span>
-          </div>
-        </div>
 
-        {/* 4. Cycle card (no link) */}
-        <div className="h-14 md:h-16 min-w-[150px] md:min-w-0 flex-1 shrink-0 md:shrink bg-surface border border-border rounded-card px-3 py-1.5 md:py-2 flex flex-col justify-between shadow-card hover:shadow-md transition-shadow overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase tracking-wider font-semibold text-text-secondary truncate">
-              Cycle
-            </span>
+          {/* 4. Cycle card (no link) */}
+          <div className="h-14 md:h-16 min-w-[150px] md:min-w-0 flex-1 shrink-0 md:shrink bg-surface border border-border rounded-card px-3 py-1.5 md:py-2 flex flex-col justify-between shadow-card hover:shadow-md transition-shadow overflow-hidden">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-text-secondary truncate">
+                Cycle
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs font-medium text-text-primary truncate">
+              <span className="truncate" title={cycleText}>
+                {cycleText}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-1.5 text-xs font-medium text-text-primary truncate">
-            <span className="truncate" title={cycleText}>
-              {cycleText}
-            </span>
-          </div>
-        </div>
         </div>
       </div>
 

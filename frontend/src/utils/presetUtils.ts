@@ -49,20 +49,20 @@ export function serializePresetData(input: SerializePresetInput): {
     activity: input.activity || 'Demand driver',
     timeRange: input.includeTimeRange
       ? {
-          timeRange: [input.timeRange[0], input.timeRange[1]],
-          startDate: input.startDate,
-          endDate: input.endDate,
-        }
+        timeRange: [input.timeRange[0], input.timeRange[1]],
+        startDate: input.startDate,
+        endDate: input.endDate,
+      }
       : null,
   };
 
   const view: PresetView | null = input.includeView
     ? {
-        productLevel: input.productLevel,
-        timeGrain: input.timeGrain,
-        measure: input.measure,
-        customerView: input.customerView,
-      }
+      productLevel: input.productLevel,
+      timeGrain: input.timeGrain,
+      measure: input.measure,
+      customerView: input.customerView,
+    }
     : null;
 
   return { filters, view };

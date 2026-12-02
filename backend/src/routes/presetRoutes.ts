@@ -9,3 +9,4 @@ router.put('/:id', authenticateJwt, presetController.update.bind(presetControlle
 router.delete('/:id', authenticateJwt, presetController.delete.bind(presetController));
 
 export default router;
+

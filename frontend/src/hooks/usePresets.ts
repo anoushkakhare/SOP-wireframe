@@ -92,14 +92,14 @@ export function useApplyPreset(hierarchyNodes: HierarchyNode[]) {
 
       const timeRangePatch = preset.filters.timeRange
         ? {
-            timeRange: preset.filters.timeRange.timeRange,
-            startDate: preset.filters.timeRange.startDate,
-            endDate: preset.filters.timeRange.endDate,
-          }
+          timeRange: preset.filters.timeRange.timeRange,
+          startDate: preset.filters.timeRange.startDate,
+          endDate: preset.filters.timeRange.endDate,
+        }
         : (() => {
-            const def = getDefaultRangeForGrain(targetGrain);
-            return { timeRange: def.range, startDate: def.from, endDate: def.to };
-          })();
+          const def = getDefaultRangeForGrain(targetGrain);
+          return { timeRange: def.range, startDate: def.from, endDate: def.to };
+        })();
 
       replaceAppliedFilters(
         {

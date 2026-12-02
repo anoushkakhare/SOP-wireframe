@@ -48,3 +48,4 @@ export const usePresetStore = create<PresetStoreState>((set) => ({
   openSavePresetModal: (payload) => set({ saveModalPayload: payload }),
   closeSavePresetModal: () => set({ saveModalPayload: null }),
 }));
+

@@ -111,3 +111,4 @@ export const RenamePresetModal: React.FC<RenamePresetModalProps> = ({
     </Modal>
   );
 };
+
