@@ -4,12 +4,21 @@ import { TimeRangeSlider } from './TimeRangeSlider';
 import { FilterActions } from './FilterActions';
 import { HierarchyTreePicker } from './HierarchyTreePicker';
 import { FilterSelect } from './FilterSelect';
-import { HierarchyNode } from '../../types';
+import { HierarchyNode, Preset, PresetView } from '../../types';
 import { useViewStore } from '../../store/viewStore';
 import { useFilterStore } from '../../store/filterStore';
+import { usePresetStore } from '../../store/presetStore';
+import { usePresets } from '../../hooks/usePresets';
+import { PresetsMenu } from '../presets/PresetsMenu';
+import {
+  computeTargetProductLevel,
+  isPresetModified,
+  resolvePresetScope,
+} from '../../utils/presetUtils';
+import { getDefaultRangeForGrain } from '../../utils/dateRange';
 import { APG_OPTIONS } from '../../constants/hierarchy';
 import { labels } from '../../constants/labels';
-import { ChevronDown } from 'lucide-react';
+import { Bookmark, ChevronDown } from 'lucide-react';
 
 interface FilterDrawerProps {
   isOpen: boolean;
@@ -25,7 +34,22 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   onApply,
   hierarchyNodes,
 }) => {
-  const { scope, apg, timeGrain, setScope, setApg } = useViewStore();
+  const {
+    scope,
+    apg,
+    timeGrain,
+    productLevel,
+    measure,
+    customerView,
+    setScope,
+    setApg,
+    setProductLevel,
+    setTimeGrain,
+    setMeasure,
+    setCustomerView,
+  } = useViewStore();
+  const { activePresetId, setActivePresetId, openSavePresetModal } = usePresetStore();
+  const { presets } = usePresets();
   const {
     appliedFilters,
     draftFilters,
@@ -45,6 +69,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   const [draftActivity, setDraftActivity] = useState<string>(
     appliedFilters.activity || 'Demand driver'
   );
+  const [draftPresetId, setDraftPresetId] = useState<string | null>(activePresetId);
+  const [draftView, setDraftView] = useState<PresetView | null>(null);
 
   // Sync draft from store whenever drawer opens
   useEffect(() => {
@@ -53,12 +79,84 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
       setDraftApg([...apg]);
       setDraftPlanningCycle(appliedFilters.planningCycle || 'Current cycle');
       setDraftActivity(appliedFilters.activity || 'Demand driver');
+      setDraftPresetId(activePresetId);
+      setDraftView(null);
       discardDraft();
     }
-  }, [isOpen, scope, apg, appliedFilters, discardDraft]);
+  }, [isOpen, scope, apg, appliedFilters, activePresetId, discardDraft]);
+
+  const draftSelectedPreset = useMemo(
+    () => presets.find((p) => p.id === draftPresetId) || null,
+    [presets, draftPresetId]
+  );
+
+  const isDraftPresetModified = useMemo(
+    () =>
+      isPresetModified(draftSelectedPreset, {
+        scope: draftScope,
+        apg: draftApg,
+        appliedFilters: {
+          planningCycle: draftPlanningCycle,
+          activity: draftActivity,
+          timeRange: draftFilters.timeRange,
+          startDate: draftFilters.startDate,
+          endDate: draftFilters.endDate,
+        },
+        productLevel: draftView ? draftView.productLevel : productLevel,
+        timeGrain: draftView ? draftView.timeGrain : timeGrain,
+        measure: draftView ? draftView.measure : measure,
+        customerView: draftView ? draftView.customerView : customerView,
+      }),
+    [
+      draftSelectedPreset,
+      draftScope,
+      draftApg,
+      draftPlanningCycle,
+      draftActivity,
+      draftFilters,
+      draftView,
+      productLevel,
+      timeGrain,
+      measure,
+      customerView,
+    ]
+  );
+
+  const handleSelectPresetInDraft = (preset: Preset | null) => {
+    if (!preset) {
+      setDraftPresetId(null);
+      setDraftView(null);
+      setDraftScope([]);
+      setDraftApg([]);
+      setDraftPlanningCycle('Current cycle');
+      setDraftActivity('Demand driver');
+      resetDraft(timeGrain);
+      return;
+    }
+
+    const { validScope } = resolvePresetScope(preset.filters.scope || [], hierarchyNodes);
+    setDraftPresetId(preset.id);
+    setDraftScope(validScope);
+    setDraftApg([...(preset.filters.apg || [])]);
+    setDraftPlanningCycle(preset.filters.planningCycle || 'Current cycle');
+    setDraftActivity(preset.filters.activity || 'Demand driver');
+    setDraftView(preset.view);
+
+    if (preset.filters.timeRange) {
+      setDraftFilter('timeRange', preset.filters.timeRange.timeRange);
+      setDraftFilter('startDate', preset.filters.timeRange.startDate);
+      setDraftFilter('endDate', preset.filters.timeRange.endDate);
+    } else if (preset.view) {
+      const def = getDefaultRangeForGrain(preset.view.timeGrain);
+      setDraftFilter('timeRange', def.range);
+      setDraftFilter('startDate', def.from);
+      setDraftFilter('endDate', def.to);
+    }
+  };
 
   // Determine if draft differs from applied state
   const hasChanges = useMemo(() => {
+    if (draftPresetId !== activePresetId || draftView !== null) return true;
     // 1. Compare scope
     if (draftScope.length !== scope.length) return true;
     const scopeSet = new Set(scope);
@@ -103,6 +201,9 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     draftActivity,
     appliedFilters,
     draftFilters,
+    draftPresetId,
+    activePresetId,
+    draftView,
   ]);
 
   const handleApply = () => {
@@ -111,6 +212,20 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     setDraftFilter('planningCycle', draftPlanningCycle);
     setDraftFilter('activity', draftActivity);
     applyFilters();
+    if (draftView) {
+      const nextLevel = computeTargetProductLevel(
+        draftView.productLevel,
+        draftScope,
+        hierarchyNodes
+      );
+      setTimeGrain(draftView.timeGrain);
+      setMeasure(draftView.measure);
+      setCustomerView(draftView.customerView);
+      setProductLevel(nextLevel);
+    }
+    if (draftPresetId !== activePresetId) {
+      setActivePresetId(draftPresetId);
+    }
     onApply();
     onClose();
   };
@@ -138,6 +253,15 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     <Drawer isOpen={isOpen} onClose={handleClose} title={labels.filterDrawer.title}>
       <div className="flex flex-col h-full justify-between">
         <div className="space-y-5">
+          {/* Preset selector (hidden when user has no presets) */}
+          <PresetsMenu
+            hierarchyNodes={hierarchyNodes}
+            variant="select"
+            selectedPresetId={draftPresetId}
+            isModifiedOverride={isDraftPresetModified}
+            onSelectPreset={handleSelectPresetInDraft}
+          />
+
           {/* Time range slider */}
           <TimeRangeSlider
             grain={timeGrain}
@@ -210,13 +334,47 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
           />
         </div>
 
-        <FilterActions
-          onApply={handleApply}
-          onReset={handleReset}
-          onClose={handleClose}
-          isApplyDisabled={!hasChanges}
-          hasChanges={hasChanges}
-        />
+        <div className="space-y-2">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                openSavePresetModal({
+                  filters: {
+                    scope: [...draftScope],
+                    apg: [...draftApg],
+                    planningCycle: draftPlanningCycle || 'Current cycle',
+                    activity: draftActivity || 'Demand driver',
+                    timeRange: {
+                      timeRange: draftFilters.timeRange,
+                      startDate: draftFilters.startDate,
+                      endDate: draftFilters.endDate,
+                    },
+                  },
+                  view: {
+                    productLevel,
+                    timeGrain,
+                    measure,
+                    customerView,
+                  },
+                  fromDrawer: true,
+                  onAfterSave: handleApply,
+                });
+              }}
+              className="text-xs font-semibold text-primary-700 hover:text-primary-900 hover:underline inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Bookmark className="w-3.5 h-3.5" />
+              Save as preset…
+            </button>
+          </div>
+          <FilterActions
+            onApply={handleApply}
+            onReset={handleReset}
+            onClose={handleClose}
+            isApplyDisabled={!hasChanges}
+            hasChanges={hasChanges}
+          />
+        </div>
       </div>
     </Drawer>
   );

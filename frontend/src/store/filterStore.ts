@@ -85,6 +85,7 @@ interface FilterStoreState {
   setTimeRangeDraft: (range: [number, number], grain?: TimeGrain | string) => void;
   syncWithGrain: (grain: TimeGrain | string) => void;
   applyFilters: () => void;
+  replaceAppliedFilters: (filters: Partial<FilterState>, grain?: TimeGrain | string) => void;
   resetDraft: (grain?: TimeGrain | string) => void;
   discardDraft: () => void;
   resetAll: () => void;
@@ -150,6 +151,21 @@ export const useFilterStore = create<FilterStoreState>()(
         set((state) => ({
           appliedFilters: { ...state.draftFilters },
         }));
+      },
+
+      replaceAppliedFilters: (filters: Partial<FilterState>, grain?: TimeGrain | string) => {
+        const def = grain ? getDefaultRangeForGrain(grain) : defMonth;
+        const next: FilterState = {
+          ...initialFilters,
+          timeRange: def.range,
+          startDate: def.from,
+          endDate: def.to,
+          ...filters,
+        };
+        set({
+          appliedFilters: next,
+          draftFilters: { ...next },
+        });
       },
 
       resetDraft: (grain?: TimeGrain | string) => {

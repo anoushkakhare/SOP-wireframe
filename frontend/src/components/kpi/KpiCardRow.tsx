@@ -11,6 +11,7 @@ import { countDescendants } from '../../utils/countDescendants';
 import { formatAppliedRange } from '../../utils/dateRange';
 import { metaService } from '../../services/metaService';
 import { HierarchyNetwork } from '../hierarchy/HierarchyNetwork';
+import { PresetsMenu } from '../presets/PresetsMenu';
 
 /** Responsive grid for KPI number cards.
  *  ≥1200px : fixed grid, all N columns equal width, fills full row.
@@ -149,8 +150,10 @@ export const SelectionKpiRow: React.FC<SelectionKpiRowProps> = ({
 
   return (
     <>
-      {/* ─── Row A: Selection (4 compact cards ~56px on mobile, ~64px desktop) ─── */}
-      <div className="flex md:grid md:grid-cols-4 gap-2 overflow-x-auto md:overflow-visible no-scrollbar pb-1 md:pb-0">
+      {/* ─── Row A: Selection (Presets pill + 4 compact cards ~56px on mobile, ~64px desktop) ─── */}
+      <div className="flex items-stretch gap-2">
+        <PresetsMenu hierarchyNodes={nodes} />
+        <div className="flex-1 min-w-0 flex md:grid md:grid-cols-4 gap-2 overflow-x-auto md:overflow-visible no-scrollbar pb-1 md:pb-0">
         {/* 1. Product card */}
         <div className="h-14 md:h-16 min-w-[150px] md:min-w-0 flex-1 shrink-0 md:shrink bg-surface border border-border rounded-card px-3 py-1.5 md:py-2 flex flex-col justify-between shadow-card hover:shadow-md transition-shadow overflow-hidden">
           <div className="flex items-center justify-between">
@@ -233,6 +236,7 @@ export const SelectionKpiRow: React.FC<SelectionKpiRowProps> = ({
               {cycleText}
             </span>
           </div>
+        </div>
         </div>
       </div>
 

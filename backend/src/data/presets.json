@@ -1,0 +1,65 @@
+[
+  {
+    "id": "preset_dp_1",
+    "userId": "usr_dp_1",
+    "name": "Beauty & Wellbeing · Month",
+    "isDefault": false,
+    "createdAt": "2026-11-10T09:00:00.000Z",
+    "updatedAt": "2026-11-10T09:00:00.000Z",
+    "filters": {
+      "scope": ["cat_bw"],
+      "apg": [],
+      "planningCycle": "Current cycle",
+      "activity": "Demand driver",
+      "timeRange": null
+    },
+    "view": {
+      "productLevel": 3,
+      "timeGrain": "month",
+      "measure": "units",
+      "customerView": "apg"
+    }
+  },
+  {
+    "id": "preset_dp_2",
+    "userId": "usr_dp_1",
+    "name": "MRF · Quarter · Cases",
+    "isDefault": false,
+    "createdAt": "2026-11-12T14:30:00.000Z",
+    "updatedAt": "2026-11-12T14:30:00.000Z",
+    "filters": {
+      "scope": [],
+      "apg": ["APG-1", "APG-2"],
+      "planningCycle": "MRF",
+      "activity": "Business activity",
+      "timeRange": null
+    },
+    "view": {
+      "productLevel": 3,
+      "timeGrain": "quarter",
+      "measure": "cases",
+      "customerView": "apg"
+    }
+  },
+  {
+    "id": "preset_lead_1",
+    "userId": "usr_lead_1",
+    "name": "Executive · Category · Value",
+    "isDefault": false,
+    "createdAt": "2026-11-15T10:00:00.000Z",
+    "updatedAt": "2026-11-15T10:00:00.000Z",
+    "filters": {
+      "scope": [],
+      "apg": [],
+      "planningCycle": "Current cycle",
+      "activity": "Demand driver",
+      "timeRange": null
+    },
+    "view": {
+      "productLevel": 1,
+      "timeGrain": "quarter",
+      "measure": "value",
+      "customerView": "apg"
+    }
+  }
+]

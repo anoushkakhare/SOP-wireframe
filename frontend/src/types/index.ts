@@ -244,6 +244,52 @@ export interface CreateScenarioDto {
   name: string;
 }
 
+export interface PresetTimeRange {
+  timeRange: [number, number];
+  startDate: string;
+  endDate: string;
+}
+
+export interface PresetFilters {
+  scope: string[];
+  apg: string[];
+  planningCycle: string;
+  activity: string;
+  timeRange: PresetTimeRange | null;
+}
+
+export interface PresetView {
+  productLevel: ProductLevelNum;
+  timeGrain: TimeGrain;
+  measure: Uom;
+  customerView: 'apg';
+}
+
+export interface Preset {
+  id: string;
+  userId?: string;
+  name: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+  filters: PresetFilters;
+  view: PresetView | null;
+}
+
+export interface CreatePresetDto {
+  name: string;
+  isDefault?: boolean;
+  filters: PresetFilters;
+  view: PresetView | null;
+}
+
+export interface UpdatePresetDto {
+  name?: string;
+  isDefault?: boolean;
+  filters?: PresetFilters;
+  view?: PresetView | null;
+}
+
 export interface PlanningTableRow {
   id: string;
   category?: string;

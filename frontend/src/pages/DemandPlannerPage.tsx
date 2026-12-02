@@ -27,6 +27,9 @@ import { useKpis } from '../hooks/useKpis';
 import { useChartData } from '../hooks/useChartData';
 import { useTableData } from '../hooks/useTableData';
 import { useScenarios } from '../hooks/useScenarios';
+import { usePresets, useApplyPreset } from '../hooks/usePresets';
+import { DEFAULT_APPLIED_SESSION_KEY } from '../store/presetStore';
+import { SavePresetModal } from '../components/presets/SavePresetModal';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { metaService } from '../services/metaService';
 import { labels } from '../constants/labels';
@@ -115,6 +118,23 @@ export const DemandPlannerPage: React.FC = () => {
   const chartData = useChartData();
   const { data: tableData, isLoading: isTableLoading } = useTableData();
   const { createScenario, commitScenario, deleteScenario } = useScenarios();
+  const { presets, isLoading: isPresetsLoading } = usePresets();
+  const { applyPreset } = useApplyPreset(hierarchyNodes);
+
+  // Apply user's default preset once per session after login
+  React.useEffect(() => {
+    if (!user || isPresetsLoading || hierarchyNodes.length === 0) return;
+    try {
+      if (sessionStorage.getItem(DEFAULT_APPLIED_SESSION_KEY)) return;
+      sessionStorage.setItem(DEFAULT_APPLIED_SESSION_KEY, '1');
+      const defaultPreset = presets.find((p) => p.isDefault);
+      if (defaultPreset) {
+        applyPreset(defaultPreset, {
+          toastMessage: `Applied your default view: ${defaultPreset.name}`,
+        });
+      }
+    } catch {}
+  }, [user, isPresetsLoading, presets, hierarchyNodes.length, applyPreset]);
 
   // Allowed product levels given current scope
   const allowed = allowedLevels(scope, hierarchyNodes);
@@ -476,6 +496,8 @@ export const DemandPlannerPage: React.FC = () => {
 
       {/* 3. Bottom table dock */}
       <BottomDock tableData={tableData} level={legacyLevel} productLevelNum={productLevel} isLoading={isTableLoading} />
+
+      <SavePresetModal hierarchyNodes={hierarchyNodes} />
     </AppShell>
   );
 };
