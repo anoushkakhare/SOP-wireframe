@@ -10,6 +10,8 @@ export interface DrillToolbarProps {
   onUp: () => void;
   onToggleDown: () => void;
   drillHistoryEmpty?: boolean;
+  disabled?: boolean;
+  disabledTooltip?: string;
 }
 
 export const DrillToolbar: React.FC<DrillToolbarProps> = ({
@@ -20,17 +22,21 @@ export const DrillToolbar: React.FC<DrillToolbarProps> = ({
   onUp,
   onToggleDown,
   drillHistoryEmpty = true,
+  disabled = false,
+  disabledTooltip,
 }) => {
-  const isUpDisabled = level <= minLevel && drillHistoryEmpty;
-  const isDownDisabled = level >= maxLevel;
+  const isUpDisabled = disabled || (level <= minLevel && drillHistoryEmpty);
+  const isDownDisabled = disabled || level >= maxLevel;
 
   const upTargetLabel = LEVEL_MAP[level - 1]?.label || (level > 1 ? LEVELS[level - 2]?.label : '');
   const downTargetLabel = LEVEL_MAP[level + 1]?.label || (level < maxLevel ? LEVELS[level]?.label : '');
 
-  const upTooltip = `Drill up to ${upTargetLabel}`;
-  const downTooltip = drillOn
-    ? 'Drill mode is on: click a bar to drill down'
-    : `Drill down to ${downTargetLabel}`;
+  const upTooltip = disabled && disabledTooltip ? disabledTooltip : `Drill up to ${upTargetLabel}`;
+  const downTooltip = disabled && disabledTooltip
+    ? disabledTooltip
+    : drillOn
+      ? 'Drill mode is on: click a bar to drill down'
+      : `Drill down to ${downTargetLabel}`;
 
   return (
     <div className="flex items-center gap-1 select-none">

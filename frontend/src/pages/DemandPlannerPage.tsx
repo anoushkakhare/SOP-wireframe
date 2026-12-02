@@ -6,6 +6,7 @@ import { ChartCard } from '../components/charts/ChartCard';
 import { FullscreenChartFrame } from '../components/charts/FullscreenChartFrame';
 import { ForecastLineChart } from '../components/charts/ForecastLineChart';
 import { StackedBarChart } from '../components/charts/StackedBarChart';
+import { BuildupChart } from '../components/charts/BuildupChart';
 import { DrillToolbar } from '../components/charts/DrillToolbar';
 import { WaterfallChart } from '../components/charts/WaterfallChart';
 import { TreemapChart } from '../components/charts/TreemapChart';
@@ -187,6 +188,7 @@ export const DemandPlannerPage: React.FC = () => {
   const { charts: cl } = labels;
   const levelLabel = LEVEL_MAP[productLevel]?.label || 'Brand';
   const stackedBarTitle = `Forecast by ${levelLabel} and APG`;
+  const [barChartMode, setBarChartMode] = React.useState<'buildup' | 'byLevel'>('buildup');
 
   // Map numeric level to legacy 'brand'|'product' for chart components
   const legacyLevel = productLevel >= 4 ? 'product' : 'brand';
@@ -200,7 +202,43 @@ export const DemandPlannerPage: React.FC = () => {
       onUp={handleDrillUp}
       onToggleDown={() => setBarDrillOn((v) => !v)}
       drillHistoryEmpty={drillHistory.length === 0}
+      disabled={barChartMode === 'buildup'}
+      disabledTooltip={`Drill is available in the By ${levelLabel} view`}
     />
+  );
+
+  const barHeaderAction = (
+    <div className="flex items-center gap-1.5">
+      <div
+        role="group"
+        aria-label="Bar chart view"
+        className="inline-flex items-center rounded-card border border-border bg-primary-50/40 p-0.5 text-[11px]"
+      >
+        <button
+          type="button"
+          onClick={() => setBarChartMode('buildup')}
+          className={`px-2 py-0.5 rounded-[4px] font-medium transition-colors cursor-pointer ${
+            barChartMode === 'buildup'
+              ? 'bg-surface text-primary-700 shadow-sm border border-border/60'
+              : 'text-text-secondary hover:text-text-primary'
+          }`}
+        >
+          Build-up
+        </button>
+        <button
+          type="button"
+          onClick={() => setBarChartMode('byLevel')}
+          className={`px-2 py-0.5 rounded-[4px] font-medium transition-colors cursor-pointer ${
+            barChartMode === 'byLevel'
+              ? 'bg-surface text-primary-700 shadow-sm border border-border/60'
+              : 'text-text-secondary hover:text-text-primary'
+          }`}
+        >
+          {`By ${levelLabel} and APG`}
+        </button>
+      </div>
+      {drillToolbar}
+    </div>
   );
 
   const treemapDrillToolbar = (
@@ -286,16 +324,25 @@ export const DemandPlannerPage: React.FC = () => {
               </FullscreenChartFrame>
             )}
             {fullscreenChartId === 'chart-stacked' && (
-              <FullscreenChartFrame title={stackedBarTitle} onClose={closeFullscreen} headerAction={drillToolbar}>
-                <StackedBarChart
-                  data={chartData.stackedBar.data?.items}
-                  drillOn={barDrillOn}
-                  onToggleDrillOn={setBarDrillOn}
-                  onDrillDown={handleDrillDown}
-                  isLoading={chartData.stackedBar.isLoading}
-                  isError={chartData.stackedBar.isError}
-                  onRetry={chartData.stackedBar.refetch}
-                />
+              <FullscreenChartFrame title={stackedBarTitle} onClose={closeFullscreen} headerAction={barHeaderAction}>
+                {barChartMode === 'buildup' ? (
+                  <BuildupChart
+                    data={chartData.buildup.data}
+                    isLoading={chartData.buildup.isLoading}
+                    isError={chartData.buildup.isError}
+                    onRetry={chartData.buildup.refetch}
+                  />
+                ) : (
+                  <StackedBarChart
+                    data={chartData.stackedBar.data?.items}
+                    drillOn={barDrillOn}
+                    onToggleDrillOn={setBarDrillOn}
+                    onDrillDown={handleDrillDown}
+                    isLoading={chartData.stackedBar.isLoading}
+                    isError={chartData.stackedBar.isError}
+                    onRetry={chartData.stackedBar.refetch}
+                  />
+                )}
               </FullscreenChartFrame>
             )}
             {fullscreenChartId === 'chart-waterfall' && (
@@ -338,16 +385,25 @@ export const DemandPlannerPage: React.FC = () => {
               />
             </ChartCard>
 
-            <ChartCard title={stackedBarTitle} onToggleFullscreen={() => openFullscreen('chart-stacked')} headerAction={drillToolbar}>
-              <StackedBarChart
-                data={chartData.stackedBar.data?.items}
-                drillOn={barDrillOn}
-                onToggleDrillOn={setBarDrillOn}
-                onDrillDown={handleDrillDown}
-                isLoading={chartData.stackedBar.isLoading}
-                isError={chartData.stackedBar.isError}
-                onRetry={chartData.stackedBar.refetch}
-              />
+            <ChartCard title={stackedBarTitle} onToggleFullscreen={() => openFullscreen('chart-stacked')} headerAction={barHeaderAction}>
+              {barChartMode === 'buildup' ? (
+                <BuildupChart
+                  data={chartData.buildup.data}
+                  isLoading={chartData.buildup.isLoading}
+                  isError={chartData.buildup.isError}
+                  onRetry={chartData.buildup.refetch}
+                />
+              ) : (
+                <StackedBarChart
+                  data={chartData.stackedBar.data?.items}
+                  drillOn={barDrillOn}
+                  onToggleDrillOn={setBarDrillOn}
+                  onDrillDown={handleDrillDown}
+                  isLoading={chartData.stackedBar.isLoading}
+                  isError={chartData.stackedBar.isError}
+                  onRetry={chartData.stackedBar.refetch}
+                />
+              )}
             </ChartCard>
 
             <ChartCard title={cl.forecastBridge} onToggleFullscreen={() => openFullscreen('chart-waterfall')}>

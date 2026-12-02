@@ -22,27 +22,27 @@ import { getStraddlingTooltip } from '../../utils/weekSplit';
 
 // ── Design-system colour constants (kept here for Recharts which needs hex values)
 const COLORS = {
-  forecast:  '#0F0E9A',  // --color-primary-700 / --color-chart-forecast
-  bandFill:  '#E2E2F6',  // --color-primary-100  (60% opacity applied via fillOpacity)
-  bandEdge:  '#A3A2E2',  // --color-primary-300
-  grid:      '#E8EAF1',  // --color-chart-grid
-  axis:      '#5A6078',  // --color-text-secondary
-  positive:  '#1B7F55',  // --color-positive
-  negative:  '#C0392B',  // --color-negative
+  forecast: '#0F0E9A',  // --color-primary-700 / --color-chart-forecast
+  bandFill: '#E2E2F6',  // --color-primary-100  (60% opacity applied via fillOpacity)
+  bandEdge: '#A3A2E2',  // --color-primary-300
+  grid: '#E8EAF1',  // --color-chart-grid
+  axis: '#5A6078',  // --color-text-secondary
+  positive: '#1B7F55',  // --color-positive
+  negative: '#C0392B',  // --color-negative
 };
 
 const SERIES_COLORS: Record<string, string> = {
-  af:         '#0F0E9A',
+  af: '#0F0E9A',
   actualsPY1: '#D35400',
-  selected:   '#0E8F7E',
+  selected: '#0E8F7E',
   priorCycle: '#C2185B',
-  baseline:   '#475569',
+  baseline: '#475569',
   totalAhead: '#0284C7',
-  cd:         '#8A5A00',
+  cd: '#8A5A00',
   actualsPY2: '#7C3AED',
 };
 
-const getSeriesColor = (id: string): string => SERIES_COLORS[id] ?? '#475569';
+export const getSeriesColor = (id: string): string => SERIES_COLORS[id] ?? '#475569';
 
 const VISIBILITY_STORAGE_KEY = 'forecast-line-visibility:v2';
 
@@ -65,7 +65,7 @@ function saveVisibility(map: Record<string, boolean>): void {
   }
 }
 
-function renderSeriesMarker(
+export function renderSeriesMarker(
   id: string,
   cx: number,
   cy: number,
@@ -296,49 +296,49 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
 
   const chartData: Record<string, any>[] = hasApiSeries
     ? forecastLines!.x.map((time, idx) => {
-        const pt = bandByTime.get(time);
-        const row: Record<string, any> = { time };
-        const isForecastPeriod = currentPeriodIndex >= 0 ? idx >= currentPeriodIndex : true;
-        if (pt) {
-          row.band = isForecastPeriod ? [pt.worstCase, pt.bestCase] : null;
-          row.worstCase = pt.worstCase;
-          row.bestCase = pt.bestCase;
+      const pt = bandByTime.get(time);
+      const row: Record<string, any> = { time };
+      const isForecastPeriod = currentPeriodIndex >= 0 ? idx >= currentPeriodIndex : true;
+      if (pt) {
+        row.band = isForecastPeriod ? [pt.worstCase, pt.bestCase] : null;
+        row.worstCase = pt.worstCase;
+        row.bestCase = pt.bestCase;
+      }
+      for (const s of apiSeries) {
+        const v = s.values[idx] ?? null;
+        row[s.id] = v;
+        if (s.id === 'af') {
+          row.af_actual = idx <= lastActualIndex ? v : null;
+          row.af_forecast = idx >= Math.max(0, lastActualIndex) && currentPeriodIndex >= 0 ? v : null;
         }
-        for (const s of apiSeries) {
-          const v = s.values[idx] ?? null;
-          row[s.id] = v;
-          if (s.id === 'af') {
-            row.af_actual = idx <= lastActualIndex ? v : null;
-            row.af_forecast = idx >= Math.max(0, lastActualIndex) && currentPeriodIndex >= 0 ? v : null;
-          }
-        }
-        return row;
-      })
+      }
+      return row;
+    })
     : data.map((d) => ({
-        time:      d.time,
-        forecast:  d.forecast,
-        band:      [d.worstCase, d.bestCase],
-        worstCase: d.worstCase,
-        bestCase:  d.bestCase,
-        seriesA:   d.seriesA !== undefined ? d.seriesA : d.forecast,
-        seriesB:   d.seriesB,
-        delta:     d.delta,
-      }));
+      time: d.time,
+      forecast: d.forecast,
+      band: [d.worstCase, d.bestCase],
+      worstCase: d.worstCase,
+      bestCase: d.bestCase,
+      seriesA: d.seriesA !== undefined ? d.seriesA : d.forecast,
+      seriesB: d.seriesB,
+      delta: d.delta,
+    }));
 
   const allVals = hasApiSeries
     ? [
-        ...(bandVisible
-          ? data.flatMap((d) => [d.worstCase, d.bestCase].filter((v): v is number => typeof v === 'number'))
-          : []),
-        ...apiSeries
-          .filter((s) => isSeriesVisible(s.id, s.defaultVisible))
-          .flatMap((s) => s.values.filter((v): v is number => typeof v === 'number')),
-      ]
+      ...(bandVisible
+        ? data.flatMap((d) => [d.worstCase, d.bestCase].filter((v): v is number => typeof v === 'number'))
+        : []),
+      ...apiSeries
+        .filter((s) => isSeriesVisible(s.id, s.defaultVisible))
+        .flatMap((s) => s.values.filter((v): v is number => typeof v === 'number')),
+    ]
     : data.flatMap((d) =>
-        [d.forecast, d.worstCase, d.bestCase, d.seriesA, d.seriesB].filter(
-          (v): v is number => typeof v === 'number'
-        )
-      );
+      [d.forecast, d.worstCase, d.bestCase, d.seriesA, d.seriesB].filter(
+        (v): v is number => typeof v === 'number'
+      )
+    );
   const minVal = allVals.length ? Math.min(...allVals) : 0;
   const maxVal = allVals.length ? Math.max(...allVals) : 100;
   const naturalMin = Math.max(0, Math.floor(minVal * 0.9));
@@ -351,95 +351,149 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
       <div className="flex-1 flex flex-row relative min-h-0">
-      {/* Zoomed chip */}
-      {isZoomed && (
-        <div className="absolute top-1 right-8 z-20 flex items-center gap-1.5 px-2 py-0.5 bg-primary-50 border border-primary-200 rounded text-[11px] text-primary-800 shadow-sm">
-          <span>Y-axis zoomed</span>
-          <button
-            type="button"
-            onClick={() => setZoomRange([0, 100])}
-            className="text-primary-700 underline font-medium hover:text-primary-900 ml-1"
-          >
-            Reset zoom
-          </button>
-        </div>
-      )}
+        {/* Zoomed chip */}
+        {isZoomed && (
+          <div className="absolute top-1 right-8 z-20 flex items-center gap-1.5 px-2 py-0.5 bg-primary-50 border border-primary-200 rounded text-[11px] text-primary-800 shadow-sm">
+            <span>Y-axis zoomed</span>
+            <button
+              type="button"
+              onClick={() => setZoomRange([0, 100])}
+              className="text-primary-700 underline font-medium hover:text-primary-900 ml-1"
+            >
+              Reset zoom
+            </button>
+          </div>
+        )}
 
-      {/* Main chart area */}
-      <div className="flex-1 h-full min-h-0">
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chartData} margin={{ top: 12, right: 18, left: 0, bottom: 5 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} vertical={false} />
-            <XAxis
-              dataKey="time"
-              tick={<CustomLineXAxisTick />}
-              tickLine={false}
-              axisLine={{ stroke: COLORS.grid }}
-            />
-            <YAxis
-              tick={{ fontSize: 12, fill: COLORS.axis }}
-              tickLine={false}
-              axisLine={{ stroke: COLORS.grid }}
-              tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure })}
-              domain={isZoomed ? [yMin, yMax] : ['auto', 'auto']}
-              allowDataOverflow={true}
-              name={labels.charts.axisForecast(measureLabel)}
-            />
-            <Tooltip
-              content={({ active, payload, label }) => {
-                if (active && payload && payload.length) {
-                  const item = payload[0].payload;
-                  const straddlingTooltip = getStraddlingTooltip(label);
+        {/* Main chart area */}
+        <div className="flex-1 h-full min-h-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={chartData} margin={{ top: 12, right: 18, left: 0, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} vertical={false} />
+              <XAxis
+                dataKey="time"
+                tick={<CustomLineXAxisTick />}
+                tickLine={false}
+                axisLine={{ stroke: COLORS.grid }}
+              />
+              <YAxis
+                tick={{ fontSize: 12, fill: COLORS.axis }}
+                tickLine={false}
+                axisLine={{ stroke: COLORS.grid }}
+                tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure })}
+                domain={isZoomed ? [yMin, yMax] : ['auto', 'auto']}
+                allowDataOverflow={true}
+                name={labels.charts.axisForecast(measureLabel)}
+              />
+              <Tooltip
+                content={({ active, payload, label }) => {
+                  if (active && payload && payload.length) {
+                    const item = payload[0].payload;
+                    const straddlingTooltip = getStraddlingTooltip(label);
 
-                  if (isComparing) {
-                    const valA = item.seriesA ?? item.forecast;
-                    const valB = item.seriesB;
-                    const delta = item.delta;
-                    const pct = valA && delta !== null ? ((delta / Math.abs(valA)) * 100).toFixed(1) : null;
-                    const isDeltaPos = delta !== null && delta >= 0;
+                    if (isComparing) {
+                      const valA = item.seriesA ?? item.forecast;
+                      const valB = item.seriesB;
+                      const delta = item.delta;
+                      const pct = valA && delta !== null ? ((delta / Math.abs(valA)) * 100).toFixed(1) : null;
+                      const isDeltaPos = delta !== null && delta >= 0;
 
-                    return (
-                      <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
-                        <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
-                          <span>{label}</span>
-                          <span className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
-                            Compare
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-4">
-                          <span className="font-medium text-primary-700 flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-primary-700 inline-block" />
-                            {nameA}:
-                          </span>
-                          <span className="font-bold tabular-nums">
-                            {formatCompactNumber(valA, { isNeutral: true, measure })}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-4">
-                          <span className="font-medium text-[#D97706] flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-[#D97706] inline-block" />
-                            {nameB}:
-                          </span>
-                          <span className="font-bold tabular-nums">
-                            {valB !== null && valB !== undefined ? formatCompactNumber(valB, { isNeutral: true, measure }) : '–'}
-                          </span>
-                        </div>
-                        {delta !== null && delta !== undefined && (
-                          <div className={`pt-1 border-t border-border flex justify-between gap-4 font-bold ${
-                            isDeltaPos ? 'text-positive' : 'text-negative'
-                          }`}>
-                            <span>Delta (B - A):</span>
-                            <span className="tabular-nums">
-                              {isDeltaPos ? '+' : ''}{formatCompactNumber(delta, { measure })} {pct ? `(${isDeltaPos ? '+' : ''}${pct}%)` : ''}
+                      return (
+                        <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
+                          <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
+                            <span>{label}</span>
+                            <span className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
+                              Compare
                             </span>
                           </div>
-                        )}
-                      </div>
-                    );
-                  }
+                          <div className="flex justify-between gap-4">
+                            <span className="font-medium text-primary-700 flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-primary-700 inline-block" />
+                              {nameA}:
+                            </span>
+                            <span className="font-bold tabular-nums">
+                              {formatCompactNumber(valA, { isNeutral: true, measure })}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <span className="font-medium text-[#D97706] flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-[#D97706] inline-block" />
+                              {nameB}:
+                            </span>
+                            <span className="font-bold tabular-nums">
+                              {valB !== null && valB !== undefined ? formatCompactNumber(valB, { isNeutral: true, measure }) : '–'}
+                            </span>
+                          </div>
+                          {delta !== null && delta !== undefined && (
+                            <div className={`pt-1 border-t border-border flex justify-between gap-4 font-bold ${isDeltaPos ? 'text-positive' : 'text-negative'
+                              }`}>
+                              <span>Delta (B - A):</span>
+                              <span className="tabular-nums">
+                                {isDeltaPos ? '+' : ''}{formatCompactNumber(delta, { measure })} {pct ? `(${isDeltaPos ? '+' : ''}${pct}%)` : ''}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
 
-                  if (hasApiSeries) {
-                    const visibleSeries = apiSeries.filter((s) => isSeriesVisible(s.id, s.defaultVisible));
+                    if (hasApiSeries) {
+                      const visibleSeries = apiSeries.filter((s) => isSeriesVisible(s.id, s.defaultVisible));
+                      return (
+                        <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
+                          <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
+                            <span>{label}</span>
+                            {straddlingTooltip && (
+                              <span className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-medium">
+                                Split week
+                              </span>
+                            )}
+                          </div>
+                          {straddlingTooltip && (
+                            <div className="text-[11px] text-amber-800 bg-amber-50/50 p-1.5 rounded font-mono border border-amber-200/50">
+                              {straddlingTooltip}
+                            </div>
+                          )}
+                          {visibleSeries.map((s) => {
+                            const val = item[s.id];
+                            const color = getSeriesColor(s.id);
+                            return (
+                              <div key={s.id} className="flex justify-between gap-4 items-center">
+                                <span className="flex items-center gap-1.5 text-text-primary">
+                                  <span
+                                    className="w-2 h-2 rounded-full inline-block shrink-0"
+                                    style={{ backgroundColor: color }}
+                                  />
+                                  <span>{s.label}:</span>
+                                </span>
+                                <span className="font-semibold tabular-nums">
+                                  {val !== null && val !== undefined
+                                    ? formatCompactNumber(val, { isNeutral: true, measure })
+                                    : '–'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                          {bandVisible && item.bestCase !== undefined && item.worstCase !== undefined && (
+                            <div className="pt-1 border-t border-border/60 space-y-1">
+                              <div className="flex justify-between gap-4">
+                                <span style={{ color: COLORS.positive }}>{charts.tooltip.bestCase}:</span>
+                                <span className="font-semibold tabular-nums">
+                                  {formatCompactNumber(item.bestCase, { isNeutral: true, measure })}
+                                </span>
+                              </div>
+                              <div className="flex justify-between gap-4">
+                                <span style={{ color: COLORS.negative }}>{charts.tooltip.worstCase}:</span>
+                                <span className="font-semibold tabular-nums">
+                                  {formatCompactNumber(item.worstCase, { isNeutral: true, measure })}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+
                     return (
                       <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
                         <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
@@ -455,292 +509,237 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                             {straddlingTooltip}
                           </div>
                         )}
-                        {visibleSeries.map((s) => {
-                          const val = item[s.id];
-                          const color = getSeriesColor(s.id);
-                          return (
-                            <div key={s.id} className="flex justify-between gap-4 items-center">
-                              <span className="flex items-center gap-1.5 text-text-primary">
-                                <span
-                                  className="w-2 h-2 rounded-full inline-block shrink-0"
-                                  style={{ backgroundColor: color }}
-                                />
-                                <span>{s.label}:</span>
-                              </span>
-                              <span className="font-semibold tabular-nums">
-                                {val !== null && val !== undefined
-                                  ? formatCompactNumber(val, { isNeutral: true, measure })
-                                  : '–'}
-                              </span>
-                            </div>
-                          );
-                        })}
-                        {bandVisible && item.bestCase !== undefined && item.worstCase !== undefined && (
-                          <div className="pt-1 border-t border-border/60 space-y-1">
-                            <div className="flex justify-between gap-4">
-                              <span style={{ color: COLORS.positive }}>{charts.tooltip.bestCase}:</span>
-                              <span className="font-semibold tabular-nums">
-                                {formatCompactNumber(item.bestCase, { isNeutral: true, measure })}
-                              </span>
-                            </div>
-                            <div className="flex justify-between gap-4">
-                              <span style={{ color: COLORS.negative }}>{charts.tooltip.worstCase}:</span>
-                              <span className="font-semibold tabular-nums">
-                                {formatCompactNumber(item.worstCase, { isNeutral: true, measure })}
-                              </span>
-                            </div>
-                          </div>
-                        )}
+                        <div className="flex justify-between gap-4">
+                          <span style={{ color: COLORS.positive }}>{charts.tooltip.bestCase}:</span>
+                          <span className="font-semibold tabular-nums">{formatCompactNumber(item.bestCase, { isNeutral: true, measure })}</span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <span className="font-semibold text-text-primary">{charts.tooltip.forecast}:</span>
+                          <span className="font-bold tabular-nums">{formatCompactNumber(item.forecast, { isNeutral: true, measure })}</span>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <span style={{ color: COLORS.negative }}>{charts.tooltip.worstCase}:</span>
+                          <span className="font-semibold tabular-nums">{formatCompactNumber(item.worstCase, { isNeutral: true, measure })}</span>
+                        </div>
                       </div>
                     );
                   }
-
-                  return (
-                    <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
-                      <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
-                        <span>{label}</span>
-                        {straddlingTooltip && (
-                          <span className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-medium">
-                            Split week
-                          </span>
-                        )}
-                      </div>
-                      {straddlingTooltip && (
-                        <div className="text-[11px] text-amber-800 bg-amber-50/50 p-1.5 rounded font-mono border border-amber-200/50">
-                          {straddlingTooltip}
-                        </div>
-                      )}
-                      <div className="flex justify-between gap-4">
-                        <span style={{ color: COLORS.positive }}>{charts.tooltip.bestCase}:</span>
-                        <span className="font-semibold tabular-nums">{formatCompactNumber(item.bestCase, { isNeutral: true, measure })}</span>
-                      </div>
-                      <div className="flex justify-between gap-4">
-                        <span className="font-semibold text-text-primary">{charts.tooltip.forecast}:</span>
-                        <span className="font-bold tabular-nums">{formatCompactNumber(item.forecast, { isNeutral: true, measure })}</span>
-                      </div>
-                      <div className="flex justify-between gap-4">
-                        <span style={{ color: COLORS.negative }}>{charts.tooltip.worstCase}:</span>
-                        <span className="font-semibold tabular-nums">{formatCompactNumber(item.worstCase, { isNeutral: true, measure })}</span>
-                      </div>
-                    </div>
-                  );
-                }
-                return null;
-              }}
-            />
-            {isComparing && (
-              <Legend
-                verticalAlign="top"
-                align="right"
-                wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }}
-                formatter={(value) => <span className="text-text-secondary text-xs">{value}</span>}
+                  return null;
+                }}
               />
-            )}
-
-            {/* In compare mode: A solid indigo, B dashed amber (#D97706) */}
-            {isComparing ? (
-              <>
-                <Line
-                  name={nameA}
-                  type="monotone"
-                  dataKey="seriesA"
-                  stroke={COLORS.forecast}
-                  strokeWidth={2.5}
-                  dot={{ r: 3, fill: COLORS.forecast, strokeWidth: 1 }}
-                  activeDot={{ r: 5, fill: COLORS.forecast }}
+              {isComparing && (
+                <Legend
+                  verticalAlign="top"
+                  align="right"
+                  wrapperStyle={{ fontSize: '11px', paddingBottom: '8px' }}
+                  formatter={(value) => <span className="text-text-secondary text-xs">{value}</span>}
                 />
-                <Line
-                  name={nameB}
-                  type="monotone"
-                  dataKey="seriesB"
-                  stroke="#D97706"
-                  strokeWidth={2.5}
-                  strokeDasharray="5 5"
-                  connectNulls={false}
-                  dot={{ r: 3, fill: '#D97706', strokeWidth: 1 }}
-                  activeDot={{ r: 5, fill: '#D97706' }}
-                />
-              </>
-            ) : (
-              <>
-                {/* Forecast zone light tint & Today marker */}
-                {hasApiSeries && currentPeriodIndex >= 0 && currentPeriodIndex < chartData.length && (
-                  <>
-                    <ReferenceArea
-                      x1={chartData[currentPeriodIndex].time}
-                      x2={chartData[chartData.length - 1].time}
-                      fill="#0F0E9A"
-                      fillOpacity={0.035}
-                      ifOverflow="extendDomain"
-                    />
-                    {lastActualIndex >= 0 && (
-                      <ReferenceLine
-                        x={chartData[0].time}
-                        stroke="none"
-                        label={{ value: 'Actuals', position: 'insideTopLeft', fill: '#475569', fontSize: 10, fontWeight: 600 }}
-                      />
-                    )}
-                    <ReferenceLine
-                      x={chartData[currentPeriodIndex].time}
-                      stroke="#64748B"
-                      strokeWidth={1}
-                      strokeDasharray="3 3"
-                      label={{ value: 'Today', position: 'top', fill: '#334155', fontSize: 10, fontWeight: 600 }}
-                    />
-                    <ReferenceLine
-                      x={chartData[currentPeriodIndex].time}
-                      stroke="none"
-                      label={{ value: 'Forecast', position: 'insideTopRight', fill: '#0F0E9A', fontSize: 10, fontWeight: 600 }}
-                    />
-                  </>
-                )}
+              )}
 
-                {/* Shaded band between worst and best case (forecast periods only, ~0.10 opacity) */}
-                {bandVisible && hasBandData && (
-                  <Area
-                    name={charts.series.band}
-                    dataKey="band"
-                    stroke={COLORS.bandEdge}
-                    strokeDasharray="4 3"
-                    strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.6}
-                    fill={COLORS.bandFill}
-                    fillOpacity={hoveredId === 'band' ? 0.22 : hoveredId ? 0.03 : 0.10}
-                    activeDot={false}
-                    isAnimationActive={false}
-                    connectNulls={false}
-                  />
-                )}
-
-                {hasApiSeries ? (
-                  <>
-                    {/* Non-af series rendered first so af draws on top */}
-                    {apiSeries
-                      .filter((s) => s.id !== 'af' && isSeriesVisible(s.id, s.defaultVisible))
-                      .map((s) => {
-                        const color = getSeriesColor(s.id);
-                        const isHovered = hoveredId === s.id;
-                        const isDimmed = hoveredId !== null && !isHovered;
-                        const opacity = isDimmed ? 0.25 : 1;
-
-                        return (
-                          <Line
-                            key={s.id}
-                            name={s.label}
-                            type="monotone"
-                            dataKey={s.id}
-                            stroke={color}
-                            strokeWidth={isHovered ? 2.8 : 2}
-                            strokeOpacity={opacity}
-                            strokeDasharray={s.kind === 'forecast' ? '5 4' : undefined}
-                            connectNulls={false}
-                            isAnimationActive={false}
-                            onMouseEnter={() => setHoveredId(s.id)}
-                            onMouseLeave={() => setHoveredId(null)}
-                            dot={
-                              isHovered
-                                ? (dotProps: any) => {
-                                    if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
-                                      return <g key={dotProps.key} />;
-                                    }
-                                    return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, 1, 3.2, dotProps.key);
-                                  }
-                                : false
-                            }
-                            activeDot={(dotProps: any) => {
-                              if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
-                                return <g key={dotProps.key} />;
-                              }
-                              return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, 1, 4.5, dotProps.key);
-                            }}
-                          />
-                        );
-                      })}
-
-                    {/* Hero af series drawn on top in two segments (solid actuals, dashed forecast) */}
-                    {(() => {
-                      const afSeries = apiSeries.find((s) => s.id === 'af');
-                      if (!afSeries || !isSeriesVisible('af', afSeries.defaultVisible)) return null;
-                      const color = getSeriesColor('af');
-                      const isHovered = hoveredId === 'af';
-                      const isDimmed = hoveredId !== null && !isHovered;
-                      const opacity = isDimmed ? 0.25 : 1;
-                      const strokeW = isHovered ? 3.5 : 3;
-
-                      const afDot = (dotProps: any) => {
-                        if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
-                          return <g key={dotProps.key} />;
-                        }
-                        return renderSeriesMarker('af', dotProps.cx, dotProps.cy, color, opacity, isHovered ? 3.5 : 2.8, dotProps.key);
-                      };
-                      const afActiveDot = (dotProps: any) => {
-                        if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
-                          return <g key={dotProps.key} />;
-                        }
-                        return renderSeriesMarker('af', dotProps.cx, dotProps.cy, color, 1, 4.5, dotProps.key);
-                      };
-
-                      return (
-                        <>
-                          {lastActualIndex >= 0 && (
-                            <Line
-                              key="af_actual"
-                              name={afSeries.label}
-                              type="monotone"
-                              dataKey="af_actual"
-                              stroke={color}
-                              strokeWidth={strokeW}
-                              strokeOpacity={opacity}
-                              connectNulls={false}
-                              isAnimationActive={false}
-                              onMouseEnter={() => setHoveredId('af')}
-                              onMouseLeave={() => setHoveredId(null)}
-                              dot={afDot}
-                              activeDot={afActiveDot}
-                            />
-                          )}
-                          {currentPeriodIndex >= 0 && (
-                            <Line
-                              key="af_forecast"
-                              name={afSeries.label}
-                              type="monotone"
-                              dataKey="af_forecast"
-                              stroke={color}
-                              strokeWidth={strokeW}
-                              strokeOpacity={opacity}
-                              strokeDasharray="5 4"
-                              connectNulls={false}
-                              isAnimationActive={false}
-                              onMouseEnter={() => setHoveredId('af')}
-                              onMouseLeave={() => setHoveredId(null)}
-                              dot={afDot}
-                              activeDot={afActiveDot}
-                            />
-                          )}
-                        </>
-                      );
-                    })()}
-                  </>
-                ) : (
+              {/* In compare mode: A solid indigo, B dashed amber (#D97706) */}
+              {isComparing ? (
+                <>
                   <Line
-                    name={charts.series.forecastLine}
+                    name={nameA}
                     type="monotone"
-                    dataKey="forecast"
+                    dataKey="seriesA"
                     stroke={COLORS.forecast}
                     strokeWidth={2.5}
                     dot={{ r: 3, fill: COLORS.forecast, strokeWidth: 1 }}
                     activeDot={{ r: 5, fill: COLORS.forecast }}
                   />
-                )}
-              </>
-            )}
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
+                  <Line
+                    name={nameB}
+                    type="monotone"
+                    dataKey="seriesB"
+                    stroke="#D97706"
+                    strokeWidth={2.5}
+                    strokeDasharray="5 5"
+                    connectNulls={false}
+                    dot={{ r: 3, fill: '#D97706', strokeWidth: 1 }}
+                    activeDot={{ r: 5, fill: '#D97706' }}
+                  />
+                </>
+              ) : (
+                <>
+                  {/* Forecast zone light tint & Today marker */}
+                  {hasApiSeries && currentPeriodIndex >= 0 && currentPeriodIndex < chartData.length && (
+                    <>
+                      <ReferenceArea
+                        x1={chartData[currentPeriodIndex].time}
+                        x2={chartData[chartData.length - 1].time}
+                        fill="#0F0E9A"
+                        fillOpacity={0.035}
+                        ifOverflow="extendDomain"
+                      />
+                      {lastActualIndex >= 0 && (
+                        <ReferenceLine
+                          x={chartData[0].time}
+                          stroke="none"
+                          label={{ value: 'Actuals', position: 'insideTopLeft', fill: '#475569', fontSize: 10, fontWeight: 600 }}
+                        />
+                      )}
+                      <ReferenceLine
+                        x={chartData[currentPeriodIndex].time}
+                        stroke="#64748B"
+                        strokeWidth={1}
+                        strokeDasharray="3 3"
+                        label={{ value: 'Today', position: 'top', fill: '#334155', fontSize: 10, fontWeight: 600 }}
+                      />
+                      <ReferenceLine
+                        x={chartData[currentPeriodIndex].time}
+                        stroke="none"
+                        label={{ value: 'Forecast', position: 'insideTopRight', fill: '#0F0E9A', fontSize: 10, fontWeight: 600 }}
+                      />
+                    </>
+                  )}
 
-      {/* Vertical Y-axis zoom slider */}
-      <div className="w-5 shrink-0 h-full flex flex-col items-center justify-center py-2 select-none border-l border-border/40">
-        <VerticalZoomSlider zoomRange={zoomRange} onChange={setZoomRange} />
-      </div>
+                  {/* Shaded band between worst and best case (forecast periods only, ~0.10 opacity) */}
+                  {bandVisible && hasBandData && (
+                    <Area
+                      name={charts.series.band}
+                      dataKey="band"
+                      stroke={COLORS.bandEdge}
+                      strokeDasharray="4 3"
+                      strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.6}
+                      fill={COLORS.bandFill}
+                      fillOpacity={hoveredId === 'band' ? 0.22 : hoveredId ? 0.03 : 0.10}
+                      activeDot={false}
+                      isAnimationActive={false}
+                      connectNulls={false}
+                    />
+                  )}
+
+                  {hasApiSeries ? (
+                    <>
+                      {/* Non-af series rendered first so af draws on top */}
+                      {apiSeries
+                        .filter((s) => s.id !== 'af' && isSeriesVisible(s.id, s.defaultVisible))
+                        .map((s) => {
+                          const color = getSeriesColor(s.id);
+                          const isHovered = hoveredId === s.id;
+                          const isDimmed = hoveredId !== null && !isHovered;
+                          const opacity = isDimmed ? 0.25 : 1;
+
+                          return (
+                            <Line
+                              key={s.id}
+                              name={s.label}
+                              type="monotone"
+                              dataKey={s.id}
+                              stroke={color}
+                              strokeWidth={isHovered ? 2.8 : 2}
+                              strokeOpacity={opacity}
+                              strokeDasharray={s.kind === 'forecast' ? '5 4' : undefined}
+                              connectNulls={false}
+                              isAnimationActive={false}
+                              onMouseEnter={() => setHoveredId(s.id)}
+                              onMouseLeave={() => setHoveredId(null)}
+                              dot={
+                                isHovered
+                                  ? (dotProps: any) => {
+                                    if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
+                                      return <g key={dotProps.key} />;
+                                    }
+                                    return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, 1, 3.2, dotProps.key);
+                                  }
+                                  : false
+                              }
+                              activeDot={(dotProps: any) => {
+                                if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
+                                  return <g key={dotProps.key} />;
+                                }
+                                return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, 1, 4.5, dotProps.key);
+                              }}
+                            />
+                          );
+                        })}
+
+                      {/* Hero af series drawn on top in two segments (solid actuals, dashed forecast) */}
+                      {(() => {
+                        const afSeries = apiSeries.find((s) => s.id === 'af');
+                        if (!afSeries || !isSeriesVisible('af', afSeries.defaultVisible)) return null;
+                        const color = getSeriesColor('af');
+                        const isHovered = hoveredId === 'af';
+                        const isDimmed = hoveredId !== null && !isHovered;
+                        const opacity = isDimmed ? 0.25 : 1;
+                        const strokeW = isHovered ? 3.5 : 3;
+
+                        const afDot = (dotProps: any) => {
+                          if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
+                            return <g key={dotProps.key} />;
+                          }
+                          return renderSeriesMarker('af', dotProps.cx, dotProps.cy, color, opacity, isHovered ? 3.5 : 2.8, dotProps.key);
+                        };
+                        const afActiveDot = (dotProps: any) => {
+                          if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
+                            return <g key={dotProps.key} />;
+                          }
+                          return renderSeriesMarker('af', dotProps.cx, dotProps.cy, color, 1, 4.5, dotProps.key);
+                        };
+
+                        return (
+                          <>
+                            {lastActualIndex >= 0 && (
+                              <Line
+                                key="af_actual"
+                                name={afSeries.label}
+                                type="monotone"
+                                dataKey="af_actual"
+                                stroke={color}
+                                strokeWidth={strokeW}
+                                strokeOpacity={opacity}
+                                connectNulls={false}
+                                isAnimationActive={false}
+                                onMouseEnter={() => setHoveredId('af')}
+                                onMouseLeave={() => setHoveredId(null)}
+                                dot={afDot}
+                                activeDot={afActiveDot}
+                              />
+                            )}
+                            {currentPeriodIndex >= 0 && (
+                              <Line
+                                key="af_forecast"
+                                name={afSeries.label}
+                                type="monotone"
+                                dataKey="af_forecast"
+                                stroke={color}
+                                strokeWidth={strokeW}
+                                strokeOpacity={opacity}
+                                strokeDasharray="5 4"
+                                connectNulls={false}
+                                isAnimationActive={false}
+                                onMouseEnter={() => setHoveredId('af')}
+                                onMouseLeave={() => setHoveredId(null)}
+                                dot={afDot}
+                                activeDot={afActiveDot}
+                              />
+                            )}
+                          </>
+                        );
+                      })()}
+                    </>
+                  ) : (
+                    <Line
+                      name={charts.series.forecastLine}
+                      type="monotone"
+                      dataKey="forecast"
+                      stroke={COLORS.forecast}
+                      strokeWidth={2.5}
+                      dot={{ r: 3, fill: COLORS.forecast, strokeWidth: 1 }}
+                      activeDot={{ r: 5, fill: COLORS.forecast }}
+                    />
+                  )}
+                </>
+              )}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* Vertical Y-axis zoom slider */}
+        <div className="w-5 shrink-0 h-full flex flex-col items-center justify-center py-2 select-none border-l border-border/40">
+          <VerticalZoomSlider zoomRange={zoomRange} onChange={setZoomRange} />
+        </div>
       </div>
 
       {/* Toggleable legend chips below the chart */}
@@ -753,11 +752,10 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
               onMouseEnter={() => setHoveredId('band')}
               onMouseLeave={() => setHoveredId(null)}
               aria-pressed={bandVisible}
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${
-                bandVisible
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${bandVisible
                   ? 'bg-surface border-border text-text-primary hover:border-primary-400'
                   : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
-              }`}
+                }`}
             >
               <span
                 className="w-3 h-2 rounded-[2px] border border-dashed inline-block shrink-0"
@@ -778,11 +776,10 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                 onMouseEnter={() => setHoveredId(s.id)}
                 onMouseLeave={() => setHoveredId(null)}
                 aria-pressed={visible}
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${
-                  visible
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${visible
                     ? 'bg-surface border-border text-text-primary hover:border-primary-400'
                     : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
-                }`}
+                  }`}
               >
                 <span className="inline-flex items-center shrink-0">
                   <span

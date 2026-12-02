@@ -80,6 +80,12 @@ export function useChartData() {
     staleTime: 1000 * 60 * 5,
   });
 
+  const buildupQuery = useQuery({
+    queryKey: ['buildup', ...keyPrefix],
+    queryFn: () => chartService.getBuildup(params),
+    staleTime: 1000 * 60 * 5,
+  });
+
   // Calculate total forecast delta in current scope/apg
   let totalForecastDelta = 0;
   const activeEditsList = Object.values(edits).filter((e) =>
@@ -277,6 +283,7 @@ export function useChartData() {
     stackedBar: { ...stackedBarQuery, data: stackedBarData },
     waterfall: { ...waterfallQuery, data: waterfallData },
     treemap: { ...treemapQuery, data: treemapData },
+    buildup: buildupQuery,
     isLoading:
       forecastLineQuery.isLoading ||
       forecastLinesQuery.isLoading ||

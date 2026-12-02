@@ -5,6 +5,7 @@ import {
   StackedBarResponse,
   WaterfallResponse,
   TreemapResponse,
+  BuildupResponse,
 } from '../types';
 
 export interface DataParams {
@@ -55,5 +56,9 @@ export const chartService = {
 
   async getTreemap(params: DataParams = {}): Promise<TreemapResponse> {
     return request<TreemapResponse>(`/charts/treemap${toQs(params)}`);
+  },
+
+  async getBuildup(params: DataParams = {}): Promise<BuildupResponse> {
+    return request<BuildupResponse>(`/charts/buildup${toQs(params)}`);
   },
 };
