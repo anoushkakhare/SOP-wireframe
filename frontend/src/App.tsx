@@ -4,9 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from './pages/LoginPage';
 import { DemandPlannerPage } from './pages/DemandPlannerPage';
 import { DataReviewPage } from './pages/DataReviewPage';
+import { LeadershipPage } from './pages/LeadershipPage';
 import { DevGalleryPage } from './pages/DevGalleryPage';
 import { NotFound } from './pages/NotFound';
 import { RoleGuard } from './roles/RoleGuard';
+import { useAuthStore } from './store/authStore';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,6 +20,10 @@ const queryClient = new QueryClient({
 });
 
 const LandingRedirect: React.FC = () => {
+  const user = useAuthStore((s) => s.user);
+  if (user?.role === 'leadership') {
+    return <Navigate to="/leadership" replace />;
+  }
   const lastPage = localStorage.getItem('unilever_last_page') || '/dashboard';
   return <Navigate to={lastPage} replace />;
 };
@@ -41,6 +47,22 @@ export const App: React.FC = () => {
             element={
               <RoleGuard>
                 <DemandPlannerPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/summary"
+            element={
+              <RoleGuard>
+                <DemandPlannerPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/leadership"
+            element={
+              <RoleGuard>
+                <LeadershipPage />
               </RoleGuard>
             }
           />

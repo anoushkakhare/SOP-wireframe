@@ -26,6 +26,7 @@ interface FilterDrawerProps {
   onApply: () => void;
   onReset?: () => void;
   hierarchyNodes: HierarchyNode[];
+  plannerOptions?: Array<{ id: string; name: string }>;
 }
 
 export const FilterDrawer: React.FC<FilterDrawerProps> = ({
@@ -33,6 +34,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   onClose,
   onApply,
   hierarchyNodes,
+  plannerOptions,
 }) => {
   const {
     scope,
@@ -69,6 +71,9 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   const [draftActivity, setDraftActivity] = useState<string>(
     appliedFilters.activity || 'Demand driver'
   );
+  const [draftPlannerId, setDraftPlannerId] = useState<string>(
+    appliedFilters.plannerId || ''
+  );
   const [draftPresetId, setDraftPresetId] = useState<string | null>(activePresetId);
   const [draftView, setDraftView] = useState<PresetView | null>(null);
 
@@ -79,6 +84,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
       setDraftApg([...apg]);
       setDraftPlanningCycle(appliedFilters.planningCycle || 'Current cycle');
       setDraftActivity(appliedFilters.activity || 'Demand driver');
+      setDraftPlannerId(appliedFilters.plannerId || '');
       setDraftPresetId(activePresetId);
       setDraftView(null);
       discardDraft();
@@ -181,6 +187,11 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
       return true;
     }
 
+    // 4b. Compare planner
+    if (draftPlannerId !== (appliedFilters.plannerId || '')) {
+      return true;
+    }
+
     // 5. Compare time range
     if (
       draftFilters.timeRange[0] !== appliedFilters.timeRange[0] ||
@@ -199,6 +210,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     draftApg,
     draftPlanningCycle,
     draftActivity,
+    draftPlannerId,
     appliedFilters,
     draftFilters,
     draftPresetId,
@@ -211,6 +223,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     setApg(draftApg);
     setDraftFilter('planningCycle', draftPlanningCycle);
     setDraftFilter('activity', draftActivity);
+    setDraftFilter('plannerId', draftPlannerId);
     applyFilters();
     if (draftView) {
       const nextLevel = computeTargetProductLevel(
@@ -236,6 +249,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     setDraftApg([]);
     setDraftPlanningCycle('Current cycle');
     setDraftActivity('Demand driver');
+    setDraftPlannerId('');
     resetDraft(timeGrain);
   };
 
@@ -245,6 +259,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     setDraftApg([...apg]);
     setDraftPlanningCycle(appliedFilters.planningCycle || 'Current cycle');
     setDraftActivity(appliedFilters.activity || 'Demand driver');
+    setDraftPlannerId(appliedFilters.plannerId || '');
     discardDraft();
     onClose();
   };
@@ -332,6 +347,28 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
             onChange={setDraftApg}
             allLabel="All APGs"
           />
+
+          {/* Planner filter (Leadership view) */}
+          {plannerOptions && (
+            <div>
+              <p className="text-xs font-semibold text-text-secondary mb-1.5">
+                {labels.leadership.plannerFilter.label}
+              </p>
+              <select
+                value={draftPlannerId}
+                onChange={(e) => setDraftPlannerId(e.target.value)}
+                aria-label={labels.leadership.plannerFilter.label}
+                className="w-full h-9 px-2.5 text-xs bg-surface border border-border rounded-card text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="">{labels.leadership.plannerFilter.all}</option>
+                {plannerOptions.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         <div className="space-y-2">

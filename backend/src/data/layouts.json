@@ -73,6 +73,13 @@
     "roleTitle": "Executive",
     "pages": [
       {
+        "id": "leadership",
+        "label": "Leadership",
+        "path": "/leadership",
+        "icon": "leadership",
+        "enabled": true
+      },
+      {
         "id": "dashboard",
         "label": "Summary dashboard",
         "path": "/dashboard",

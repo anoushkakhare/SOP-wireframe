@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '../components/layout/AppShell';
+import { CycleFrozenBanner } from '../components/layout/CycleFrozenBanner';
 import { SelectionKpiRow, KpiNumbersRow } from '../components/kpi/KpiCardRow';
 import { ChartCard } from '../components/charts/ChartCard';
 import { FullscreenChartFrame } from '../components/charts/FullscreenChartFrame';
@@ -215,8 +216,16 @@ export const DemandPlannerPage: React.FC = () => {
 
   const handleCommitScenario = async () => {
     if (activeScenario) {
-      try { await commitScenario(activeScenario.id); addToast(labels.toasts.commitSuccess, 'success'); }
-      catch { addToast(labels.toasts.commitError, 'error'); }
+      try {
+        await commitScenario(activeScenario.id);
+        addToast(labels.toasts.commitSuccess, 'success');
+      } catch (err: any) {
+        if (err?.data?.code === 'CYCLE_FROZEN' || err?.message?.includes('CYCLE_FROZEN')) {
+          addToast(labels.leadership.plannerFrozenBanner.commitBlocked, 'error');
+        } else {
+          addToast(labels.toasts.commitError, 'error');
+        }
+      }
     }
   };
 
@@ -372,6 +381,8 @@ export const DemandPlannerPage: React.FC = () => {
       onConfirmDiscard={handleConfirmDiscard}
       selectionRow={<SelectionKpiRow hierarchyNodes={hierarchyNodes} />}
     >
+      <CycleFrozenBanner className="mb-4" />
+
       {/* 1. Numbers row */}
       <section aria-label="Key performance indicators">
         <KpiNumbersRow

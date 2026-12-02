@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
+import { CycleFrozenBanner } from '../components/layout/CycleFrozenBanner';
 import { PipelineStepperCard } from '../components/data-review/PipelineStepperCard';
 import { HistoryTableCard } from '../components/data-review/HistoryTableCard';
 import { DataReviewCard } from '../components/data-review/DataReviewCard';
@@ -314,6 +315,7 @@ export const DataReviewPage: React.FC = () => {
   return (
     <AppShell roleTitle={roleTitle} userName={user?.name || 'Nishtha Agarwal'}>
       <div className="max-w-[1500px] mx-auto p-4 md:p-6 lg:p-8">
+        <CycleFrozenBanner className="mb-4" />
         {/* Page Title & Breadcrumb */}
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>

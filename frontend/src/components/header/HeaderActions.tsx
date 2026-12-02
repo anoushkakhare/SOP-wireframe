@@ -4,6 +4,7 @@ import { HeaderIconButton } from './HeaderIconButton';
 import { labels } from '../../constants/labels';
 import { useTableStore } from '../../store/tableStore';
 import { useViewStore } from '../../store/viewStore';
+import { useCycle } from '../../hooks/useCycle';
 
 interface HeaderActionsProps {
   onSaveScenario: () => void;
@@ -31,8 +32,10 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
   const { actions } = labels.header;
   const { draftEdits } = useTableStore();
   const { compare, activityMode } = useViewStore();
+  const { cycle } = useCycle();
   const isComparing = compare.on;
   const isActivityActive = activityMode !== 'none';
+  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
   const hasDraft = Object.keys(draftEdits).length > 0;
 
   return (
@@ -49,9 +52,15 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
       {/* Commit scenario */}
       <HeaderIconButton
         icon={<CloudUpload className="w-4 h-4" />}
-        tooltip={isComparing || isActivityActive ? 'Scenario commit disabled' : actions.commitScenario}
-        onClick={isComparing || isActivityActive ? () => { } : onCommitScenario}
-        disabled={isComparing || isActivityActive}
+        tooltip={
+          isCycleFrozen
+            ? labels.leadership.plannerFrozenBanner.commitBlocked
+            : isComparing || isActivityActive
+              ? 'Scenario commit disabled'
+              : actions.commitScenario
+        }
+        onClick={isComparing || isActivityActive || isCycleFrozen ? () => { } : onCommitScenario}
+        disabled={isComparing || isActivityActive || isCycleFrozen}
         ariaLabel={actions.commitScenario}
       />
 

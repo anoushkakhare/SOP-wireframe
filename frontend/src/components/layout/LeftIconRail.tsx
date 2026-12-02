@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Database, Lock } from 'lucide-react';
+import { LayoutDashboard, Database, Lock, ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import {
   SECTIONS,
@@ -60,12 +60,14 @@ export const LeftIconRail: React.FC = () => {
   };
 
   const getDisplayLabel = (label: string, id: string) => {
+    if (id === 'leadership' || label.toLowerCase().includes('leadership')) return 'Leadership';
     if (id === 'dashboard' || label.toLowerCase().includes('dashboard') || label.toLowerCase().includes('summary')) return 'Summary';
     if (id === 'data-review' || label.toLowerCase().includes('review')) return 'Data review';
     return label;
   };
 
   const getFullPageName = (label: string, id: string) => {
+    if (id === 'leadership' || label.toLowerCase().includes('leadership')) return 'Leadership review';
     if (id === 'dashboard' || label.toLowerCase().includes('dashboard') || label.toLowerCase().includes('summary')) return 'Summary dashboard';
     if (id === 'data-review' || label.toLowerCase().includes('review')) return 'Data review';
     return label;
@@ -76,6 +78,8 @@ export const LeftIconRail: React.FC = () => {
       isActive ? 'text-[#0F0E9A]' : 'text-[#5A6078]'
     }`;
     switch (iconName) {
+      case 'leadership':
+        return <ShieldCheck className={iconClass} />;
       case 'dashboard':
         return <LayoutDashboard className={iconClass} />;
       case 'data-review':

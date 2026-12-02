@@ -93,6 +93,7 @@ export interface FilterState {
   businessUnits: string[];
   planningCycle?: string;
   activity?: string;
+  plannerId?: string;
 }
 
 export interface KpiItem {
@@ -703,6 +704,61 @@ export interface ActivityDraft {
   inputLevel: ProductLevelNum | null;
   uplift: ActivityUplift;
   overrides: ActivityOverride[];
+}
+
+export type CycleStatus = 'open' | 'frozen' | 'locked';
+export type CycleActionName = 'integrations' | 'cashup' | 'snapshot';
+export type CycleActionStatus = 'not_run' | 'running' | 'done' | 'failed';
+
+export interface CycleActionState {
+  status: CycleActionStatus;
+  updatedAt: string | null;
+  byUserId: string | null;
+}
+
+export interface CycleAuditEntry {
+  ts: string;
+  userId: string;
+  action: string;
+  note?: string;
+}
+
+export interface CycleState {
+  cycleId: string;
+  status: CycleStatus;
+  actions: Record<CycleActionName, CycleActionState>;
+  auditLog: CycleAuditEntry[];
+}
+
+export type AdjustmentType = 'activity' | 'scenario' | 'edit';
+
+export interface AdjustmentScopeSummary {
+  productNodes: string[];
+  apgs: string[];
+  period: { from: string; to: string };
+  text: string;
+}
+
+export interface LeadershipAdjustment {
+  id: string;
+  name: string;
+  type: AdjustmentType;
+  plannerId: string;
+  plannerName: string;
+  createdAt: string;
+  scope: AdjustmentScopeSummary;
+  deltaUnits: number;
+  deltaPct: number;
+  deltaValue: number;
+  direction: 'up' | 'down' | 'neutral';
+  status: string;
+  commentCount: number;
+}
+
+export interface LeadershipWaterfallResponse extends WaterfallResponse {
+  mrfTotal: number;
+  currentTotal: number;
+  netDelta: number;
 }
 
 

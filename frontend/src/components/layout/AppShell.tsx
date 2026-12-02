@@ -67,6 +67,7 @@ interface AppShellProps {
   onCreateActivity?: () => void;
   onConfirmActivityScope?: () => void;
   onCancelActivity?: () => void;
+  plannerOptions?: Array<{ id: string; name: string }>;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -112,6 +113,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onCreateActivity,
   onConfirmActivityScope,
   onCancelActivity,
+  plannerOptions,
 }) => {
   const { dialogs: d } = labels;
 
@@ -163,6 +165,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         onApply={onApplyFilter}
         onReset={onResetFilter}
         hierarchyNodes={hierarchyNodes}
+        plannerOptions={plannerOptions}
       />
 
       <ScenarioSelectorDrawer isOpen={isScenarioOpen} onClose={onCloseScenario} />

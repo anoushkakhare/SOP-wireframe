@@ -43,6 +43,7 @@ interface WaterfallChartProps {
   isError?: boolean;
   statusCode?: number;
   onRetry?: () => void;
+  onStepClick?: (step: WaterfallStep, index: number) => void;
 }
 
 export const WaterfallChart: React.FC<WaterfallChartProps> = ({
@@ -51,6 +52,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
   isError = false,
   statusCode,
   onRetry,
+  onStepClick,
 }) => {
   const { charts } = labels;
   const { measure, compare } = useViewStore();
@@ -191,9 +193,23 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
           <Bar dataKey="base" stackId="waterfall" fill="transparent" isAnimationActive={false} />
 
           {/* Visible waterfall bar */}
-          <Bar dataKey="height" stackId="waterfall" stroke="none" isAnimationActive={false}>
+          <Bar
+            dataKey="height"
+            stackId="waterfall"
+            stroke="none"
+            isAnimationActive={false}
+            onClick={(barData: any, index: number) => {
+              if (!onStepClick) return;
+              const step = data[index];
+              if (step) onStepClick(step, index);
+            }}
+          >
             {processedData.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={entry.color} />
+              <Cell
+                key={`cell-${index}`}
+                fill={entry.color}
+                className={onStepClick && !entry.isTotal ? 'cursor-pointer' : undefined}
+              />
             ))}
           </Bar>
         </BarChart>

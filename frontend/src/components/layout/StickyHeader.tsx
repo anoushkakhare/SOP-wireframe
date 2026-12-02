@@ -4,12 +4,14 @@ import { RoleBadge } from '../header/RoleBadge';
 import { LabeledSelect } from '../header/LabeledSelect';
 import { HeaderActions } from '../header/HeaderActions';
 import { ReadinessChip } from '../header/ReadinessChip';
+import { CycleStatusChip } from '../header/CycleStatusChip';
+import { HeaderIconButton } from '../header/HeaderIconButton';
 import { CalendarPopover } from '../header/CalendarPopover';
 import { ComparePopover } from '../header/ComparePopover';
 import { DataReviewNav } from '../header/DataReviewNav';
 import { Uom, ProductLevelNum, TimeGrain } from '../../types';
 import { CustomerViewOption, useViewStore } from '../../store/viewStore';
-import { SlidersHorizontal, X, RotateCcw, Megaphone } from 'lucide-react';
+import { SlidersHorizontal, X, RotateCcw, Megaphone, Filter } from 'lucide-react';
 import { labels } from '../../constants/labels';
 import { LEVEL_MAP } from '../../constants/hierarchy';
 
@@ -71,6 +73,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
   const isDataReview = location.pathname.startsWith('/data-review');
+  const isLeadership = location.pathname.startsWith('/leadership');
   const { selects } = labels.header;
   const { activityMode, activityDraft } = useViewStore();
 
@@ -181,13 +184,32 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
 
           {selects_desktop}
 
-          {/* Right side: Readiness chip, calendar icon, compare popover, and dashboard-only actions */}
+          {/* Right side: Readiness chip, cycle status chip, calendar icon, compare popover, and actions */}
           <div className="flex items-center gap-2.5 shrink-0">
             <ReadinessChip />
+            {isLeadership && <CycleStatusChip />}
             <CalendarPopover />
-            {!isDataReview && <ComparePopover />}
+            {!isDataReview && !isLeadership && <ComparePopover />}
 
-            {!isDataReview && onSaveScenario && onCommitScenario && onToggleTable && onOpenFilter && onOpenScenarios && (
+            {isLeadership && onOpenFilter && (
+              <div className="hidden sm:flex items-center gap-2 pl-1 border-l border-white/20">
+                <HeaderIconButton
+                  icon={<Filter className="w-4 h-4" />}
+                  tooltip={labels.header.actions.filters}
+                  onClick={onOpenFilter}
+                  badge={
+                    activeFilterCount > 0 ? (
+                      <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-warning border border-primary-700 text-[8px] font-bold text-primary-900 flex items-center justify-center">
+                        {activeFilterCount}
+                      </span>
+                    ) : null
+                  }
+                  ariaLabel={labels.header.actions.filters}
+                />
+              </div>
+            )}
+
+            {!isDataReview && !isLeadership && onSaveScenario && onCommitScenario && onToggleTable && onOpenFilter && onOpenScenarios && (
               <div className="hidden sm:flex items-center gap-2 pl-1 border-l border-white/20">
                 <HeaderActions
                   onSaveScenario={onSaveScenario}
@@ -245,7 +267,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                 onChange={(v) => onMeasureChange?.(v as Uom)}
               />
             </div>
-            {onSaveScenario && onCommitScenario && onToggleTable && onOpenFilter && onOpenScenarios && (
+            {!isLeadership && onSaveScenario && onCommitScenario && onToggleTable && onOpenFilter && onOpenScenarios && (
               <div className="flex sm:hidden justify-end pt-2 border-t border-white/20">
                 <HeaderActions
                   onSaveScenario={onSaveScenario}
@@ -256,6 +278,16 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                   onCreateActivity={onCreateActivity}
                   isTableActive={isTableActive}
                   activeFilterCount={activeFilterCount}
+                />
+              </div>
+            )}
+            {isLeadership && onOpenFilter && (
+              <div className="flex sm:hidden justify-end pt-2 border-t border-white/20">
+                <HeaderIconButton
+                  icon={<Filter className="w-4 h-4" />}
+                  tooltip={labels.header.actions.filters}
+                  onClick={onOpenFilter}
+                  ariaLabel={labels.header.actions.filters}
                 />
               </div>
             )}

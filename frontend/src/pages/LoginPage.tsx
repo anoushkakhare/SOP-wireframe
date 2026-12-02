@@ -22,7 +22,13 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     try {
       await login(selectedRole);
-      navigate(from, { replace: true });
+      const target =
+        from && from !== '/'
+          ? from
+          : selectedRole === 'leadership'
+            ? '/leadership'
+            : '/dashboard';
+      navigate(target, { replace: true });
     } catch {
       // Error handled by hook
     }
