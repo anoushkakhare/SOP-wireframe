@@ -50,9 +50,9 @@ function measureTextWidth(text: string, font: string): number {
   return ctx.measureText(text).width;
 }
 
-const DEFAULT_LEVEL_WIDTH = 110;
-const DEFAULT_APG_WIDTH = 100;
-const DEFAULT_DEF_WIDTH = 240;
+const DEFAULT_LEVEL_WIDTH = 120;
+const DEFAULT_APG_WIDTH = 120;
+const DEFAULT_DEF_WIDTH = 260;
 const DEFAULT_PERIOD_WIDTH = 96;
 const PERIOD_AUTOFIT_MIN = 64;
 const PERIOD_AUTOFIT_MAX = 120;
@@ -361,18 +361,15 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     return { levelWidths, levelLefts, apgWidth, apgLeft, defWidth, defLeft, totalWidth };
   }, [visibleLevels, showApg, columnWidths]);
 
+  const hasPeriodOverrides = period.some((m) => columnWidths[`period_${m}`] !== undefined);
+  const availableWidth = Math.max(0, containerWidth - stickyLayout.totalWidth);
+  const canStretch = containerWidth > 0 && period.length * DEFAULT_PERIOD_WIDTH <= availableWidth;
+  const isStretchMode = canStretch && !hasPeriodOverrides;
+
   const periodWidths = useMemo(() => {
     const count = period.length;
     if (count === 0) return [];
-    const availableWidth = Math.max(0, containerWidth - stickyLayout.totalWidth);
-    const hasPeriodOverrides = period.some((m) => columnWidths[`period_${m}`] !== undefined);
-    const canStretch = containerWidth > 0 && count * DEFAULT_PERIOD_WIDTH <= availableWidth;
-
-    if (canStretch && !hasPeriodOverrides) {
-      const base = Math.floor(availableWidth / count);
-      const rem = availableWidth % count;
-      return period.map((_, idx) => (idx < rem ? base + 1 : base));
-    }
+    if (isStretchMode) return [];
 
     return period.map((m, idx) => {
       const override = columnWidths[`period_${m}`];
@@ -383,7 +380,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
       if (containerWidth === 0) return DEFAULT_PERIOD_WIDTH;
       return computePeriodAutoFitWidth(m, idx);
     });
-  }, [period, containerWidth, stickyLayout.totalWidth, columnWidths, computePeriodAutoFitWidth, timeGrain]);
+  }, [period, containerWidth, availableWidth, canStretch, isStretchMode, columnWidths, computePeriodAutoFitWidth, timeGrain]);
 
   const lastFitNonceRef = useRef(fitColumnsNonce);
   useEffect(() => {
@@ -424,8 +421,9 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     valA: number,
     valB: number,
     periodLabel: string,
-    colWidth: number,
+    wStyle: React.CSSProperties | undefined,
     topBorderCls: string,
+    boundaryCls: string,
     rowSpan?: number
   ) => {
     const delta = valB - valA;
@@ -444,12 +442,10 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         aria-label={ariaLabel}
         title={title}
         style={{
-          width: `${colWidth}px`,
-          minWidth: `${colWidth}px`,
-          maxWidth: `${colWidth}px`,
+          ...wStyle,
           background: 'linear-gradient(135deg, transparent calc(50% - 1px), #CBD5E1 calc(50% - 0.5px), #CBD5E1 calc(50% + 0.5px), transparent calc(50% + 1px))',
         }}
-        className={`relative p-1 border-r border-border ${topBorderCls} h-[28px] cursor-help select-none hover:bg-[#FFFBEB] transition-colors align-middle`}
+        className={`relative p-1 ${boundaryCls} ${topBorderCls} h-[28px] cursor-help select-none hover:bg-[#FFFBEB] transition-colors align-middle`}
       >
         <div className="absolute top-0.5 left-1 text-[9px] font-bold text-primary-700 leading-none tabular-nums">
           {formattedA}
@@ -482,6 +478,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
 
   const { levelWidths, levelLefts, apgWidth, apgLeft, defWidth, defLeft, totalWidth: stickyTotalWidth } = stickyLayout;
   const tableTotalWidth = stickyTotalWidth + periodWidths.reduce((acc, w) => acc + w, 0);
+  const tableMinWidth = stickyTotalWidth + period.length * DEFAULT_PERIOD_WIDTH;
 
   const renderDefinitionCell = (def: RowDef, isFirstSubRow: boolean) => {
     const label = rowLabels?.[def.id] || def.defaultLabel;
@@ -522,6 +519,8 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
 
   const renderPeriodCell = (row: PlanningTableRow, def: RowDef, m: string, mIdx: number, colWidth: number, isFirstSubRow: boolean) => {
     const isPast = mIdx < currentMonthIndex;
+    const isFirstForecast = mIdx === currentMonthIndex && currentMonthIndex > 0;
+    const boundaryCls = isFirstForecast ? 'border-l border-l-[#C8CCDA]' : '';
     const upc = row.unitsPerCase || 12;
     const prc = row.price || 100;
     const fu = row.forecastUnit || row.product || row.forecastGroup || row.brand || row.id;
@@ -529,7 +528,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     const cellDelta = draftEdits[makeDraftKey(fu, apg, m)];
     const fcstDeltaMeasure = cellDelta?.forecast !== undefined ? toMeasure(cellDelta.forecast, upc, prc) : 0;
     const topBorderCls = isFirstSubRow ? 'border-t border-border-strong' : 'border-t border-[#EFF1F6]';
-    const wStyle = { width: `${colWidth}px`, minWidth: `${colWidth}px`, maxWidth: `${colWidth}px` };
+    const wStyle = isStretchMode ? undefined : { width: `${colWidth}px`, minWidth: `${colWidth}px`, maxWidth: `${colWidth}px` };
 
     if (def.id === 'opportunity' || def.id === 'selected' || def.id === 'risk') {
       if (isPast) {
@@ -538,7 +537,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           <td
             key={m}
             style={wStyle}
-            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap border-r border-border ${topBorderCls} bg-[#F1F2F7]`}
+            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} bg-[#F1F2F7]`}
           >
             {pastVal === null || pastVal === undefined
               ? '–'
@@ -551,7 +550,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
       if (isComparing) {
         const valA = row.definitions[defKey][m] ?? 0;
         const valB = row.definitionsB?.[defKey]?.[m] ?? 0;
-        return renderSplitCell(valA, valB, `${m} ${def.defaultLabel}`, colWidth, topBorderCls);
+        return renderSplitCell(valA, valB, `${m} ${def.defaultLabel}`, wStyle, topBorderCls, boundaryCls);
       }
 
       const baseVal = row.definitions[defKey][m] ?? 0;
@@ -563,7 +562,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
 
       if (mode === 'delta') {
         return (
-          <td key={m} style={wStyle} className={`${cellPy} px-1.5 text-center whitespace-nowrap border-r border-border ${topBorderCls}`}>
+          <td key={m} style={wStyle} className={`${cellPy} px-1.5 text-center whitespace-nowrap ${boundaryCls} ${topBorderCls}`}>
             <DeltaCell delta={diffVal} measure={measure} />
           </td>
         );
@@ -580,7 +579,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         <td
           key={m}
           style={wStyle}
-          className={`${cellPy} px-2 text-center tabular-nums whitespace-nowrap border-r border-border ${topBorderCls} ${textCls} ${hasEdit
+          className={`${cellPy} px-2 text-center tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${textCls} ${hasEdit
               ? diffVal > 0
                 ? 'bg-[#F0FAF5]'
                 : 'bg-[#FDF3F2]'
@@ -614,7 +613,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           <td
             key={m}
             style={wStyle}
-            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap border-r border-border ${topBorderCls} bg-[#F1F2F7]`}
+            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} bg-[#F1F2F7]`}
           >
             {rawVal === null || rawVal === undefined
               ? '–'
@@ -628,7 +627,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         <td
           key={m}
           style={wStyle}
-          className={`${cellPy} px-2 text-center text-text-secondary tabular-nums whitespace-nowrap border-r border-border ${topBorderCls}`}
+          className={`${cellPy} px-2 text-center text-text-secondary tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls}`}
         >
           {formatCompactNumber(liveVal, { isNeutral: true, measure })}
         </td>
@@ -655,7 +654,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           <td
             key={m}
             style={wStyle}
-            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap border-r border-border ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
+            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
               }`}
           >
             –
@@ -676,7 +675,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         <td
           key={m}
           style={wStyle}
-          className={`${cellPy} px-2 text-center tabular-nums whitespace-nowrap border-r border-border ${topBorderCls} ${cellCls}`}
+          className={`${cellPy} px-2 text-center tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${cellCls}`}
         >
           {formatted}
         </td>
@@ -692,7 +691,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         <td
           key={m}
           style={wStyle}
-          className={`${cellPy} px-2 text-center font-bold text-text-primary tabular-nums whitespace-nowrap border-r border-border ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
+          className={`${cellPy} px-2 text-center font-bold text-text-primary tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
             }`}
         >
           {formatCompactNumber(liveVal, { isNeutral: true, measure })}
@@ -705,7 +704,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
       <td
         key={m}
         style={wStyle}
-        className={`${cellPy} px-2 text-center text-text-secondary tabular-nums whitespace-nowrap border-r border-border ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
+        className={`${cellPy} px-2 text-center text-text-secondary tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
           }`}
       >
         {rawVal === null || rawVal === undefined
@@ -771,9 +770,26 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           className="flex-1 min-h-0 w-full overflow-auto bg-surface"
         >
           <table
-            style={{ width: `${tableTotalWidth}px` }}
+            style={
+              isStretchMode
+                ? { width: '100%', minWidth: `${tableMinWidth}px` }
+                : { width: `${tableTotalWidth}px`, minWidth: `${tableTotalWidth}px` }
+            }
             className="table-fixed text-left border-separate border-spacing-0 text-xs"
           >
+            <colgroup>
+              {visibleLevels.map((lvl, idx) => (
+                <col key={lvl.id} style={{ width: `${levelWidths[idx]}px` }} />
+              ))}
+              {showApg && <col style={{ width: `${apgWidth}px` }} />}
+              <col style={{ width: `${defWidth}px` }} />
+              {period.map((m, idx) => (
+                <col
+                  key={m}
+                  style={isStretchMode ? undefined : { width: `${periodWidths[idx] ?? DEFAULT_PERIOD_WIDTH}px` }}
+                />
+              ))}
+            </colgroup>
             <thead>
               <tr className="bg-primary-700 text-white text-[10px] font-semibold">
                 {visibleLevels.map((lvl, idx) => {
@@ -863,6 +879,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
 
                 {period.map((m, idx) => {
                   const isPast = idx < currentMonthIndex;
+                  const isFirstForecast = idx === currentMonthIndex && currentMonthIndex > 0;
                   const straddlingTooltip = getStraddlingTooltip(m);
                   const pw = periodWidths[idx] ?? DEFAULT_PERIOD_WIDTH;
                   const colKey = `period_${m}`;
@@ -870,8 +887,8 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
                     <th
                       key={m}
                       title={straddlingTooltip}
-                      style={{ width: `${pw}px`, minWidth: `${pw}px`, maxWidth: `${pw}px` }}
-                      className={`sticky top-0 z-20 py-2 px-2 text-center whitespace-nowrap border-r border-b border-primary-900 ${isPast ? 'bg-primary-900 text-primary-300' : 'bg-primary-700'
+                      style={isStretchMode ? undefined : { width: `${pw}px`, minWidth: `${pw}px`, maxWidth: `${pw}px` }}
+                      className={`sticky top-0 z-20 py-2 px-2 text-center whitespace-nowrap border-b border-primary-900 ${isFirstForecast ? 'border-l border-l-[#C8CCDA]' : ''} ${isPast ? 'bg-primary-900 text-primary-300' : 'bg-primary-700'
                         }`}
                     >
                       <div className="font-semibold flex items-center justify-center gap-1">
@@ -886,7 +903,10 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
                         {isPast ? labels.table.rows.actual : labels.table.rows.forecast}
                       </div>
                       <div
-                        onMouseDown={(e) => startResize(colKey, pw, e)}
+                        onMouseDown={(e) => {
+                          const renderedW = (e.currentTarget.parentElement as HTMLElement | null)?.offsetWidth || pw;
+                          startResize(colKey, renderedW, e);
+                        }}
                         onDoubleClick={(e) => {
                           e.stopPropagation();
                           setColumnWidth(colKey, computePeriodAutoFitWidth(m, idx));

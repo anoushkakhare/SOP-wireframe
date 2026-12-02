@@ -67,12 +67,12 @@ interface TableState {
 
 const LEGACY_HIDDEN_ROWS_KEY = 'planning_table_hidden_rows';
 const HIDDEN_ROWS_STORAGE_KEY = 'planning_table_hidden_rows_v2';
-const VIEW_SETTINGS_STORAGE_KEY = 'planning_table_view_v1';
+const VIEW_SETTINGS_STORAGE_KEY = 'planning_table_view_v2';
 const DOCK_HEIGHT_STORAGE_KEY = 'planning_table_dock_height_v1';
 export const DEFAULT_DOCK_HEIGHT = typeof window !== 'undefined' ? Math.max(140, Math.round(window.innerHeight * 0.4)) : 360;
 
 interface PersistedViewSettings {
-  version: 1;
+  version: 2;
   columnWidths: Record<string, number>;
   wrapText: boolean;
   rowDensity: RowDensity;
@@ -102,7 +102,7 @@ function loadHiddenRows(): string[] {
 
 function loadViewSettings(): PersistedViewSettings {
   const defaults: PersistedViewSettings = {
-    version: 1,
+    version: 2,
     columnWidths: {},
     wrapText: true,
     rowDensity: 'default',
@@ -111,9 +111,9 @@ function loadViewSettings(): PersistedViewSettings {
     const raw = localStorage.getItem(VIEW_SETTINGS_STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
-    if (!parsed || parsed.version !== 1) return defaults;
+    if (!parsed || parsed.version !== 2) return defaults;
     return {
-      version: 1,
+      version: 2,
       columnWidths: parsed.columnWidths && typeof parsed.columnWidths === 'object' ? parsed.columnWidths : {},
       wrapText: typeof parsed.wrapText === 'boolean' ? parsed.wrapText : true,
       rowDensity:
@@ -129,7 +129,7 @@ function loadViewSettings(): PersistedViewSettings {
 function saveViewSettings(s: { columnWidths: Record<string, number>; wrapText: boolean; rowDensity: RowDensity }) {
   try {
     const payload: PersistedViewSettings = {
-      version: 1,
+      version: 2,
       columnWidths: s.columnWidths,
       wrapText: s.wrapText,
       rowDensity: s.rowDensity,
