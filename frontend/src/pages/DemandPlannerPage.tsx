@@ -31,7 +31,7 @@ import { useFullscreen } from '../hooks/useFullscreen';
 import { metaService } from '../services/metaService';
 import { labels } from '../constants/labels';
 import { allowedLevels } from '../utils/allowedLevels';
-import { setDataRange } from '../utils/dateRange';
+import { setDataRange, formatAppliedRange } from '../utils/dateRange';
 import { LEVELS, LEVEL_MAP } from '../constants/hierarchy';
 import { ProductLevelNum } from '../types';
 
@@ -194,6 +194,12 @@ export const DemandPlannerPage: React.FC = () => {
   const levelLabel = LEVEL_MAP[productLevel]?.label || 'Brand';
   const [barChartMode, setBarChartMode] = React.useState<'buildup' | 'byLevel'>('buildup');
   const stackedBarTitle = barChartMode === 'buildup' ? 'Forecast build-up' : `Forecast by ${levelLabel} and APG`;
+  const { totalText: totalRangeText } = formatAppliedRange(
+    appliedFilters.startDate,
+    appliedFilters.endDate,
+    timeGrain,
+  );
+  const stackedBarSubtitle = barChartMode === 'byLevel' ? totalRangeText : undefined;
   const buildupVisibility = useBuildupVisibility(chartData.buildup.data);
 
   // Map numeric level to legacy 'brand'|'product' for chart components
@@ -346,7 +352,7 @@ export const DemandPlannerPage: React.FC = () => {
               </FullscreenChartFrame>
             )}
             {fullscreenChartId === 'chart-stacked' && (
-              <FullscreenChartFrame title={stackedBarTitle} onClose={closeFullscreen} headerAction={renderBarHeaderAction(false)}>
+              <FullscreenChartFrame title={stackedBarTitle} subtitle={stackedBarSubtitle} onClose={closeFullscreen} headerAction={renderBarHeaderAction(false)}>
                 {barChartMode === 'buildup' ? (
                   <BuildupChart
                     data={chartData.buildup.data}
@@ -370,7 +376,7 @@ export const DemandPlannerPage: React.FC = () => {
               </FullscreenChartFrame>
             )}
             {fullscreenChartId === 'chart-waterfall' && (
-              <FullscreenChartFrame title={cl.forecastBridge} onClose={closeFullscreen}>
+              <FullscreenChartFrame title={cl.forecastBridge} subtitle={totalRangeText} onClose={closeFullscreen}>
                 <WaterfallChart
                   data={chartData.waterfall.data?.steps}
                   isLoading={chartData.waterfall.isLoading}
@@ -380,7 +386,7 @@ export const DemandPlannerPage: React.FC = () => {
               </FullscreenChartFrame>
             )}
             {fullscreenChartId === 'chart-treemap' && (
-              <FullscreenChartFrame title={cl.productMix} onClose={closeFullscreen} headerAction={treemapDrillToolbar}>
+              <FullscreenChartFrame title={cl.productMix} subtitle={totalRangeText} onClose={closeFullscreen} headerAction={treemapDrillToolbar}>
                 <TreemapChart
                   data={chartData.treemap.data?.data}
                   level={legacyLevel}
@@ -414,7 +420,7 @@ export const DemandPlannerPage: React.FC = () => {
               />
             </ChartCard>
 
-            <ChartCard title={stackedBarTitle} onToggleFullscreen={() => openFullscreen('chart-stacked')} headerAction={renderBarHeaderAction(true)}>
+            <ChartCard title={stackedBarTitle} subtitle={stackedBarSubtitle} onToggleFullscreen={() => openFullscreen('chart-stacked')} headerAction={renderBarHeaderAction(true)}>
               {barChartMode === 'buildup' ? (
                 <BuildupChart
                   data={chartData.buildup.data}
@@ -436,7 +442,7 @@ export const DemandPlannerPage: React.FC = () => {
               )}
             </ChartCard>
 
-            <ChartCard title={cl.forecastBridge} onToggleFullscreen={() => openFullscreen('chart-waterfall')}>
+            <ChartCard title={cl.forecastBridge} subtitle={totalRangeText} onToggleFullscreen={() => openFullscreen('chart-waterfall')}>
               <WaterfallChart
                 data={chartData.waterfall.data?.steps}
                 isLoading={chartData.waterfall.isLoading}
@@ -447,6 +453,7 @@ export const DemandPlannerPage: React.FC = () => {
 
             <ChartCard
               title={cl.productMix}
+              subtitle={totalRangeText}
               onToggleFullscreen={() => openFullscreen('chart-treemap')}
               headerAction={treemapDrillToolbar}
             >

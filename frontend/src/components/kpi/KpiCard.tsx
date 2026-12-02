@@ -5,6 +5,8 @@ import { getSignColor } from '../../utils/signColor';
 import { TrendingUp, TrendingDown, Minus, Info } from 'lucide-react';
 import { labels } from '../../constants/labels';
 import { useViewStore } from '../../store/viewStore';
+import { useFilterStore } from '../../store/filterStore';
+import { formatAppliedRange } from '../../utils/dateRange';
 
 interface KpiCardProps {
   kpi: KpiItem;
@@ -71,7 +73,7 @@ const TooltipIcon: React.FC<{ text: string }> = ({ text }) => (
   <div className="relative group/tooltip shrink-0 mt-0.5">
     <Info className="w-3 h-3 text-text-disabled hover:text-text-secondary cursor-pointer" />
     <div className="absolute top-full mt-1.5 right-0 hidden group-hover/tooltip:block z-50 pointer-events-none">
-      <div className="bg-text-primary text-white text-[11px] font-normal py-1.5 px-2.5 rounded-card shadow-lg w-48 leading-snug">
+      <div className="bg-text-primary text-white text-[11px] font-normal py-1.5 px-2.5 rounded-card shadow-lg w-48 leading-snug whitespace-pre-line">
         {text}
       </div>
     </div>
@@ -79,7 +81,9 @@ const TooltipIcon: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
-  const { measure, compare } = useViewStore();
+  const { measure, compare, timeGrain } = useViewStore();
+  const { appliedFilters } = useFilterStore();
+  const { totalText } = formatAppliedRange(appliedFilters.startDate, appliedFilters.endDate, timeGrain);
   const isValue = measure === 'value';
 
   // ─── Merged Opportunity & Risk KPI card ──────────────────────────────────
@@ -102,9 +106,9 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
     const riskDisplay = riskValue < 0 && !formattedRisk.startsWith('-') ? `-${formattedRisk}` : formattedRisk;
 
     const baseTooltip = TOOLTIP_MAP.opportunity_risk || labels.kpi.tooltips.opportunityRisk || kpi.label;
-    const tooltipText = baseTooltip
+    const tooltipText = `${baseTooltip
       .replace(/\bunits\b/gi,  measure === 'cases' ? 'cases' : measure === 'value' ? 'value' : 'units')
-      .replace(/\bvolume\b/gi, measure === 'value' ? 'value' : measure === 'cases' ? 'cases' : 'volume');
+      .replace(/\bvolume\b/gi, measure === 'value' ? 'value' : measure === 'cases' ? 'cases' : 'volume')}\n${totalText}`;
 
     const measureCaption = measure === 'value' ? '₹ (Value)' : measure === 'cases' ? 'Cases' : 'Units';
 
@@ -181,6 +185,12 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
         measure,
       });
 
+  const isGrowthCard =
+    kpi.key === 'growth_prev' ||
+    kpi.format === 'percent' ||
+    kpi.key.startsWith('growth_') ||
+    kpi.key.endsWith('_growth');
+
   const signStyle  = getSignColor(kpi.value, isNeutral);
   const baseTooltip = TOOLTIP_MAP[kpi.key] || kpi.label;
   let tooltipText = baseTooltip
@@ -190,6 +200,9 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
   if (kpi.roValue !== undefined && kpi.roValue !== null) {
     const roSign = kpi.roValue >= 0 ? '+' : '';
     tooltipText += ` · incl. R&O: ${roSign}${kpi.roValue}%`;
+  }
+  if (!isGrowthCard) {
+    tooltipText += `\n${totalText}`;
   }
 
   const showIcon = !isNeutral && kpi.value !== null && kpi.value !== 0;
