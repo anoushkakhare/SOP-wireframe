@@ -402,7 +402,7 @@ export interface TransactionReviewItem {
 
 export interface TransactionReviewQueryParams {
   measure?: 'cases' | 'units' | 'value';
-  groupBy?: 'category' | 'sop' | 'brand';
+  groupBy?: 'category' | 'sop' | 'brand' | 'units';
   from?: string;
   to?: string;
 }
