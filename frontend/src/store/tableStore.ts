@@ -33,6 +33,7 @@ interface TableState {
   savedEdits: Record<string, DraftCellEdit>;
   isDesegregated: boolean;
   desegregatedParent?: string;
+  hiddenRows: string[];
 
   toggleDock: () => void;
   openDock: () => void;
@@ -44,6 +45,21 @@ interface TableState {
   discardEdits: () => void;
   hasUnsavedEdits: () => boolean;
   setDesegregated: (desegregated: boolean, parent?: string) => void;
+  toggleRowVisibility: (rowId: string) => void;
+  resetRowVisibility: () => void;
+}
+
+const HIDDEN_ROWS_STORAGE_KEY = 'planning_table_hidden_rows';
+
+function loadHiddenRows(): string[] {
+  try {
+    const raw = localStorage.getItem(HIDDEN_ROWS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 export function makeDraftKey(forecastUnit: string, apg: string, period: string): string {
@@ -57,6 +73,7 @@ export const useTableStore = create<TableState>((set, get) => ({
   savedEdits: {},
   isDesegregated: false,
   desegregatedParent: undefined,
+  hiddenRows: loadHiddenRows(),
 
   toggleDock: () => set((s) => ({ isDockOpen: !s.isDockOpen })),
   openDock: () => set({ isDockOpen: true }),
@@ -152,5 +169,25 @@ export const useTableStore = create<TableState>((set, get) => ({
       isDesegregated: desegregated,
       desegregatedParent: parent,
     });
+  },
+
+  toggleRowVisibility: (rowId) => {
+    set((s) => {
+      const exists = s.hiddenRows.includes(rowId);
+      const next = exists
+        ? s.hiddenRows.filter((id) => id !== rowId)
+        : [...s.hiddenRows, rowId];
+      try {
+        localStorage.setItem(HIDDEN_ROWS_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return { hiddenRows: next };
+    });
+  },
+
+  resetRowVisibility: () => {
+    try {
+      localStorage.removeItem(HIDDEN_ROWS_STORAGE_KEY);
+    } catch {}
+    set({ hiddenRows: [] });
   },
 }));

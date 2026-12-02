@@ -7,6 +7,7 @@ import React from 'react';
 import { PlanningTable } from './PlanningTable';
 import { ModeHint } from './ModeHint';
 import { TableFloatingButtons } from './TableFloatingButtons';
+import { TableRowsMenu } from './TableRowsMenu';
 import { TableResponse, ProductLevel, ProductLevelNum } from '../../types';
 import { useTableStore } from '../../store/tableStore';
 import { useUiStore } from '../../store/uiStore';
@@ -93,6 +94,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
               Previewing unsaved edits
             </span>
           )}
+          <TableRowsMenu rowLabels={tableData?.rowLabels} />
           <TableFloatingButtons
             mode={mode}
             onToggleEdit={handleToggleEdit}
@@ -112,6 +114,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
           currentMonthIndex={tableData?.currentMonthIndex || 5}
           level={level}
           productLevelNum={productLevelNum}
+          rowLabels={tableData?.rowLabels}
           mode={mode}
           draftEdits={draftEdits}
           onCellEdit={(row, defType, month, deltaBase) => {
