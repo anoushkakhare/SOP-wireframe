@@ -53,6 +53,9 @@ function measureTextWidth(text: string, font: string): number {
 const DEFAULT_LEVEL_WIDTH = 120;
 const DEFAULT_APG_WIDTH = 120;
 const DEFAULT_DEF_WIDTH = 260;
+const COMPACT_LEVEL_WIDTH = 96;
+const COMPACT_APG_WIDTH = 96;
+const COMPACT_DEF_WIDTH = 220;
 const DEFAULT_PERIOD_WIDTH = 96;
 const PERIOD_AUTOFIT_MIN = 64;
 const PERIOD_AUTOFIT_MAX = 120;
@@ -343,23 +346,28 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     [rows, visibleRowDefs, currentMonthIndex, draftEdits, measure, mode, isComparing, toMeasure]
   );
 
+  const isCompactDefaults = period.length > 12;
+  const defaultLevelWidth = isCompactDefaults ? COMPACT_LEVEL_WIDTH : DEFAULT_LEVEL_WIDTH;
+  const defaultApgWidth = isCompactDefaults ? COMPACT_APG_WIDTH : DEFAULT_APG_WIDTH;
+  const defaultDefWidth = isCompactDefaults ? COMPACT_DEF_WIDTH : DEFAULT_DEF_WIDTH;
+
   const stickyLayout = useMemo(() => {
     const getColWidth = (colKey: string, fallback: number) => columnWidths[colKey] ?? fallback;
     let accLeft = 0;
-    const levelWidths = visibleLevels.map((lvl) => getColWidth(`lvl_${lvl.id}`, DEFAULT_LEVEL_WIDTH));
+    const levelWidths = visibleLevels.map((lvl) => getColWidth(`lvl_${lvl.id}`, defaultLevelWidth));
     const levelLefts = visibleLevels.map((_, idx) => {
       const l = accLeft;
       accLeft += levelWidths[idx];
       return l;
     });
-    const apgWidth = getColWidth('apg', DEFAULT_APG_WIDTH);
+    const apgWidth = getColWidth('apg', defaultApgWidth);
     const apgLeft = accLeft;
     if (showApg) accLeft += apgWidth;
-    const defWidth = getColWidth('definition', DEFAULT_DEF_WIDTH);
+    const defWidth = getColWidth('definition', defaultDefWidth);
     const defLeft = accLeft;
     const totalWidth = accLeft + defWidth;
     return { levelWidths, levelLefts, apgWidth, apgLeft, defWidth, defLeft, totalWidth };
-  }, [visibleLevels, showApg, columnWidths]);
+  }, [visibleLevels, showApg, columnWidths, defaultLevelWidth, defaultApgWidth, defaultDefWidth]);
 
   const hasPeriodOverrides = period.some((m) => columnWidths[`period_${m}`] !== undefined);
   const availableWidth = Math.max(0, containerWidth - stickyLayout.totalWidth);
@@ -508,9 +516,12 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           boxShadow,
         }}
         title={label}
-        className={`sticky z-10 ${cellPy} px-2 ${wrapText ? '' : 'whitespace-nowrap'} transition-colors ${colorCls}`}
+        className={`sticky z-10 ${cellPy} px-2 ${wrapText ? 'whitespace-normal' : 'whitespace-nowrap'} transition-colors ${colorCls}`}
       >
-        <span className={`${wrapText ? 'line-clamp-3 break-words leading-tight' : 'block truncate'} ${def.indented ? 'pl-[12px]' : ''}`}>
+        <span
+          style={wrapText ? { overflowWrap: 'break-word', wordBreak: 'normal' } : undefined}
+          className={`${wrapText ? 'line-clamp-3 whitespace-normal leading-[1.25]' : 'block truncate'} ${def.indented ? 'pl-[12px]' : ''}`}
+        >
           {label}
         </span>
       </td>
@@ -779,10 +790,15 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           >
             <colgroup>
               {visibleLevels.map((lvl, idx) => (
-                <col key={lvl.id} style={{ width: `${levelWidths[idx]}px` }} />
+                <col
+                  key={lvl.id}
+                  style={{ width: `${levelWidths[idx]}px`, minWidth: `${levelWidths[idx]}px`, maxWidth: `${levelWidths[idx]}px` }}
+                />
               ))}
-              {showApg && <col style={{ width: `${apgWidth}px` }} />}
-              <col style={{ width: `${defWidth}px` }} />
+              {showApg && (
+                <col style={{ width: `${apgWidth}px`, minWidth: `${apgWidth}px`, maxWidth: `${apgWidth}px` }} />
+              )}
+              <col style={{ width: `${defWidth}px`, minWidth: `${defWidth}px`, maxWidth: `${defWidth}px` }} />
               {period.map((m, idx) => (
                 <col
                   key={m}
@@ -927,7 +943,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
                   {visibleRowDefs.map((def, defIdx) => (
                     <tr
                       key={`${row.id}_${def.id}`}
-                      className={`group ${rowH} hover:bg-[#F7F7FD] transition-colors`}
+                      className={`group ${wrapText ? '' : rowH} hover:bg-[#F7F7FD] transition-colors`}
                     >
                       {defIdx === 0 && (
                         <>
@@ -946,9 +962,12 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
                                   boxShadow: stickyBodyBoxShadow,
                                 }}
                                 title={val}
-                                className={`sticky z-10 py-1.5 px-2.5 align-top font-medium text-text-primary bg-surface ${wrapText ? '' : 'whitespace-nowrap'}`}
+                                className={`sticky z-10 py-1.5 px-2.5 align-top font-medium text-text-primary bg-surface ${wrapText ? 'whitespace-normal' : 'whitespace-nowrap'}`}
                               >
-                                <span className={wrapText ? 'line-clamp-2 break-words leading-tight' : 'block truncate'}>
+                                <span
+                                  style={wrapText ? { overflowWrap: 'break-word', wordBreak: 'normal' } : undefined}
+                                  className={wrapText ? 'line-clamp-2 whitespace-normal leading-[1.25]' : 'block truncate'}
+                                >
                                   {val}
                                 </span>
                               </td>
@@ -965,9 +984,12 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
                                 boxShadow: stickyBodyBoxShadow,
                               }}
                               title={getApgValue(row)}
-                              className={`sticky z-10 py-1.5 px-2.5 align-top text-text-secondary bg-surface ${wrapText ? '' : 'whitespace-nowrap'}`}
+                              className={`sticky z-10 py-1.5 px-2.5 align-top text-text-secondary bg-surface ${wrapText ? 'whitespace-normal' : 'whitespace-nowrap'}`}
                             >
-                              <span className={wrapText ? 'line-clamp-2 break-words leading-tight' : 'block truncate'}>
+                              <span
+                                style={wrapText ? { overflowWrap: 'break-word', wordBreak: 'normal' } : undefined}
+                                className={wrapText ? 'line-clamp-2 whitespace-normal leading-[1.25]' : 'block truncate'}
+                              >
                                 {getApgValue(row)}
                               </span>
                             </td>
