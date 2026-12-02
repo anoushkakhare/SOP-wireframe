@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PlanningTableRow, ProductLevel } from '../../types';
 import { TableMode, DraftCellEdit, makeDraftKey, useTableStore } from '../../store/tableStore';
 import { EditableCell } from './EditableCell';
@@ -39,6 +39,24 @@ function getApgValue(row: PlanningTableRow): string {
   return row.apg || row.customerGroup || 'All';
 }
 
+let measureCanvas: HTMLCanvasElement | null = null;
+function measureTextWidth(text: string, font: string): number {
+  if (!measureCanvas) {
+    measureCanvas = document.createElement('canvas');
+  }
+  const ctx = measureCanvas.getContext('2d');
+  if (!ctx) return text.length * 7;
+  ctx.font = font;
+  return ctx.measureText(text).width;
+}
+
+const DEFAULT_LEVEL_WIDTH = 110;
+const DEFAULT_APG_WIDTH = 100;
+const DEFAULT_DEF_WIDTH = 240;
+const MIN_COL_WIDTH = 56;
+const MAX_COL_WIDTH = 480;
+const AUTOFIT_MAX_WIDTH = 360;
+
 export const PlanningTable: React.FC<PlanningTableProps> = ({
   rows,
   period,
@@ -53,7 +71,15 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
   isLoading = false,
 }) => {
   const { measure, compare } = useViewStore();
-  const { hiddenRows } = useTableStore();
+  const {
+    hiddenRows,
+    columnWidths,
+    wrapText,
+    rowDensity,
+    fitColumnsNonce,
+    setColumnWidth,
+    setColumnWidths,
+  } = useTableStore();
   const [showAllCols, setShowAllCols] = useState(false);
 
   const isComparing = compare.on && Boolean(compare.b);
@@ -125,6 +151,75 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     });
   }, [rows, period, hiddenRows]);
 
+  const computeAutoFitWidth = useCallback(
+    (colKey: string): number => {
+      const clamp = (w: number) => Math.min(AUTOFIT_MAX_WIDTH, Math.max(MIN_COL_WIDTH, Math.ceil(w)));
+      if (colKey.startsWith('lvl_')) {
+        const levelId = Number(colKey.slice(4));
+        const lvl = visibleLevels.find((l) => l.id === levelId);
+        let maxW = measureTextWidth(lvl?.label || '', '600 10px Inter, system-ui, sans-serif') + 24;
+        for (const r of rows) {
+          const w = measureTextWidth(getLevelValue(r, levelId), '500 12px Inter, system-ui, sans-serif') + 24;
+          if (w > maxW) maxW = w;
+        }
+        return clamp(maxW);
+      }
+      if (colKey === 'apg') {
+        let maxW = measureTextWidth('APG', '600 10px Inter, system-ui, sans-serif') + 24;
+        for (const r of rows) {
+          const w = measureTextWidth(getApgValue(r), '400 12px Inter, system-ui, sans-serif') + 24;
+          if (w > maxW) maxW = w;
+        }
+        return clamp(maxW);
+      }
+      if (colKey === 'definition') {
+        let maxW = measureTextWidth(isComparing ? 'A / B Legend' : 'Definition', '600 10px Inter, system-ui, sans-serif') + 20;
+        for (const def of visibleRowDefs) {
+          const label = rowLabels?.[def.id] || def.defaultLabel;
+          const weight = def.bold ? '700' : def.id === 'selected' || def.id === 'opportunity' || def.id === 'risk' ? '600' : '400';
+          const extra = (def.indented ? 12 : 0) + 20;
+          const w = measureTextWidth(label, `${weight} 12px Inter, system-ui, sans-serif`) + extra;
+          if (w > maxW) maxW = w;
+        }
+        return clamp(maxW);
+      }
+      return DEFAULT_LEVEL_WIDTH;
+    },
+    [rows, visibleLevels, visibleRowDefs, rowLabels, isComparing]
+  );
+
+  const lastFitNonceRef = useRef(fitColumnsNonce);
+  useEffect(() => {
+    if (fitColumnsNonce > 0 && fitColumnsNonce !== lastFitNonceRef.current) {
+      lastFitNonceRef.current = fitColumnsNonce;
+      const fitted: Record<string, number> = {};
+      for (const lvl of visibleLevels) {
+        fitted[`lvl_${lvl.id}`] = computeAutoFitWidth(`lvl_${lvl.id}`);
+      }
+      if (showApg) {
+        fitted.apg = computeAutoFitWidth('apg');
+      }
+      fitted.definition = computeAutoFitWidth('definition');
+      setColumnWidths(fitted);
+    }
+  }, [fitColumnsNonce, visibleLevels, showApg, computeAutoFitWidth, setColumnWidths]);
+
+  const startResize = (colKey: string, initialWidth: number, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const onMove = (ev: MouseEvent) => {
+      const next = Math.min(MAX_COL_WIDTH, Math.max(MIN_COL_WIDTH, Math.round(initialWidth + (ev.clientX - startX))));
+      setColumnWidth(colKey, next);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
   const toMeasure = (baseUnits: number, upc: number, prc: number) => {
     if (measure === 'cases') return Math.round(baseUnits / upc);
     if (measure === 'value') return Math.round(baseUnits * prc);
@@ -161,7 +256,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         style={{
           background: 'linear-gradient(135deg, transparent calc(50% - 1px), #CBD5E1 calc(50% - 0.5px), #CBD5E1 calc(50% + 0.5px), transparent calc(50% + 1px))',
         }}
-        className="relative p-1 border-r border-border min-w-[85px] h-[28px] cursor-help select-none hover:bg-amber-50/40 transition-colors align-middle"
+        className="relative p-1 border-r border-border w-[96px] min-w-[96px] h-[28px] cursor-help select-none hover:bg-amber-50/40 transition-colors align-middle"
       >
         <div className="absolute top-0.5 left-1 text-[9px] font-bold text-primary-700 leading-none tabular-nums">
           {formattedA}
@@ -189,8 +284,22 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     );
   }
 
-  const apgLeft = visibleLevels.length * 110;
-  const defLeft = apgLeft + (showApg ? 100 : 0);
+  const rowH = rowDensity === 'compact' ? 'h-[24px]' : rowDensity === 'comfortable' ? 'h-[36px]' : 'h-[28px]';
+  const cellPy = rowDensity === 'compact' ? 'py-0.5' : rowDensity === 'comfortable' ? 'py-1.5' : 'py-1';
+
+  const getColWidth = (colKey: string, fallback: number) => columnWidths[colKey] ?? fallback;
+  let accLeft = 0;
+  const levelWidths = visibleLevels.map((lvl) => getColWidth(`lvl_${lvl.id}`, DEFAULT_LEVEL_WIDTH));
+  const levelLefts = visibleLevels.map((_, idx) => {
+    const l = accLeft;
+    accLeft += levelWidths[idx];
+    return l;
+  });
+  const apgWidth = getColWidth('apg', DEFAULT_APG_WIDTH);
+  const apgLeft = accLeft;
+  if (showApg) accLeft += apgWidth;
+  const defWidth = getColWidth('definition', DEFAULT_DEF_WIDTH);
+  const defLeft = accLeft;
 
   const renderDefinitionCell = (def: RowDef) => {
     const label = rowLabels?.[def.id] || def.defaultLabel;
@@ -207,11 +316,11 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
 
     return (
       <td
-        style={{ left: `${defLeft}px` }}
+        style={{ left: `${defLeft}px`, width: `${defWidth}px`, minWidth: `${defWidth}px`, maxWidth: `${defWidth}px` }}
         title={label}
-        className={`sticky z-10 py-1 px-2 border-r border-border w-[190px] min-w-[190px] max-w-[190px] whitespace-nowrap shadow-[2px_0_4px_rgba(0,0,0,0.06)] ${colorCls}`}
+        className={`sticky z-10 ${cellPy} px-2 border-r border-border ${wrapText ? '' : 'whitespace-nowrap'} shadow-[2px_0_4px_rgba(0,0,0,0.06)] ${colorCls}`}
       >
-        <span className={`block truncate ${def.indented ? 'pl-[12px]' : ''}`}>
+        <span className={`${wrapText ? 'line-clamp-3 break-words leading-tight' : 'block truncate'} ${def.indented ? 'pl-[12px]' : ''}`}>
           {label}
         </span>
       </td>
@@ -229,12 +338,15 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
 
     if (def.id === 'opportunity' || def.id === 'selected' || def.id === 'risk') {
       if (isPast) {
+        const pastVal = def.id === 'selected' ? row.lines?.selected?.[m] : undefined;
         return (
           <td
             key={m}
-            className="py-1 px-2 text-center text-text-secondary/60 tabular-nums border-r border-border bg-[#F1F2F7]"
+            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap border-r border-border bg-[#F1F2F7] w-[96px] min-w-[96px]`}
           >
-            –
+            {pastVal === null || pastVal === undefined
+              ? '–'
+              : formatCompactNumber(pastVal, { isNeutral: true, measure })}
           </td>
         );
       }
@@ -255,7 +367,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
 
       if (mode === 'delta') {
         return (
-          <td key={m} className="py-1 px-1.5 text-center border-r border-border">
+          <td key={m} className={`${cellPy} px-1.5 text-center whitespace-nowrap border-r border-border w-[96px] min-w-[96px]`}>
             <DeltaCell delta={diffVal} measure={measure} />
           </td>
         );
@@ -271,15 +383,14 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
       return (
         <td
           key={m}
-          className={`py-1 px-2 text-center tabular-nums border-r border-border ${textCls} ${
-            hasEdit
+          className={`${cellPy} px-2 text-center tabular-nums whitespace-nowrap border-r border-border w-[96px] min-w-[96px] ${textCls} ${hasEdit
               ? diffVal > 0
                 ? 'bg-positive-bg/40'
                 : 'bg-negative-bg/40'
               : mode === 'edit'
                 ? 'bg-surface border-primary-300'
                 : ''
-          }`}
+            }`}
         >
           <EditableCell
             value={currentVal}
@@ -300,22 +411,25 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     }
 
     if (def.forecastOnly) {
+      const rawVal = (row.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m];
       if (isPast) {
         return (
           <td
             key={m}
-            className="py-1 px-2 text-center text-text-secondary/60 tabular-nums border-r border-border bg-[#F1F2F7]"
+            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap border-r border-border bg-[#F1F2F7] w-[96px] min-w-[96px]`}
           >
-            –
+            {rawVal === null || rawVal === undefined
+              ? '–'
+              : formatCompactNumber(rawVal, { isNeutral: true, measure })}
           </td>
         );
       }
-      const baseVal = (row.lines as Record<string, Record<string, number> | undefined> | undefined)?.[def.id]?.[m] ?? 0;
+      const baseVal = rawVal ?? 0;
       const liveVal = def.id === 'totalAhead' ? baseVal + fcstDeltaMeasure : baseVal;
       return (
         <td
           key={m}
-          className="py-1 px-2 text-center text-text-secondary tabular-nums border-r border-border"
+          className={`${cellPy} px-2 text-center text-text-secondary tabular-nums whitespace-nowrap border-r border-border w-[96px] min-w-[96px]`}
         >
           {formatCompactNumber(liveVal, { isNeutral: true, measure })}
         </td>
@@ -341,9 +455,8 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         return (
           <td
             key={m}
-            className={`py-1 px-2 text-center text-text-secondary/60 tabular-nums border-r border-border ${
-              isPast ? 'bg-[#F1F2F7]' : ''
-            }`}
+            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap border-r border-border w-[96px] min-w-[96px] ${isPast ? 'bg-[#F1F2F7]' : ''
+              }`}
           >
             –
           </td>
@@ -362,7 +475,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
       return (
         <td
           key={m}
-          className={`py-1 px-2 text-center tabular-nums border-r border-border ${cellCls}`}
+          className={`${cellPy} px-2 text-center tabular-nums whitespace-nowrap border-r border-border w-[96px] min-w-[96px] ${cellCls}`}
         >
           {formatted}
         </td>
@@ -377,9 +490,8 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
       return (
         <td
           key={m}
-          className={`py-1 px-2 text-center font-bold text-text-primary tabular-nums border-r border-border ${
-            isPast ? 'bg-[#F1F2F7]' : ''
-          }`}
+          className={`${cellPy} px-2 text-center font-bold text-text-primary tabular-nums whitespace-nowrap border-r border-border w-[96px] min-w-[96px] ${isPast ? 'bg-[#F1F2F7]' : ''
+            }`}
         >
           {formatCompactNumber(liveVal, { isNeutral: true, measure })}
         </td>
@@ -390,9 +502,8 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     return (
       <td
         key={m}
-        className={`py-1 px-2 text-center text-text-secondary tabular-nums border-r border-border ${
-          isPast ? 'bg-[#F1F2F7]' : ''
-        }`}
+        className={`${cellPy} px-2 text-center text-text-secondary tabular-nums whitespace-nowrap border-r border-border w-[96px] min-w-[96px] ${isPast ? 'bg-[#F1F2F7]' : ''
+          }`}
       >
         {rawVal === null || rawVal === undefined
           ? '–'
@@ -448,26 +559,50 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="bg-primary-700 text-white text-[10px] font-semibold border-b border-primary-900">
-              {visibleLevels.map((lvl, idx) => (
-                <th
-                  key={lvl.id}
-                  style={{ left: `${idx * 110}px` }}
-                  className="sticky z-20 bg-primary-700 py-2 px-2.5 w-[110px] min-w-[110px] max-w-[110px] border-r border-primary-900 whitespace-nowrap truncate"
-                >
-                  {lvl.label}
-                </th>
-              ))}
+              {visibleLevels.map((lvl, idx) => {
+                const colKey = `lvl_${lvl.id}`;
+                const w = levelWidths[idx];
+                return (
+                  <th
+                    key={lvl.id}
+                    style={{ left: `${levelLefts[idx]}px`, width: `${w}px`, minWidth: `${w}px`, maxWidth: `${w}px` }}
+                    className="sticky z-20 bg-primary-700 py-2 px-2.5 border-r border-primary-900 whitespace-nowrap truncate"
+                  >
+                    <span>{lvl.label}</span>
+                    <div
+                      onMouseDown={(e) => startResize(colKey, w, e)}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        setColumnWidth(colKey, computeAutoFitWidth(colKey));
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary-300/70 active:bg-primary-200 z-30"
+                      title="Drag to resize, double-click to auto-fit"
+                    />
+                  </th>
+                );
+              })}
               {showApg && (
                 <th
-                  style={{ left: `${apgLeft}px` }}
-                  className="sticky z-20 bg-primary-700 py-2 px-2.5 w-[100px] min-w-[100px] max-w-[100px] border-r border-primary-900 whitespace-nowrap truncate"
+                  style={{ left: `${apgLeft}px`, width: `${apgWidth}px`, minWidth: `${apgWidth}px`, maxWidth: `${apgWidth}px` }}
+                  className="sticky z-20 bg-primary-700 py-2 px-2.5 border-r border-primary-900 whitespace-nowrap truncate"
                 >
-                  APG
+                  <span>APG</span>
+                  <div
+                    onMouseDown={(e) => startResize('apg', apgWidth, e)}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      setColumnWidth('apg', computeAutoFitWidth('apg'));
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary-300/70 active:bg-primary-200 z-30"
+                    title="Drag to resize, double-click to auto-fit"
+                  />
                 </th>
               )}
               <th
-                style={{ left: `${defLeft}px` }}
-                className="sticky z-20 bg-primary-700 py-2 px-2 w-[190px] min-w-[190px] max-w-[190px] border-r border-primary-900 text-left whitespace-nowrap shadow-[2px_0_4px_rgba(0,0,0,0.15)]"
+                style={{ left: `${defLeft}px`, width: `${defWidth}px`, minWidth: `${defWidth}px`, maxWidth: `${defWidth}px` }}
+                className="sticky z-20 bg-primary-700 py-2 px-2 border-r border-primary-900 text-left whitespace-nowrap shadow-[2px_0_4px_rgba(0,0,0,0.15)]"
               >
                 {isComparing ? (
                   <div className="flex flex-col items-start justify-center leading-tight">
@@ -479,6 +614,16 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
                 ) : (
                   'Definition'
                 )}
+                <div
+                  onMouseDown={(e) => startResize('definition', defWidth, e)}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    setColumnWidth('definition', computeAutoFitWidth('definition'));
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary-300/70 active:bg-primary-200 z-30"
+                  title="Drag to resize, double-click to auto-fit"
+                />
               </th>
 
               {period.map((m, idx) => {
@@ -488,9 +633,8 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
                   <th
                     key={m}
                     title={straddlingTooltip}
-                    className={`py-2 px-2 text-center min-w-[85px] border-r border-primary-900 ${
-                      isPast ? 'bg-primary-900 text-primary-300' : 'bg-primary-700'
-                    }`}
+                    className={`py-2 px-2 text-center w-[96px] min-w-[96px] whitespace-nowrap border-r border-primary-900 ${isPast ? 'bg-primary-900 text-primary-300' : 'bg-primary-700'
+                      }`}
                   >
                     <div className="font-semibold flex items-center justify-center gap-1">
                       <span>{m}</span>
@@ -515,29 +659,38 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
                 {visibleRowDefs.map((def, defIdx) => (
                   <tr
                     key={`${row.id}_${def.id}`}
-                    className={`h-[28px] hover:bg-primary-50/70 transition-colors ${
-                      defIdx === 0 ? 'border-t border-border-strong' : 'border-t border-border/50'
-                    }`}
+                    className={`${rowH} hover:bg-primary-50/70 transition-colors ${defIdx === 0 ? 'border-t border-border-strong' : 'border-t border-border/50'
+                      }`}
                   >
                     {defIdx === 0 && (
                       <>
-                        {visibleLevels.map((lvl, lvlIdx) => (
-                          <td
-                            key={lvl.id}
-                            rowSpan={visibleRowDefs.length}
-                            style={{ left: `${lvlIdx * 110}px` }}
-                            className="sticky z-10 py-1.5 px-2.5 align-top font-medium text-text-primary border-r border-border bg-surface w-[110px] min-w-[110px] max-w-[110px] whitespace-nowrap truncate"
-                          >
-                            {getLevelValue(row, lvl.id)}
-                          </td>
-                        ))}
+                        {visibleLevels.map((lvl, lvlIdx) => {
+                          const w = levelWidths[lvlIdx];
+                          const val = getLevelValue(row, lvl.id);
+                          return (
+                            <td
+                              key={lvl.id}
+                              rowSpan={visibleRowDefs.length}
+                              style={{ left: `${levelLefts[lvlIdx]}px`, width: `${w}px`, minWidth: `${w}px`, maxWidth: `${w}px` }}
+                              title={val}
+                              className={`sticky z-10 py-1.5 px-2.5 align-top font-medium text-text-primary border-r border-border bg-surface ${wrapText ? '' : 'whitespace-nowrap'}`}
+                            >
+                              <span className={wrapText ? 'line-clamp-2 break-words leading-tight' : 'block truncate'}>
+                                {val}
+                              </span>
+                            </td>
+                          );
+                        })}
                         {showApg && (
                           <td
                             rowSpan={visibleRowDefs.length}
-                            style={{ left: `${apgLeft}px` }}
-                            className="sticky z-10 py-1.5 px-2.5 align-top text-text-secondary border-r border-border bg-surface w-[100px] min-w-[100px] max-w-[100px] whitespace-nowrap truncate"
+                            style={{ left: `${apgLeft}px`, width: `${apgWidth}px`, minWidth: `${apgWidth}px`, maxWidth: `${apgWidth}px` }}
+                            title={getApgValue(row)}
+                            className={`sticky z-10 py-1.5 px-2.5 align-top text-text-secondary border-r border-border bg-surface ${wrapText ? '' : 'whitespace-nowrap'}`}
                           >
-                            {getApgValue(row)}
+                            <span className={wrapText ? 'line-clamp-2 break-words leading-tight' : 'block truncate'}>
+                              {getApgValue(row)}
+                            </span>
                           </td>
                         )}
                       </>

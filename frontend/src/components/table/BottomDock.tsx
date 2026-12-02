@@ -3,6 +3,7 @@ import { PlanningTable } from './PlanningTable';
 import { ModeHint } from './ModeHint';
 import { TableFloatingButtons } from './TableFloatingButtons';
 import { TableRowsMenu } from './TableRowsMenu';
+import { TableViewMenu } from './TableViewMenu';
 import { TableResponse, ProductLevel, ProductLevelNum } from '../../types';
 import { useTableStore } from '../../store/tableStore';
 import { useUiStore } from '../../store/uiStore';
@@ -101,6 +102,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             </span>
           )}
           <TableRowsMenu rowLabels={tableData?.rowLabels} />
+          <TableViewMenu />
           <TableFloatingButtons
             mode={mode}
             onToggleEdit={handleToggleEdit}
