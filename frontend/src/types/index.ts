@@ -213,6 +213,9 @@ export interface TreemapNode {
   delta?: number;
   pctChange?: number;
   brand?: string;
+  category?: string;
+  path?: string;
+  directChildrenCount?: number;
   parentId?: string | null;
   parentName?: string;
   children?: TreemapNode[];

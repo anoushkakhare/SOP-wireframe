@@ -396,6 +396,7 @@ export const DemandPlannerPage: React.FC = () => {
                   onRetry={chartData.treemap.refetch}
                   drillOn={treemapDrillOn}
                   onDrillDown={handleDrillDown}
+                  isFullscreen={true}
                 />
               </FullscreenChartFrame>
             )}

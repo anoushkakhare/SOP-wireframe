@@ -8,6 +8,7 @@ export interface MasterDataRow {
   level: string | number;
   parent: string;
   childCount: number;
+  forecastUnits: number;
 }
 
 export interface TransactionDataRow {
@@ -145,12 +146,13 @@ export const DockedDataTable: React.FC<DockedDataTableProps> = ({
                   <th className="py-1.5 px-3">Hierarchy Level</th>
                   <th className="py-1.5 px-3">Parent</th>
                   <th className="py-1.5 px-3 text-right">Child Count</th>
+                  <th className="py-1.5 px-3 text-right">Forecast Units</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle bg-surface">
                 {filteredRows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-xs text-text-disabled">
+                    <td colSpan={6} className="py-6 text-center text-xs text-text-disabled">
                       No matching hierarchy nodes
                     </td>
                   </tr>
@@ -170,6 +172,9 @@ export const DockedDataTable: React.FC<DockedDataTableProps> = ({
                       <td className="py-1.5 px-3 text-text-secondary">{row.parent || '—'}</td>
                       <td className="py-1.5 px-3 text-right font-mono tabular-nums text-text-primary font-medium">
                         {row.childCount}
+                      </td>
+                      <td className="py-1.5 px-3 text-right font-mono tabular-nums text-text-primary font-medium">
+                        {row.forecastUnits}
                       </td>
                     </tr>
                   ))

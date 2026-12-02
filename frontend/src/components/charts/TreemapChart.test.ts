@@ -1,24 +1,39 @@
 import { describe, it, expect } from 'vitest';
-import { getContrastRatio, pickTextColor, TREEMAP_PALETTE } from './TreemapChart';
+import { getContrastRatio, pickTextColor } from './TreemapChart';
+import {
+  CATEGORY_COLOURS,
+  CATEGORY_FALLBACK_COLOURS,
+  getCategoryHeaderColour,
+  getCategoryTileSteps,
+} from '../../constants/colours';
 import masterData from '../../../../backend/src/data/masterData.json';
 
 describe('Treemap colours and contrast', () => {
-  it('has 6 steps in the indigo/blue-slate palette', () => {
-    expect(TREEMAP_PALETTE.length).toBe(6);
+  it('defines all 4 top-level Category colours', () => {
+    expect(CATEGORY_COLOURS['Beauty & Wellbeing']).toBe('#8E44AD');
+    expect(CATEGORY_COLOURS['Personal Care']).toBe('#0E7C86');
+    expect(CATEGORY_COLOURS['Home Care']).toBe('#C27C0E');
+    expect(CATEGORY_COLOURS['Foods']).toBe('#4C9F38');
+    expect(CATEGORY_FALLBACK_COLOURS.length).toBeGreaterThan(0);
   });
 
-  it('guarantees WCAG AA contrast (>= 4.5:1) for header text against darker tint', () => {
-    for (const step of TREEMAP_PALETTE) {
-      const ratio = getContrastRatio(step.header, '#FFFFFF');
+  it('guarantees WCAG AA contrast (>= 4.5:1) for header text against darkest category step', () => {
+    for (const cat of [...Object.keys(CATEGORY_COLOURS), 'New Cat A', 'New Cat B']) {
+      const header = getCategoryHeaderColour(cat);
+      const ratio = getContrastRatio(header, '#FFFFFF');
       expect(ratio).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it('guarantees WCAG AA contrast (>= 4.5:1) for tile text against lighter tint', () => {
-    for (const step of TREEMAP_PALETTE) {
-      const textColor = pickTextColor(step.tile);
-      const ratio = getContrastRatio(step.tile, textColor);
-      expect(ratio).toBeGreaterThanOrEqual(4.5);
+  it('guarantees WCAG AA contrast (>= 4.5:1) for all 3 sibling lightness steps', () => {
+    for (const cat of [...Object.keys(CATEGORY_COLOURS), 'New Cat A', 'New Cat B']) {
+      const steps = getCategoryTileSteps(cat);
+      expect(steps.length).toBe(3);
+      for (const tile of steps) {
+        const textColor = pickTextColor(tile);
+        const ratio = getContrastRatio(tile, textColor);
+        expect(ratio).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 });

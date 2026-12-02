@@ -29,7 +29,6 @@ import {
   DockedTableData,
 } from './DockedDataTable';
 import { metaService } from '../../services/metaService';
-import { chartService } from '../../services/chartService';
 import { useDataReviewTransactions } from '../../hooks/useDataReview';
 import { LEVELS, LEVEL_MAP } from '../../constants/hierarchy';
 import { HierarchyNode, TreemapNode } from '../../types';
@@ -141,17 +140,6 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
   });
   const productNodes: HierarchyNode[] = hierarchyQuery.data || [];
 
-  // Product Treemap Query
-  const productTreemapQuery = useQuery({
-    queryKey: ['treemap-chart', productTreemapLevel, txMeasure],
-    queryFn: () =>
-      chartService.getTreemap({
-        productLevel: productTreemapLevel,
-        measure: txMeasure,
-      }),
-    enabled: mainTab === 'master' && masterSubTab === 'product' && productViewType === 'treemap',
-  });
-
   // Transactional Data Query
   const transactionsQuery = useDataReviewTransactions({
     measure: txMeasure,
@@ -165,23 +153,32 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
   const txGroups = txData?.groups || [];
   const txItems = txData?.items || [];
 
-  // ── Customer Treemap Data ──
+  // ── Customer Treemap Data (sized by number of customers/APGs) ──
   const customerTreemapData: TreemapNode[] = useMemo(() => {
     if (customerTreemapLevel === 1) {
       return CUSTOMER_HIERARCHY_DATA.map((g) => ({
         id: g.id,
         name: g.name,
-        value: g.customers.reduce((s, c) => s + c.value, 0),
+        category: g.name,
+        path: g.name,
+        directChildrenCount: g.customers.length,
+        value: g.customers.length,
       }));
     } else {
       return CUSTOMER_HIERARCHY_DATA.map((g) => ({
         id: g.id,
         name: g.name,
-        value: g.customers.reduce((s, c) => s + c.value, 0),
+        category: g.name,
+        path: g.name,
+        directChildrenCount: g.customers.length,
+        value: g.customers.length,
         children: g.customers.map((c) => ({
           id: c.id,
           name: c.name,
-          value: c.value,
+          category: g.name,
+          path: `${g.name} › ${c.name}`,
+          directChildrenCount: 0,
+          value: 1,
           parentId: g.id,
           parentName: g.name,
         })),
@@ -189,32 +186,126 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
     }
   }, [customerTreemapLevel]);
 
-  // ── Master Data Table Rows for Docked Table ──
-  const masterProductTableRows: MasterDataRow[] = useMemo(() => {
-    const parentMap = new Map<string, string>();
+  // ── Product Hierarchy Maps (shared by table & treemap) ──
+  const productHierarchyMaps = useMemo(() => {
+    const nodeById = new Map<string, HierarchyNode>(productNodes.map((n) => [n.id, n]));
+    const childrenByParent = new Map<string, HierarchyNode[]>();
     const childCountMap = new Map<string, number>();
 
     for (const n of productNodes) {
       if (n.parentId) {
         childCountMap.set(n.parentId, (childCountMap.get(n.parentId) || 0) + 1);
+        const list = childrenByParent.get(n.parentId) || [];
+        list.push(n);
+        childrenByParent.set(n.parentId, list);
       }
     }
 
-    const nodeById = new Map<string, HierarchyNode>(productNodes.map((n) => [n.id, n]));
+    const forecastUnitsMap = new Map<string, number>();
+    const countForecastUnits = (id: string): number => {
+      if (forecastUnitsMap.has(id)) return forecastUnitsMap.get(id)!;
+      const children = childrenByParent.get(id) || [];
+      const count =
+        children.length === 0
+          ? 1
+          : children.reduce((sum, ch) => sum + countForecastUnits(ch.id), 0);
+      forecastUnitsMap.set(id, count);
+      return count;
+    };
     for (const n of productNodes) {
-      if (n.parentId && nodeById.has(n.parentId)) {
-        parentMap.set(n.id, nodeById.get(n.parentId)!.name);
-      }
+      countForecastUnits(n.id);
     }
+
+    const getCategoryName = (id: string): string => {
+      let cur = nodeById.get(id);
+      while (cur && cur.parentId && nodeById.has(cur.parentId)) {
+        cur = nodeById.get(cur.parentId);
+      }
+      return cur?.name || '';
+    };
+
+    const getPath = (id: string): string => {
+      const parts: string[] = [];
+      let cur = nodeById.get(id);
+      while (cur) {
+        parts.unshift(cur.name);
+        cur = cur.parentId ? nodeById.get(cur.parentId) : undefined;
+      }
+      return parts.join(' › ');
+    };
+
+    return { nodeById, childCountMap, forecastUnitsMap, getCategoryName, getPath };
+  }, [productNodes]);
+
+  // ── Product Treemap Data (sized by forecast unit count) ──
+  const productTreemapData: TreemapNode[] = useMemo(() => {
+    const { nodeById, childCountMap, forecastUnitsMap, getCategoryName, getPath } =
+      productHierarchyMaps;
+    const nodesAtLevel = productNodes.filter((n) => n.level === productTreemapLevel);
+
+    if (productTreemapLevel === 1) {
+      return nodesAtLevel
+        .map((n) => ({
+          id: n.id,
+          name: n.name,
+          category: n.name,
+          path: n.name,
+          directChildrenCount: childCountMap.get(n.id) || 0,
+          value: forecastUnitsMap.get(n.id) || 0,
+        }))
+        .filter((n) => (n.value ?? 0) > 0);
+    }
+
+    const childrenByParent = new Map<string, TreemapNode[]>();
+    for (const n of nodesAtLevel) {
+      if (!n.parentId) continue;
+      const units = forecastUnitsMap.get(n.id) || 0;
+      if (units <= 0) continue;
+      const list = childrenByParent.get(n.parentId) || [];
+      list.push({
+        id: n.id,
+        name: n.name,
+        category: getCategoryName(n.id),
+        path: getPath(n.id),
+        directChildrenCount: childCountMap.get(n.id) || 0,
+        value: units,
+        parentId: n.parentId,
+        parentName: nodeById.get(n.parentId)?.name || '',
+      });
+      childrenByParent.set(n.parentId, list);
+    }
+
+    const result: TreemapNode[] = [];
+    const parentNodes = productNodes.filter((n) => n.level === productTreemapLevel - 1);
+    for (const p of parentNodes) {
+      const children = childrenByParent.get(p.id);
+      if (!children || children.length === 0) continue;
+      result.push({
+        id: p.id,
+        name: p.name,
+        category: getCategoryName(p.id),
+        path: getPath(p.id),
+        directChildrenCount: childCountMap.get(p.id) || 0,
+        value: children.reduce((sum, c) => sum + (c.value || 0), 0),
+        children,
+      });
+    }
+    return result;
+  }, [productNodes, productTreemapLevel, productHierarchyMaps]);
+
+  // ── Master Data Table Rows for Docked Table ──
+  const masterProductTableRows: MasterDataRow[] = useMemo(() => {
+    const { nodeById, childCountMap, forecastUnitsMap } = productHierarchyMaps;
 
     return productNodes.map((n) => ({
       id: n.id,
       name: n.name,
       level: LEVEL_MAP[n.level]?.label || `Level ${n.level}`,
-      parent: parentMap.get(n.id) || '—',
+      parent: (n.parentId && nodeById.get(n.parentId)?.name) || '—',
       childCount: childCountMap.get(n.id) || 0,
+      forecastUnits: forecastUnitsMap.get(n.id) || 0,
     }));
-  }, [productNodes]);
+  }, [productNodes, productHierarchyMaps]);
 
   const masterCustomerTableRows: MasterDataRow[] = useMemo(() => {
     const rows: MasterDataRow[] = [];
@@ -225,6 +316,7 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
         level: 'Customer group (1)',
         parent: '—',
         childCount: g.customers.length,
+        forecastUnits: g.customers.length,
       });
       for (const c of g.customers) {
         rows.push({
@@ -233,6 +325,7 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
           level: 'Customer (2)',
           parent: g.name,
           childCount: 0,
+          forecastUnits: 1,
         });
       }
     }
@@ -310,12 +403,21 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
           return <HierarchyNetwork mode="product" nodes={productNodes} />;
         } else {
           return (
-            <TreemapChart
-              data={productTreemapQuery.data?.data}
-              level={productTreemapLevel <= 3 ? 'brand' : 'product'}
-              productLevelNum={productTreemapLevel}
-              isLoading={productTreemapQuery.isLoading}
-            />
+            <div className="w-full h-full flex flex-col min-h-0">
+              <div className="text-[11px] text-text-secondary pb-1 shrink-0">
+                Size = number of forecast units
+              </div>
+              <div className="flex-1 min-h-0">
+                <TreemapChart
+                  data={productTreemapData}
+                  level={productTreemapLevel <= 3 ? 'brand' : 'product'}
+                  productLevelNum={productTreemapLevel}
+                  isLoading={hierarchyQuery.isLoading}
+                  countMode="units"
+                  isFullscreen={isFullscreen}
+                />
+              </div>
+            </div>
           );
         }
       } else {
@@ -323,11 +425,20 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
           return <HierarchyNetwork mode="customer" />;
         } else {
           return (
-            <TreemapChart
-              data={customerTreemapData}
-              level="brand"
-              productLevelNum={customerTreemapLevel}
-            />
+            <div className="w-full h-full flex flex-col min-h-0">
+              <div className="text-[11px] text-text-secondary pb-1 shrink-0">
+                Size = number of customers
+              </div>
+              <div className="flex-1 min-h-0">
+                <TreemapChart
+                  data={customerTreemapData}
+                  level="brand"
+                  productLevelNum={customerTreemapLevel}
+                  countMode="customers"
+                  isFullscreen={isFullscreen}
+                />
+              </div>
+            </div>
           );
         }
       }

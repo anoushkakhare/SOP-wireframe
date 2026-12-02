@@ -388,6 +388,17 @@ export class ChartRepository {
     const cycleA = params.planningCycle || 'Current cycle';
     const compareTo = params.compareTo;
 
+    const nodeById = new Map(masterData.nodes.map((n) => [n.id, n]));
+    const getCategoryName = (nodeId?: string | null): string | undefined => {
+      let cur = nodeId ? nodeById.get(nodeId) : undefined;
+      while (cur && cur.parentId) {
+        const parent = nodeById.get(cur.parentId);
+        if (!parent) break;
+        cur = parent;
+      }
+      return cur?.name;
+    };
+
     if (compareTo) {
       const isActuals = compareTo.toLowerCase().includes('actual');
       if (level === 1) {
@@ -419,6 +430,7 @@ export class ChartRepository {
             return {
               id: gB.id,
               name: gB.name,
+              category: gB.name,
               value: valB,
               valueA: valA,
               valueB: valB,
@@ -483,6 +495,7 @@ export class ChartRepository {
         childrenByParent.get(pid)!.push({
           id: tgB.id,
           name: tgB.name,
+          category: getCategoryName(tgB.id),
           value: valB,
           valueA: valA,
           valueB: valB,
@@ -505,6 +518,7 @@ export class ChartRepository {
         data.push({
           id: pgB.id,
           name: pgB.name,
+          category: getCategoryName(pgB.id),
           value: parentTotalB,
           valueA: parentTotalA,
           valueB: parentTotalB,
@@ -536,6 +550,7 @@ export class ChartRepository {
         .map(g => ({
           id: g.id,
           name: g.name,
+          category: g.name,
           value: Math.round(g.totalForecast),
         }));
       return { level: levelStr, data };
@@ -572,6 +587,7 @@ export class ChartRepository {
       childrenByParent.get(pid)!.push({
         id: tg.id,
         name: tg.name,
+        category: getCategoryName(tg.id),
         value: Math.round(tg.totalForecast),
         parentId: pid,
         parentName: parentMap.get(pid)?.name || '',
@@ -586,6 +602,7 @@ export class ChartRepository {
       data.push({
         id: pg.id,
         name: pg.name,
+        category: getCategoryName(pg.id),
         value: parentTotal,
         children,
       });

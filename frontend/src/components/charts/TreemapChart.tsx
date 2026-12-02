@@ -6,16 +6,11 @@ import { labels } from '../../constants/labels';
 import { LEVELS } from '../../constants/hierarchy';
 import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
-
-// ── 6-step indigo/blue-slate palette (darker tint for header, lighter tint for tiles)
-export const TREEMAP_PALETTE = [
-  { header: '#1E1B4B', tile: '#C7D2FE' }, // Indigo: Dark Indigo header / Soft Indigo tint
-  { header: '#1E3A8A', tile: '#BFDBFE' }, // Royal Blue: Deep Navy header / Soft Blue tint
-  { header: '#0F172A', tile: '#CBD5E1' }, // Slate: Dark Slate header / Soft Slate tint
-  { header: '#172554', tile: '#BAE6FD' }, // Cobalt Blue: Deep Cobalt header / Soft Sky tint
-  { header: '#312E81', tile: '#DDD6FE' }, // Lavender Indigo: Deep Violet header / Soft Lavender tint
-  { header: '#1E293B', tile: '#CFE0ED' }, // Blue Slate: Steel Navy header / Soft Blue-Slate tint
-];
+import {
+  getCategoryBaseColour,
+  getCategoryHeaderColour,
+  getCategoryTileSteps,
+} from '../../constants/colours';
 
 export const HEADER_HEIGHT = 22;
 
@@ -76,6 +71,8 @@ interface CustomizedContentProps {
   parentIndexMap?: Map<string, number>;
   measure?: string;
   isComparing?: boolean;
+  countMode?: 'units' | 'customers';
+  category?: string;
   pctChange?: number;
   valueA?: number;
   valueB?: number;
@@ -100,17 +97,25 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
     parentIndexMap,
     measure,
     isComparing,
+    countMode,
+    category,
   } = props;
 
   // Skip virtual root node at depth 0 completely (avoids ghost background text)
   if (!depth || depth === 0) return null;
 
+  const formatNodeValue = (val: number) => {
+    if (countMode === 'units') return `${val} units`;
+    if (countMode === 'customers') return `${val} customers`;
+    return formatCompactNumber(val, { isNeutral: true, measure });
+  };
+
   // 1. Parent group container (depth === 1 when children exist)
   if (depth === 1 && children && children.length > 0) {
     const parentIdx = parentIndexMap?.get(id) ?? parentIndexMap?.get(name) ?? index;
-    const paletteIndex = parentIdx % TREEMAP_PALETTE.length;
-    const headerColor = isComparing ? '#1E293B' : TREEMAP_PALETTE[paletteIndex].header;
-    const formattedTotal = formatCompactNumber(value || 0, { isNeutral: true, measure });
+    const categoryName = category || name;
+    const headerColor = isComparing ? '#1E293B' : getCategoryHeaderColour(categoryName, parentIdx);
+    const formattedTotal = formatNodeValue(value || 0);
     const headerWidth = width;
 
     // Available text space inside header band
@@ -187,15 +192,16 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
 
   if (tileWidth <= 0 || tileHeight <= 0) return null;
 
-  const paletteIndex = parentIdx % TREEMAP_PALETTE.length;
+  const categoryName = category || root?.category || root?.name || name;
+  const tileSteps = getCategoryTileSteps(categoryName, parentIdx);
   const tilePctChange = (props as any).pctChange ?? 0;
-  const tileColor = isComparing ? getDivergingColor(tilePctChange) : TREEMAP_PALETTE[paletteIndex].tile;
+  const tileColor = isComparing ? getDivergingColor(tilePctChange) : tileSteps[index % 3];
   const textColor = pickTextColor(tileColor);
 
   // Label visibility: hide label when tile is smaller than 40x24px (tooltip only)
   const isLabelVisible = tileWidth >= 40 && tileHeight >= 24;
   const isTall = tileHeight > 48;
-  const formattedVal = formatCompactNumber(value || 0, { isNeutral: true, measure });
+  const formattedVal = formatNodeValue(value || 0);
 
   // Word wrap / truncate
   let line1 = name;
@@ -310,6 +316,8 @@ interface TreemapChartProps {
   onRetry?: () => void;
   drillOn?: boolean;
   onDrillDown?: (nodeId: string) => void;
+  isFullscreen?: boolean;
+  countMode?: 'units' | 'customers';
 }
 
 export const TreemapChart: React.FC<TreemapChartProps> = ({
@@ -320,25 +328,57 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
   onRetry,
   drillOn = false,
   onDrillDown,
+  isFullscreen = false,
+  countMode,
 }) => {
   const { charts } = labels;
   const { measure, productLevel, compare } = useViewStore();
   const isComparing = compare.on && Boolean(compare.b);
 
+  const safeData = useMemo(() => {
+    return data
+      .map((item) => {
+        if (item.children && item.children.length > 0) {
+          const validChildren = item.children.filter((c) => (c.value ?? 0) > 0);
+          if (validChildren.length === 0) return null;
+          return {
+            ...item,
+            children: validChildren,
+            value: validChildren.reduce((s, c) => s + (c.value ?? 0), 0),
+          };
+        }
+        return (item.value ?? 0) > 0 ? item : null;
+      })
+      .filter((x): x is TreemapNode => x !== null);
+  }, [data]);
+
+  const legendItems = useMemo(() => {
+    const seen = new Set<string>();
+    const items: Array<{ name: string; color: string }> = [];
+    safeData.forEach((node, idx) => {
+      const cat = node.category || node.name;
+      if (cat && !seen.has(cat)) {
+        seen.add(cat);
+        items.push({ name: cat, color: getCategoryBaseColour(cat, idx) });
+      }
+    });
+    return items;
+  }, [safeData]);
+
   // Deterministic parent index map (assigned by parent index cycling)
   const parentIndexMap = useMemo(() => {
     const map = new Map<string, number>();
-    data.forEach((item, idx) => {
+    safeData.forEach((item, idx) => {
       if (item.id) map.set(item.id, idx);
       if (item.name) map.set(item.name, idx);
     });
     return map;
-  }, [data]);
+  }, [safeData]);
 
   // Grand total of all tiles in the treemap
   const totalValue = useMemo(() => {
     let sum = 0;
-    for (const item of data) {
+    for (const item of safeData) {
       if (item.children && item.children.length > 0) {
         for (const child of item.children) {
           sum += child.value || 0;
@@ -348,7 +388,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
       }
     }
     return sum;
-  }, [data]);
+  }, [safeData]);
 
   if (isLoading) {
     return (
@@ -362,7 +402,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
     return <ChartEmptyState isError statusCode={statusCode} onRetry={onRetry} />;
   }
 
-  if (!data || data.length === 0) {
+  if (!safeData || safeData.length === 0) {
     return <ChartEmptyState />;
   }
 
@@ -371,7 +411,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
       <div className="flex-1 w-full min-h-0">
         <ResponsiveContainer width="100%" height="100%">
           <Treemap
-            data={data}
+            data={safeData}
             dataKey="value"
             aspectRatio={4 / 3}
             stroke="#FFFFFF"
@@ -384,6 +424,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
                 parentIndexMap={parentIndexMap}
                 measure={measure}
                 isComparing={isComparing}
+                countMode={countMode}
               />
             }
           >
@@ -442,6 +483,44 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
                   const parentVal = node.parentTotal || node.root?.value || totalValue;
                   const xPct = parentVal > 0 ? ((node.value || 0) / parentVal) * 100 : 100;
                   const yPct = totalValue > 0 ? ((node.value || 0) / totalValue) * 100 : 0;
+
+                  if (countMode) {
+                    const nodePath = node.path || path;
+                    const directChildren = node.directChildrenCount ?? 0;
+                    const isTopLevel = node.depth === 1;
+                    const shareText = isTopLevel
+                      ? `${yPct.toFixed(1)}% of total`
+                      : `${xPct.toFixed(1)}% of parent · ${yPct.toFixed(1)}% of total`;
+                    const countLabel =
+                      countMode === 'customers' ? 'Total customers:' : 'Total forecast units:';
+                    const countValue =
+                      countMode === 'customers'
+                        ? `${node.value || 0} customers`
+                        : `${node.value || 0} units`;
+
+                    return (
+                      <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1">
+                        <div className="text-[11px] text-text-secondary font-medium">{nodePath}</div>
+                        <div className="font-semibold text-text-primary border-b border-border pb-1">
+                          {node.name}
+                        </div>
+                        <div className="flex justify-between gap-4 text-text-secondary">
+                          <span>Direct children:</span>
+                          <span className="tabular-nums font-mono font-semibold text-text-primary">
+                            {directChildren}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-4 font-semibold text-text-primary">
+                          <span>{countLabel}</span>
+                          <span className="tabular-nums font-mono">{countValue}</span>
+                        </div>
+                        <div className="text-[11px] text-text-secondary tabular-nums">
+                          {shareText}
+                        </div>
+                      </div>
+                    );
+                  }
+
                   const pctString =
                     productLevel === 1
                       ? `${yPct.toFixed(1)}% of total`
@@ -471,6 +550,21 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
           </Treemap>
         </ResponsiveContainer>
       </div>
+
+      {/* Category swatch legend in fullscreen only */}
+      {isFullscreen && !isComparing && legendItems.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-2 pb-0.5 text-[11px] text-text-secondary select-none shrink-0">
+          {legendItems.map((item) => (
+            <span key={item.name} className="inline-flex items-center gap-1.5">
+              <span
+                className="w-2.5 h-2.5 rounded-xs shrink-0 border border-black/10"
+                style={{ backgroundColor: item.color }}
+              />
+              <span>{item.name}</span>
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Diverging scale gradient legend in compare mode */}
       {isComparing && (
