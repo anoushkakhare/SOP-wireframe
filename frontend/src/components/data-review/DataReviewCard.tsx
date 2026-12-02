@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Database,
@@ -96,6 +96,8 @@ interface DataReviewCardProps {
   onTxChartTypeChange?: (type: 'bar' | 'line') => void;
   txGroupBy?: 'category' | 'sop' | 'brand' | 'units';
   onTxGroupByChange?: (groupBy: 'category' | 'sop' | 'brand' | 'units') => void;
+  isFullscreen?: boolean;
+  onFullscreenChange?: (fs: boolean) => void;
 }
 
 export const DataReviewCard: React.FC<DataReviewCardProps> = ({
@@ -110,6 +112,8 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
   onTxChartTypeChange,
   txGroupBy: controlledTxGroupBy,
   onTxGroupByChange,
+  isFullscreen: controlledFullscreen,
+  onFullscreenChange,
 }) => {
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   const isCardCollapsed = controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
@@ -164,8 +168,30 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
   const [txToPeriod, setTxToPeriod] = useState<string>('Oct 26');
 
   // 4. Fullscreen and docked table state
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [internalFullscreen, setInternalFullscreen] = useState<boolean>(false);
+  const isFullscreen = controlledFullscreen !== undefined ? controlledFullscreen : internalFullscreen;
+  const setIsFullscreen = (fs: boolean) => {
+    if (onFullscreenChange) onFullscreenChange(fs);
+    else setInternalFullscreen(fs);
+  };
   const [isTableCollapsed, setIsTableCollapsed] = useState<boolean>(false); // default docked and open
+
+  useEffect(() => {
+    if (isFullscreen) {
+      setIsTableCollapsed(false);
+    }
+  }, [isFullscreen]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullscreen, onFullscreenChange]);
 
   // ── Data Queries ──
   // Hierarchy nodes for Product Tree

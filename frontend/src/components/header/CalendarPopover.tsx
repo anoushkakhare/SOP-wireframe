@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -10,8 +11,10 @@ import {
   Database,
 } from 'lucide-react';
 import { useDataReviewCalendarFeeds } from '../../hooks/useDataReview';
+import { getFeedDisplayName, openFeed } from '../../constants/feedConfig';
 
 export const CalendarPopover: React.FC = () => {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -276,14 +279,15 @@ export const CalendarPopover: React.FC = () => {
                   <div className="w-full space-y-0.5 overflow-hidden">
                     {feeds.slice(0, 2).map((feed, idx) => {
                       const style = getChipStyle(feed, day);
+                      const displayName = getFeedDisplayName(feed);
                       return (
                         <div
                           key={feed.id || idx}
-                          title={`${feed.name}: ${style.label}`}
+                          title={`${displayName}: ${style.label}`}
                           className={`text-[9px] px-1 py-0.2 rounded truncate border flex items-center gap-1 ${style.bg}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`} />
-                          <span className="truncate">{feed.name}</span>
+                          <span className="truncate">{displayName}</span>
                         </div>
                       );
                     })}
@@ -330,6 +334,7 @@ export const CalendarPopover: React.FC = () => {
               <div className="space-y-1.5">
                 {selectedDayFeeds.map(feed => {
                   const style = getChipStyle(feed, selectedDay || 1);
+                  const displayName = getFeedDisplayName(feed);
                   const feedDate = new Date(feed.date);
                   const timeFormatted = feedDate.toLocaleTimeString([], {
                     hour: '2-digit',
@@ -337,16 +342,22 @@ export const CalendarPopover: React.FC = () => {
                   });
 
                   return (
-                    <div
+                    <button
                       key={feed.id}
-                      className="bg-white border border-gray-200 rounded-lg p-2 text-xs flex items-center justify-between gap-2 shadow-xs"
+                      type="button"
+                      onClick={() => {
+                        openFeed(feed.id, navigate);
+                        setIsOpen(false);
+                      }}
+                      aria-label={`Open ${displayName} in Data review`}
+                      className="w-full text-left bg-white border border-gray-200 hover:border-gray-400 hover:bg-gray-100/80 rounded-lg p-2 text-xs flex items-center justify-between gap-2 shadow-xs cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <Database className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="font-semibold text-gray-900 truncate">
-                              {feed.name}
+                              {displayName}
                             </span>
                             <span className="text-[10px] px-1.5 py-0.2 rounded bg-gray-100 text-gray-600 capitalize">
                               {feed.type}
@@ -359,15 +370,16 @@ export const CalendarPopover: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${style.bg}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${style.dot}`} />
                           {style.label}
                         </span>
+                        <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>

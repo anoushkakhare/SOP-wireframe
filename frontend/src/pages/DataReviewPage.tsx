@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
 import { PipelineStepperCard } from '../components/data-review/PipelineStepperCard';
 import { HistoryTableCard } from '../components/data-review/HistoryTableCard';
@@ -8,6 +9,7 @@ import { InnovationCard } from '../components/data-review/InnovationCard';
 import { SpecialPacksCard } from '../components/data-review/SpecialPacksCard';
 import { SignoffCard } from '../components/data-review/SignoffCard';
 import { SECTIONS, useDataReviewNavStore } from './dataReview/sections';
+import { FEED_TARGETS, OPEN_FEED_EVENT, openFeed } from '../constants/feedConfig';
 import { DataReviewFeed } from '../types';
 
 import {
@@ -18,15 +20,18 @@ import {
 import { useAuthStore } from '../store/authStore';
 
 export const DataReviewPage: React.FC = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { user, layoutManifest } = useAuthStore();
   const roleTitle = layoutManifest?.roleTitle || user?.roleTitle || 'Demand Planner';
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
-  // Lifted DataReviewCard view state so pipeline checkpoints can navigate directly
+  // Lifted DataReviewCard view state so pipeline checkpoints & calendar feeds can navigate directly
   const [reviewMainTab, setReviewMainTab] = useState<'master' | 'transactional'>('master');
   const [reviewMasterSubTab, setReviewMasterSubTab] = useState<'product' | 'customer'>('product');
   const [reviewTxChartType, setReviewTxChartType] = useState<'bar' | 'line'>('bar');
   const [reviewTxGroupBy, setReviewTxGroupBy] = useState<'category' | 'sop' | 'brand' | 'units'>('category');
+  const [isReviewFullscreen, setIsReviewFullscreen] = useState(false);
   const [isReviewHighlighted, setIsReviewHighlighted] = useState(false);
   const highlightTimerRef = useRef<number | null>(null);
   const [scrollToReviewTrigger, setScrollToReviewTrigger] = useState(0);
@@ -45,35 +50,52 @@ export const DataReviewPage: React.FC = () => {
     setCollapsedMap((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
-  const handleCheckpointClick = useCallback((feed: DataReviewFeed) => {
-    const name = feed.name.trim().toLowerCase();
+  const applyFeedDeepLink = useCallback((feedId: string) => {
+    const target = FEED_TARGETS[feedId];
+    const section = target?.section || 'review';
 
-    if (name.includes('product')) {
-      setReviewMainTab('master');
-      setReviewMasterSubTab('product');
-    } else if (name.includes('customer')) {
-      setReviewMainTab('master');
-      setReviewMasterSubTab('customer');
-    } else if (name.includes('price') || name.includes('unit')) {
-      setReviewMainTab('transactional');
-      setReviewTxChartType('bar');
-      setReviewTxGroupBy('units');
-    } else if (name.includes('actual')) {
-      setReviewMainTab('transactional');
-      setReviewTxChartType('bar');
-    } else if (name.includes('forecast')) {
-      setReviewMainTab('transactional');
-      setReviewTxChartType('line');
-    } else if (feed.type === 'master') {
-      setReviewMainTab('master');
-    } else {
-      setReviewMainTab('transactional');
+    setCollapsedMap((prev) => (prev[section] ? { ...prev, [section]: false } : prev));
+    useDataReviewNavStore.getState().setActiveSectionId(section);
+
+    if (target) {
+      setReviewMainTab(target.tab);
+      if (target.tab === 'master' && target.sub) {
+        setReviewMasterSubTab(target.sub);
+      }
+      setIsReviewFullscreen(true);
     }
 
-    // Expand Data review section if collapsed
-    setCollapsedMap((prev) => (prev['review'] ? { ...prev, review: false } : prev));
     setScrollToReviewTrigger((c) => c + 1);
+
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('feed')) {
+      url.searchParams.delete('feed');
+      const cleanUrl = `${url.pathname}${url.search}${url.hash || `#${section}`}`;
+      window.history.replaceState(null, '', cleanUrl);
+    }
   }, []);
+
+  const handleCheckpointClick = useCallback((feed: DataReviewFeed) => {
+    openFeed(feed.id, navigate);
+  }, [navigate]);
+
+  useEffect(() => {
+    const feedParam = new URLSearchParams(location.search).get('feed');
+    if (feedParam) {
+      applyFeedDeepLink(feedParam);
+    }
+  }, [location.search, applyFeedDeepLink]);
+
+  useEffect(() => {
+    const handleOpenFeed = (e: Event) => {
+      const feedId = (e as CustomEvent<string>).detail;
+      if (feedId) {
+        applyFeedDeepLink(feedId);
+      }
+    };
+    window.addEventListener(OPEN_FEED_EVENT, handleOpenFeed);
+    return () => window.removeEventListener(OPEN_FEED_EVENT, handleOpenFeed);
+  }, [applyFeedDeepLink]);
 
   useEffect(() => {
     if (scrollToReviewTrigger === 0) return;
@@ -152,7 +174,9 @@ export const DataReviewPage: React.FC = () => {
           const activeId = visibleEntries[0].target.id;
           if (SECTIONS.some((s) => s.id === activeId)) {
             useDataReviewNavStore.getState().setActiveSectionId(activeId);
-            window.history.replaceState(null, '', `#${activeId}`);
+            if (!new URLSearchParams(window.location.search).has('feed')) {
+              window.history.replaceState(null, '', `${window.location.search}#${activeId}`);
+            }
           }
         }
       },
@@ -235,6 +259,8 @@ export const DataReviewPage: React.FC = () => {
               onTxChartTypeChange={setReviewTxChartType}
               txGroupBy={reviewTxGroupBy}
               onTxGroupByChange={setReviewTxGroupBy}
+              isFullscreen={isReviewFullscreen}
+              onFullscreenChange={setIsReviewFullscreen}
             />
           </div>
         );

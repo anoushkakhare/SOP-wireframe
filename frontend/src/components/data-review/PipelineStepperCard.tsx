@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronUp,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { DataReviewFeed } from '../../types';
 import { useDataReviewMutations } from '../../hooks/useDataReview';
+import { getFeedDisplayName, openFeed } from '../../constants/feedConfig';
 
 interface PipelineStepperCardProps {
   feeds: DataReviewFeed[];
@@ -35,6 +37,7 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
   onToggleCollapse,
   onCheckpointClick,
 }) => {
+  const navigate = useNavigate();
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   const isCollapsed = controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
 
@@ -191,14 +194,13 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
                   const expectedFormatted = formatDateTime(feed.expectedDate);
                   const loadedFormatted = formatDateTime(feed.loadedAt);
                   const isCurrentlyLoading = loadingFeedId === feed.id || isLoadFeedPending;
-                  const displayName =
-                    feed.name.trim().toLowerCase() === 'price master'
-                      ? 'Units of Measure'
-                      : feed.name;
+                  const displayName = getFeedDisplayName(feed);
 
                   const handleCheckpointActivate = () => {
                     if (onCheckpointClick) {
                       onCheckpointClick(feed);
+                    } else {
+                      openFeed(feed.id, navigate);
                     }
                   };
 
@@ -224,15 +226,15 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
                         />
                       )}
 
-                      {/* Clickable Checkpoint (Circle + Label) */}
+                      {/* Clickable Feed Card (Circle + Label + Status + Details) */}
                       <div
                         role="button"
                         tabIndex={0}
                         onClick={handleCheckpointActivate}
                         onKeyDown={handleCheckpointKeyDown}
-                        title={`Navigate to ${displayName} in Data review`}
-                        aria-label={`Navigate to ${displayName} in Data review`}
-                        className="group flex flex-col items-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 rounded-lg"
+                        title={`Open ${displayName} in Data review`}
+                        aria-label={`Open ${displayName} in Data review`}
+                        className="group w-full flex flex-col items-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 rounded-lg"
                       >
                         {/* Step Circle Node */}
                         <div
@@ -254,62 +256,61 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
                             {displayName}
                           </span>
                         </div>
+
+                        {/* Step Content */}
+                        <div className="flex flex-col items-center w-full">
+                          <div className="flex items-center gap-1 mb-2">
+                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-gray-100 text-gray-600 uppercase font-medium tracking-wide">
+                              {feed.type}
+                            </span>
+                            {getStatusChip(feed.status, feed.delayHours)}
+                          </div>
+
+                          {/* Expected vs Loaded Time */}
+                          <div className="bg-gray-50 group-hover:bg-gray-100/80 border border-gray-200 group-hover:border-gray-300 rounded-lg p-2.5 w-full text-[11px] text-gray-600 space-y-1 transition-colors">
+                            <div className="flex justify-between items-center text-left">
+                              <span className="text-gray-400 font-medium">Expected:</span>
+                              <span className="font-semibold text-gray-800">
+                                {expectedFormatted || '—'}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center text-left">
+                              <span className="text-gray-400 font-medium">Loaded:</span>
+                              <span
+                                className={`font-semibold ${isLoaded
+                                  ? 'text-emerald-700'
+                                  : feed.status === 'delayed'
+                                    ? 'text-red-700'
+                                    : 'text-amber-700'
+                                  }`}
+                              >
+                                {loadedFormatted || (feed.status === 'delayed' ? `Delayed (+${feed.delayHours || 14}h)` : 'Pending')}
+                              </span>
+                            </div>
+                            <div className="flex justify-between items-center text-left pt-1 border-t border-gray-200/60 text-[10px] text-gray-500">
+                              <span>{feed.source}</span>
+                              <span className="font-medium text-gray-700">
+                                {feed.rowCount ? `${feed.rowCount.toLocaleString()} rows` : '0 rows'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
-                      {/* Step Content */}
-                      <div className="flex flex-col items-center w-full">
-
-                        <div className="flex items-center gap-1 mb-2">
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-gray-100 text-gray-600 uppercase font-medium tracking-wide">
-                            {feed.type}
-                          </span>
-                          {getStatusChip(feed.status, feed.delayHours)}
-                        </div>
-
-                        {/* Expected vs Loaded Time */}
-                        <div className="bg-gray-50 border border-gray-200 rounded-lg p-2.5 w-full text-[11px] text-gray-600 space-y-1">
-                          <div className="flex justify-between items-center text-left">
-                            <span className="text-gray-400 font-medium">Expected:</span>
-                            <span className="font-semibold text-gray-800">
-                              {expectedFormatted || '—'}
-                            </span>
-                          </div>
-                          <div className="flex justify-between items-center text-left">
-                            <span className="text-gray-400 font-medium">Loaded:</span>
-                            <span
-                              className={`font-semibold ${isLoaded
-                                ? 'text-emerald-700'
-                                : feed.status === 'delayed'
-                                  ? 'text-red-700'
-                                  : 'text-amber-700'
-                                }`}
-                            >
-                              {loadedFormatted || (feed.status === 'delayed' ? `Delayed (+${feed.delayHours || 14}h)` : 'Pending')}
-                            </span>
-                          </div>
-                          <div className="flex justify-between items-center text-left pt-1 border-t border-gray-200/60 text-[10px] text-gray-500">
-                            <span>{feed.source}</span>
-                            <span className="font-medium text-gray-700">
-                              {feed.rowCount ? `${feed.rowCount.toLocaleString()} rows` : '0 rows'}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Simulate / Retry Load Action for testing */}
-                        {!isLoaded && (
-                          <button
-                            type="button"
-                            onClick={(e) => handleSimulateLoad(feed.id, e)}
-                            disabled={isCurrentlyLoading}
-                            className="mt-2 text-[10px] font-semibold text-primary-700 hover:text-primary-800 bg-primary-50 hover:bg-primary-100 border border-primary-200 rounded px-2 py-0.5 transition-colors cursor-pointer inline-flex items-center gap-1 shadow-xs"
-                          >
-                            <RefreshCw
-                              className={`w-3 h-3 ${isCurrentlyLoading ? 'animate-spin' : ''}`}
-                            />
-                            Simulate Load
-                          </button>
-                        )}
-                      </div>
+                      {/* Simulate / Retry Load Action for testing */}
+                      {!isLoaded && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleSimulateLoad(feed.id, e)}
+                          disabled={isCurrentlyLoading}
+                          className="mt-2 text-[10px] font-semibold text-primary-700 hover:text-primary-800 bg-primary-50 hover:bg-primary-100 border border-primary-200 rounded px-2 py-0.5 transition-colors cursor-pointer inline-flex items-center gap-1 shadow-xs"
+                        >
+                          <RefreshCw
+                            className={`w-3 h-3 ${isCurrentlyLoading ? 'animate-spin' : ''}`}
+                          />
+                          Simulate Load
+                        </button>
+                      )}
                     </div>
                   );
                 })}
