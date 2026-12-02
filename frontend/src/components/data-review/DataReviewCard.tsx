@@ -4,7 +4,6 @@ import {
   Database,
   BarChart2,
   LineChart as LineChartIcon,
-  PieChart as PieChartIcon,
   GitBranch,
   Grid,
   ChevronDown,
@@ -20,7 +19,6 @@ import { ChartCard } from '../charts/ChartCard';
 import {
   TransactionBarChart,
   TransactionLineChart,
-  TransactionPieChart,
 } from './TransactionCharts';
 import {
   DockedDataTable,
@@ -122,7 +120,7 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
   const [customerTreemapLevel, setCustomerTreemapLevel] = useState<number>(1); // Default Customer group (1)
 
   // 3. Transactional data controls
-  const [txChartType, setTxChartType] = useState<'bar' | 'line' | 'pie'>('bar');
+  const [txChartType, setTxChartType] = useState<'bar' | 'line'>('bar');
   const [txMeasure, setTxMeasure] = useState<'cases' | 'units' | 'value'>('value');
   const [txGroupBy, setTxGroupBy] = useState<'category' | 'sop' | 'brand'>('category');
   const [txFromPeriod, setTxFromPeriod] = useState<string>('Jan 25');
@@ -379,8 +377,7 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
         txGroupBy === 'sop' ? 'S&OP group' : txGroupBy === 'brand' ? 'Brand' : 'Category';
       const mLabel =
         txMeasure === 'cases' ? 'Cases' : txMeasure === 'units' ? 'Units' : 'Value';
-      const cLabel =
-        txChartType === 'bar' ? 'Stacked Bar' : txChartType === 'line' ? 'Trend Line' : 'Distribution Pie';
+      const cLabel = txChartType === 'bar' ? 'Stacked Bar' : 'Trend Line';
       return `Transactional review — ${cLabel} by ${gLabel} (${mLabel})`;
     }
   }, [
@@ -453,19 +450,9 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
             isLoading={transactionsQuery.isLoading}
           />
         );
-      } else if (txChartType === 'line') {
-        return (
-          <TransactionLineChart
-            items={txItems}
-            periods={txPeriods}
-            groups={txGroups}
-            measure={txMeasure}
-            isLoading={transactionsQuery.isLoading}
-          />
-        );
       } else {
         return (
-          <TransactionPieChart
+          <TransactionLineChart
             items={txItems}
             periods={txPeriods}
             groups={txGroups}
@@ -750,7 +737,7 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
           {/* ── 3. Transactional Data Controls ── */}
           {mainTab === 'transactional' && (
             <div className="flex flex-wrap items-center justify-between gap-3 mb-3 p-2.5 bg-gray-50/80 rounded-lg border border-gray-200 text-xs">
-              {/* Chart switch: Bar | Line | Pie (default Bar) */}
+              {/* Chart switch: Bar | Line (default Bar) */}
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
                   Visual:
@@ -779,18 +766,6 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
                   >
                     <LineChartIcon className="w-3.5 h-3.5" />
                     Line
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTxChartType('pie')}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs transition-colors ${
-                      txChartType === 'pie'
-                        ? 'bg-white text-primary-900 font-semibold shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    <PieChartIcon className="w-3.5 h-3.5" />
-                    Pie
                   </button>
                 </div>
               </div>

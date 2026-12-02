@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { dataReviewService } from '../services/dataReviewService';
 import {
+  BulkFixValidationRequest,
   ComboPack,
   InnovationProduct,
   SignoffRequest,
@@ -114,6 +115,12 @@ export function useDataReviewMutations() {
     onSuccess: () => invalidateAll(),
   });
 
+  const bulkFixValidationMutation = useMutation({
+    mutationFn: (payload: BulkFixValidationRequest) =>
+      dataReviewService.bulkFixValidation(payload),
+    onSuccess: () => invalidateAll(),
+  });
+
   const addInnovationMutation = useMutation({
     mutationFn: (product: Omit<InnovationProduct, 'id'>) =>
       dataReviewService.addInnovation(product),
@@ -156,6 +163,8 @@ export function useDataReviewMutations() {
     isReplaceNullValuePending: replaceNullValueMutation.isPending,
     rerunMissingIntegration: rerunMissingIntegrationMutation.mutateAsync,
     isRerunPending: rerunMissingIntegrationMutation.isPending,
+    bulkFixValidation: bulkFixValidationMutation.mutateAsync,
+    isBulkFixPending: bulkFixValidationMutation.isPending,
     addInnovation: addInnovationMutation.mutateAsync,
     isAddInnovationPending: addInnovationMutation.isPending,
     deleteInnovation: deleteInnovationMutation.mutateAsync,

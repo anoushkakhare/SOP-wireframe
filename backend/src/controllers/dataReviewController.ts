@@ -159,6 +159,20 @@ export class DataReviewController {
     }
   }
 
+  async bulkFixValidation(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const { tab, updates } = req.body || {};
+      if (!['mapping', 'nulls', 'missing'].includes(tab) || !Array.isArray(updates)) {
+        res.status(400).json({ error: 'Invalid bulk fix payload' });
+        return;
+      }
+      const updated = await dataReviewService.bulkFixValidation(tab, updates);
+      res.json(updated);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || 'Error applying bulk fix' });
+    }
+  }
+
   async getInnovations(_req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const prods = await dataReviewService.getInnovations();

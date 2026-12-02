@@ -429,6 +429,7 @@ export interface MappingGapRow {
   suggestedMaster: string;
   fixed: boolean;
   fixedType?: 'master' | 'transaction';
+  correctedValue?: string;
 }
 
 export interface NullValueRow {
@@ -437,7 +438,8 @@ export interface NullValueRow {
   row: string;
   expected: string;
   fixed: boolean;
-  replacedWith?: 'zero' | 'mean' | 'median' | 'mode' | null;
+  replacedWith?: 'zero' | 'mean' | 'median' | 'mode' | 'custom' | null;
+  correctedValue?: string;
 }
 
 export interface MissingItemRow {
@@ -445,6 +447,13 @@ export interface MissingItemRow {
   feedId: string;
   feedName: string;
   description: string;
+  fixed?: boolean;
+  correctedValue?: string;
+}
+
+export interface BulkFixValidationRequest {
+  tab: 'mapping' | 'nulls' | 'missing';
+  updates: Array<{ id: string; correctedValue: string }>;
 }
 
 export interface DataValidationData {

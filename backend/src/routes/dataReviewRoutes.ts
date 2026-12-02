@@ -15,6 +15,7 @@ router.post('/validation/mapping-gaps/fix-all', (req, res) => dataReviewControll
 router.post('/validation/null-values/:id/replace', (req, res) => dataReviewController.replaceNullValue(req, res));
 router.post('/validation/null-values/replace-all', (req, res) => dataReviewController.fixAllNullValues(req, res));
 router.post('/validation/rerun-integration', (req, res) => dataReviewController.rerunMissingIntegration(req, res));
+router.post('/validation/bulk-fix', (req, res) => dataReviewController.bulkFixValidation(req, res));
 
 router.get('/innovations', (req, res) => dataReviewController.getInnovations(req, res));
 router.post('/innovations', (req, res) => dataReviewController.addInnovation(req, res));

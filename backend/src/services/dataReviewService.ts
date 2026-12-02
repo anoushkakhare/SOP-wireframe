@@ -81,6 +81,13 @@ export class DataReviewService {
     return dataReviewRepository.rerunMissingIntegration();
   }
 
+  async bulkFixValidation(
+    tab: 'mapping' | 'nulls' | 'missing',
+    updates: Array<{ id: string; correctedValue: string }>
+  ): Promise<DataValidationData> {
+    return dataReviewRepository.bulkFixValidation(tab, updates);
+  }
+
   async getInnovations(): Promise<InnovationProduct[]> {
     return dataReviewRepository.getInnovations();
   }
