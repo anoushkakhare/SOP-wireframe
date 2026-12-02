@@ -328,13 +328,16 @@ export class ChartRepository {
       to: params.to,
       planningCycle: params.planningCycle,
       activity: params.activity,
+      userId: params.userId,
     });
 
     const totalScope = groups.reduce((s, g) => s + g.totalForecast, 0);
+    const activityTotal = groups.reduce((s, g) => s + g.totalActivityUplift, 0);
+    const baseScope = totalScope - activityTotal;
 
-    const baseline = Math.round(totalScope * 0.88);
-    const demandDrivers = Math.round(totalScope * 0.098);
-    const manualAdjustment = totalScope - baseline - demandDrivers;
+    const baseline = Math.round(baseScope * 0.88);
+    const demandDrivers = Math.round(baseScope * 0.098);
+    const manualAdjustment = baseScope - baseline - demandDrivers;
     const finalForecast = totalScope;
 
     const steps: WaterfallStep[] = [
@@ -366,6 +369,14 @@ export class ChartRepository {
           { name: 'Supply constraint', value: -Math.round(Math.abs(manualAdjustment) * 0.45) },
           { name: 'Regional distributor push', value: Math.round(Math.abs(manualAdjustment) * 0.85) },
           { name: 'Inventory buffer', value: manualAdjustment - (-Math.round(Math.abs(manualAdjustment) * 0.45)) - Math.round(Math.abs(manualAdjustment) * 0.85) },
+        ],
+      },
+      {
+        name: 'Activity uplift',
+        value: activityTotal,
+        type: activityTotal >= 0 ? 'increase' : 'decrease',
+        topDrivers: [
+          { name: 'Saved activities', value: activityTotal },
         ],
       },
       {

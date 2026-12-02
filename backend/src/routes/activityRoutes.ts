@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import { activityController } from '../controllers/activityController';
+import { authenticateJwt } from '../middleware/auth';
+
+const router = Router();
+router.post('/preview', authenticateJwt, activityController.preview.bind(activityController));
+router.get('/', authenticateJwt, activityController.list.bind(activityController));
+router.post('/', authenticateJwt, activityController.create.bind(activityController));
+router.patch('/:id', authenticateJwt, activityController.patch.bind(activityController));
+router.delete('/:id', authenticateJwt, activityController.delete.bind(activityController));
+
+export default router;

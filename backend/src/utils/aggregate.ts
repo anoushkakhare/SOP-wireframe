@@ -5,6 +5,7 @@
 import masterData from '../data/masterData.json';
 import { DATA_RANGE } from '../config';
 import { DraftEditOverlay } from '../types';
+import { activityRepository } from '../repositories/activityRepository';
 
 export type MasterItem = typeof masterData.items[number];
 
@@ -21,7 +22,7 @@ export interface PeriodInfo {
 }
 
 /** Resolve all descendant fuIds for a set of scope node-ids */
-function descendantFuIds(scopeIds: Set<string>): Set<string> {
+export function descendantFuIds(scopeIds: Set<string>): Set<string> {
   if (scopeIds.size === 0) return new Set();
 
   const nodes = masterData.nodes as Array<{ id: string; parentId: string | null; level: number }>;
@@ -47,7 +48,7 @@ function descendantFuIds(scopeIds: Set<string>): Set<string> {
 }
 
 /** Map a productLevel number to the item field name */
-function levelField(level: number): string {
+export function levelField(level: number): string {
   switch (level) {
     case 1: return 'categoryId';
     case 2: return 'sopId';
@@ -319,6 +320,9 @@ export interface AggregateParams {
   pureForecast?: boolean;
   pastPeriodsOnly?: boolean;
   edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
+  userId?: string;
+  includeActivities?: boolean;
+  activityOverlay?: Array<{ fuId: string; apg: string; period: string; deltaUnits: number }>;
 }
 
 export interface AggregatedGroup {
@@ -329,6 +333,7 @@ export interface AggregatedGroup {
   items: MasterItem[];
   periodForecast: Record<string, number>;
   periodSelectedForecast: Record<string, number>;
+  periodActivityUplift: Record<string, number>;
   periodActuals: Record<string, number>;
   periodPlanForecast: Record<string, number>;
   periodOpportunity: Record<string, number>;
@@ -350,6 +355,7 @@ export interface AggregatedGroup {
   monthlyOpportunity: Record<string, number>;
   monthlyRisk: Record<string, number>;
   totalForecast: number;
+  totalActivityUplift: number;
   totalOpportunity: number;
   totalRisk: number;
   priorTotalForecast: number;
@@ -493,6 +499,63 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
     return delta;
   };
 
+  // Build activity delta lookup (enabled saved activities + optional preview overlay)
+  const activityDeltasByItem = new Map<string, Map<string, number>>();
+  const addActivityEntry = (fuId: string, apgName: string, period: string, deltaUnits: number) => {
+    if (!deltaUnits) return;
+    const itemKey = `${fuId}__${apgName}`;
+    let pMap = activityDeltasByItem.get(itemKey);
+    if (!pMap) {
+      pMap = new Map<string, number>();
+      activityDeltasByItem.set(itemKey, pMap);
+    }
+    pMap.set(period, (pMap.get(period) || 0) + deltaUnits);
+  };
+  if (params.includeActivities !== false) {
+    for (const act of activityRepository.getEnabledActivitiesSync(params.userId)) {
+      for (const d of act.fuDeltas || []) {
+        addActivityEntry(d.fuId, d.apg, d.period, d.deltaUnits);
+      }
+    }
+  }
+  if (params.activityOverlay) {
+    for (const d of params.activityOverlay) {
+      addActivityEntry(d.fuId, d.apg, d.period, d.deltaUnits);
+    }
+  }
+  const monthWeightsForActivity = activityDeltasByItem.size > 0 && normGrain === 'week'
+    ? getWeekWeightsForGrain('month')
+    : null;
+  const getActivityDeltaBase = (it: any, periodLabel: string, pWeights: WeekWeight[]): number => {
+    if (activityDeltasByItem.size === 0) return 0;
+    const pMap = activityDeltasByItem.get(`${it.fuId}__${it.apg}`);
+    if (!pMap) return 0;
+    if (normGrain === 'month') {
+      return pMap.get(periodLabel) || 0;
+    }
+    let total = 0;
+    if (normGrain === 'week' && monthWeightsForActivity) {
+      const wLabel = pWeights[0]?.week?.wLabel;
+      if (!wLabel) return 0;
+      for (const [mLabel, delta] of pMap.entries()) {
+        const mw = monthWeightsForActivity[mLabel];
+        if (!mw) continue;
+        const match = mw.find(x => x.week.wLabel === wLabel);
+        if (match) {
+          const totalW = mw.reduce((s, x) => s + x.weight, 0) || 1;
+          total += delta * (match.weight / totalW);
+        }
+      }
+      return total;
+    }
+    for (const [mLabel, delta] of pMap.entries()) {
+      if (editPeriodMatches(mLabel, periodLabel)) {
+        total += delta;
+      }
+    }
+    return total;
+  };
+
   // Also pre-map prior year periods (1 year and 2 years earlier)
   const priorPeriodMap: Record<string, string | undefined> = {};
   const prior2PeriodMap: Record<string, string | undefined> = {};
@@ -525,6 +588,7 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
         items: [],
         periodForecast: {},
         periodSelectedForecast: {},
+        periodActivityUplift: {},
         periodActuals: {},
         periodPlanForecast: {},
         periodOpportunity: {},
@@ -546,6 +610,7 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
         monthlyOpportunity: {},
         monthlyRisk: {},
         totalForecast: 0,
+        totalActivityUplift: 0,
         totalOpportunity: 0,
         totalRisk: 0,
         priorTotalForecast: 0,
@@ -671,6 +736,16 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
         pUnits += editDeltaBase;
         pPlanUnits += editDeltaBase;
       }
+
+      // Activity layer: adds activityDelta on top of selected forecast
+      const actDeltaBase = getActivityDeltaBase(it, p.label, pWeights);
+      if (actDeltaBase !== 0) {
+        pUnits += actDeltaBase;
+        pPlanUnits += actDeltaBase;
+      }
+      const actUpliftVal = convert(actDeltaBase);
+      g.periodActivityUplift[p.label] = (g.periodActivityUplift[p.label] || 0) + actUpliftVal;
+      g.totalActivityUplift += actUpliftVal;
 
       const val = convert(pUnits);
       const opp = convert(pOpp);
@@ -798,6 +873,7 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
   // Round totals appropriately for cases/value/units
   for (const g of Object.values(groups)) {
     g.totalForecast = Math.round(g.totalForecast);
+    g.totalActivityUplift = Math.round(g.totalActivityUplift);
     g.totalOpportunity = Math.round(g.totalOpportunity);
     g.totalRisk = Math.round(g.totalRisk);
     g.priorTotalForecast = Math.round(g.priorTotalForecast);
@@ -808,6 +884,7 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
     for (const k of Object.keys(g.periodForecast)) {
       g.periodForecast[k] = Math.round(g.periodForecast[k]);
       g.periodSelectedForecast[k] = g.periodForecast[k];
+      g.periodActivityUplift[k] = Math.round(g.periodActivityUplift[k] || 0);
       g.monthlyForecast[k] = g.periodForecast[k];
 
       g.periodTotalAssumptions[k] = Math.round(g.periodTotalAssumptions[k] || 0);

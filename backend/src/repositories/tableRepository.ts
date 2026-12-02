@@ -19,6 +19,7 @@ export class TableRepository {
     planningCycle?: string;
     compareTo?: string;
     activity?: string;
+    userId?: string;
     edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
     filters?: any;
   }): Promise<TableResponse> {
@@ -63,6 +64,7 @@ export class TableRepository {
       to: params.to,
       planningCycle: params.planningCycle,
       activity: params.activity,
+      userId: params.userId,
       edits: params.edits,
     });
 
@@ -74,6 +76,7 @@ export class TableRepository {
 
       const groupLineSource: Record<TableLineKey, Record<string, number | null>> = {
         selected: g.periodSelectedForecast,
+        activityUplift: g.periodActivityUplift,
         totalAssumptions: g.periodTotalAssumptions,
         totalAhead: g.periodTotalAhead,
         specialPack: g.periodSpecialPack,

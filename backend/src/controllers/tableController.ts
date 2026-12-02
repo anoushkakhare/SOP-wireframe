@@ -21,7 +21,7 @@ export class TableController {
       } else if (req.body?.edits) {
         edits = req.body.edits;
       }
-      const data = await tableService.getTable({ productLevel, scope, apg, timeGrain, measure, from, to, planningCycle, compareTo, activity, edits, filters: req.query });
+      const data = await tableService.getTable({ productLevel, scope, apg, timeGrain, measure, from, to, planningCycle, compareTo, activity, userId: req.user?.id, edits, filters: req.query });
       res.json(data);
     } catch (err: any) {
       res.status(500).json({ error: err.message || 'Error fetching table data' });

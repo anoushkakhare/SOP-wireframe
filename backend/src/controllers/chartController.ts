@@ -23,6 +23,7 @@ function extractParams(req: AuthenticatedRequest): DataQueryParams {
     planningCycle: req.query.planningCycle as string | undefined,
     compareTo: req.query.compareTo as string | undefined,
     activity: req.query.activity as string | undefined,
+    userId: req.user?.id,
     edits: parseEdits(req.query.edits ?? req.body?.edits),
   };
 }

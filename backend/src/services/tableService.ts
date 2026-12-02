@@ -13,6 +13,7 @@ export class TableService {
     planningCycle?: string;
     compareTo?: string;
     activity?: string;
+    userId?: string;
     edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
     filters?: any;
   }): Promise<TableResponse> {

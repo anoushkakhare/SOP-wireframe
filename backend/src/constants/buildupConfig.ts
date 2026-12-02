@@ -16,6 +16,7 @@ export type BuildupBarId =
 
 export type TableLineKey =
   | 'selected'
+  | 'activityUplift'
   | 'totalAssumptions'
   | 'totalAhead'
   | 'specialPack'
@@ -64,6 +65,7 @@ export const BUILDUP_BAR_CONFIG: readonly BuildupBarDef[] = [
 
 export const TABLE_LINE_ROWS_CONFIG: readonly TableLineDef[] = [
   { id: 'selected', label: 'Selected forecast', kind: 'forecast' },
+  { id: 'activityUplift', label: 'Activity uplift', kind: 'forecast' },
   { id: 'totalAssumptions', label: 'Total assumptions', kind: 'forecast' },
   { id: 'totalAhead', label: 'Total header forecast', kind: 'forecast' },
   { id: 'specialPack', label: 'Special pack', kind: 'forecast' },
