@@ -371,6 +371,7 @@ export const DemandPlannerPage: React.FC = () => {
                     isLoading={chartData.stackedBar.isLoading}
                     isError={chartData.stackedBar.isError}
                     onRetry={chartData.stackedBar.refetch}
+                    isFullscreen
                   />
                 )}
               </FullscreenChartFrame>

@@ -43,6 +43,97 @@ export interface XAxisLayout {
   wrappedMap: Map<string, string[]>;
 }
 
+function truncateToWidth(text: string, maxWidth: number): string {
+  if (measureLabelWidth(text) <= maxWidth) return text;
+  const ellipsis = '…';
+  if (measureLabelWidth(ellipsis) >= maxWidth) return ellipsis;
+  let lo = 0;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (measureLabelWidth(text.slice(0, mid) + ellipsis) <= maxWidth) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return text.slice(0, lo).trimEnd() + ellipsis;
+}
+
+function hardBreakWord(word: string, maxWidth: number): string[] {
+  let lo = 1;
+  let hi = word.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (measureLabelWidth(word.slice(0, mid)) <= maxWidth) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  const line1 = word.slice(0, lo);
+  const rest = word.slice(lo);
+  if (!rest) return [line1];
+  return [line1, truncateToWidth(rest, maxWidth)];
+}
+
+export function wrapAndTruncateToTwoLines(label: string, maxWidth: number): string[] {
+  const trimmed = label.trim();
+  if (!trimmed) return [''];
+  if (measureLabelWidth(trimmed) <= maxWidth) return [trimmed];
+
+  const words = trimmed.split(/\s+/);
+  if (words.length === 1 || measureLabelWidth(words[0]) > maxWidth) {
+    const [line1, remainder] = hardBreakWord(trimmed, maxWidth);
+    return remainder ? [line1, remainder] : [line1];
+  }
+
+  let idx = 1;
+  let line1 = words[0];
+  while (idx < words.length && measureLabelWidth(`${line1} ${words[idx]}`) <= maxWidth) {
+    line1 = `${line1} ${words[idx]}`;
+    idx++;
+  }
+
+  if (idx >= words.length) return [line1];
+  const rest = words.slice(idx).join(' ');
+  return [line1, truncateToWidth(rest, maxWidth)];
+}
+
+export function computeDashboardXAxisLayout(
+  labels: string[],
+  containerWidth: number,
+  containerHeight: number,
+  minCategoryWidth = 64
+): XAxisLayout {
+  const count = Math.max(1, labels.length);
+  const needsScroll = containerWidth > 0
+    ? labels.length * minCategoryWidth > containerWidth
+    : labels.length > 20;
+  const minPlotWidth = needsScroll ? labels.length * minCategoryWidth : 0;
+  const effectiveWidth = Math.max(containerWidth || count * minCategoryWidth, minPlotWidth);
+  const slotWidth = Math.max(1, effectiveWidth - 65) / count;
+  const maxLineWidth = Math.max(16, slotWidth - 8);
+
+  const wrappedMap = new Map<string, string[]>();
+  for (const lbl of labels) {
+    wrappedMap.set(lbl, wrapAndTruncateToTwoLines(lbl, maxLineWidth));
+  }
+
+  const bottomMargin = 4;
+  const maxLabelArea = containerHeight > 0 ? Math.floor(containerHeight * 0.25) : 38;
+  const xAxisHeight = Math.max(20, Math.min(34, maxLabelArea - bottomMargin));
+
+  return {
+    needsScroll,
+    minPlotWidth,
+    rotate: false,
+    xAxisHeight,
+    bottomMargin,
+    wrappedMap,
+  };
+}
+
 export function computeXAxisLayout(
   labels: string[],
   containerWidth: number,
@@ -92,3 +183,4 @@ export function computeXAxisLayout(
     wrappedMap,
   };
 }
+

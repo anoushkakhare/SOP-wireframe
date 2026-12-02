@@ -23,10 +23,10 @@ import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
-import { computeXAxisLayout, XAxisLayout } from '../../utils/xAxisLabels';
+import { computeXAxisLayout, computeDashboardXAxisLayout, XAxisLayout } from '../../utils/xAxisLabels';
 
-const AXIS_COLOR  = '#5A6078';  // text-secondary
-const GRID_COLOR  = '#E8EAF1';  // chart-grid
+const AXIS_COLOR = '#5A6078';  // text-secondary
+const GRID_COLOR = '#E8EAF1';  // chart-grid
 
 interface StackedBarChartProps {
   data?: StackedBarItem[];
@@ -40,24 +40,49 @@ interface StackedBarChartProps {
   isError?: boolean;
   statusCode?: number;
   onRetry?: () => void;
+  isFullscreen?: boolean;
+}
+
+interface AxisLabelHover {
+  text: string;
+  left: number;
+  top: number;
 }
 
 const CustomXAxisTick = (props: any) => {
-  const { x, y, payload, layout } = props as {
+  const { x, y, payload, layout, compact, onHoverLabel } = props as {
     x: number;
     y: number;
     payload?: { value?: string };
     layout: XAxisLayout;
+    compact?: boolean;
+    onHoverLabel?: (info: AxisLabelHover | null) => void;
   };
   const fullText = String(payload?.value || '');
   const splitTooltip = getStraddlingTooltip(fullText);
   const fill = splitTooltip ? '#B7791F' : AXIS_COLOR;
   const fontWeight = splitTooltip ? 600 : 500;
+  const tooltipText = splitTooltip || fullText;
+
+  const handleMouseEnter = (e: React.MouseEvent<SVGGElement>) => {
+    if (!onHoverLabel) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    onHoverLabel({
+      text: tooltipText,
+      left: rect.left + rect.width / 2,
+      top: rect.top - 6,
+    });
+  };
 
   if (layout.rotate) {
     return (
-      <g transform={`translate(${x},${y})`}>
-        <title>{splitTooltip || fullText}</title>
+      <g
+        transform={`translate(${x},${y})`}
+        style={{ pointerEvents: 'all' }}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={() => onHoverLabel?.(null)}
+      >
+        <title>{tooltipText}</title>
         <text
           x={0}
           y={0}
@@ -77,8 +102,13 @@ const CustomXAxisTick = (props: any) => {
 
   const lines = layout.wrappedMap.get(fullText) ?? [fullText];
   return (
-    <g transform={`translate(${x},${y})`}>
-      <title>{splitTooltip || fullText}</title>
+    <g
+      transform={`translate(${x},${y})`}
+      style={{ pointerEvents: 'all' }}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={() => onHoverLabel?.(null)}
+    >
+      <title>{tooltipText}</title>
       <text
         x={0}
         y={0}
@@ -88,7 +118,7 @@ const CustomXAxisTick = (props: any) => {
         fontWeight={fontWeight}
       >
         {lines.map((line, idx) => (
-          <tspan key={idx} x={0} dy={idx === 0 ? 11 : 13}>
+          <tspan key={idx} x={0} dy={idx === 0 ? (compact ? 10 : 11) : (compact ? 12 : 13)}>
             {line}
           </tspan>
         ))}
@@ -106,21 +136,26 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
   isError = false,
   statusCode,
   onRetry,
+  isFullscreen = false,
 }) => {
   const { charts } = labels;
   const { productLevel, scope, apg, measure, timeGrain, compare } = useViewStore();
   const measureLabel = measure === 'value' ? 'Value (₹)' : measure === 'cases' ? 'Cases' : 'Units';
 
   const [zoomRange, setZoomRange] = useState<[number, number]>([0, 100]);
+  const [hoveredLabel, setHoveredLabel] = useState<AxisLabelHover | null>(null);
   const plotContainerRef = useRef<HTMLDivElement>(null);
-  const [plotContainerWidth, setPlotContainerWidth] = useState(0);
+  const [plotSize, setPlotSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
     const el = plotContainerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setPlotContainerWidth(entry.contentRect.width);
+        setPlotSize({
+          width: entry.contentRect.width,
+          height: entry.contentRect.height,
+        });
       }
     });
     ro.observe(el);
@@ -130,8 +165,11 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
   const isComparing = compare.on && Boolean(compare.b);
   const categories = useMemo(() => data.map((d) => d.category), [data]);
   const xAxisLayout = useMemo(
-    () => computeXAxisLayout(categories, plotContainerWidth, isComparing ? 80 : 64),
-    [categories, plotContainerWidth, isComparing]
+    () =>
+      isFullscreen
+        ? computeXAxisLayout(categories, plotSize.width, isComparing ? 80 : 64)
+        : computeDashboardXAxisLayout(categories, plotSize.width, plotSize.height, isComparing ? 80 : 64),
+    [categories, plotSize.width, plotSize.height, isComparing, isFullscreen]
   );
 
   // Reset zoom on level/filter/measure change
@@ -241,8 +279,26 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
         </div>
       )}
 
+      {/* Axis label hover tooltip */}
+      {hoveredLabel && (
+        <div
+          className="fixed z-50 pointer-events-none bg-surface border border-border px-2.5 py-1 text-xs font-semibold text-text-primary shadow-md rounded-card whitespace-nowrap"
+          style={{
+            left: hoveredLabel.left,
+            top: hoveredLabel.top,
+            transform: 'translate(-50%, -100%)',
+          }}
+        >
+          {hoveredLabel.text}
+        </div>
+      )}
+
       {/* Horizontal scrollable plot area */}
-      <div ref={plotContainerRef} className="flex-1 h-full min-h-0 overflow-x-auto overflow-y-hidden">
+      <div
+        ref={plotContainerRef}
+        onScroll={() => hoveredLabel && setHoveredLabel(null)}
+        className="flex-1 h-full min-h-0 overflow-x-auto overflow-y-hidden"
+      >
         <div
           style={{
             minWidth: '100%',
@@ -259,7 +315,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
               <XAxis
                 dataKey="category"
                 interval={0}
-                tick={<CustomXAxisTick layout={xAxisLayout} />}
+                tick={<CustomXAxisTick layout={xAxisLayout} compact={!isFullscreen} onHoverLabel={setHoveredLabel} />}
                 height={xAxisLayout.xAxisHeight}
                 tickLine={false}
                 axisLine={{ stroke: GRID_COLOR }}
