@@ -721,6 +721,24 @@ export class DataReviewRepository {
     return this.getReadiness();
   }
 
+  // DEMO ONLY: completes all feeds, fixes validation gaps/nulls, checks manual reviews, and signs off.
+  completeAndSignoffForDemo(defaultUserName: string): DataReviewReadinessResponse {
+    const now = new Date().toISOString();
+    for (const feed of this.feeds) {
+      feed.status = 'loaded';
+      feed.loadedAt = feed.loadedAt || now;
+      feed.delayHours = 0;
+      if (!feed.rowCount) {
+        feed.rowCount = feed.type === 'master' ? 15400 : 485000;
+      }
+    }
+    this.fixAllMappingGaps();
+    this.fixAllNullValues('mean');
+    this.manualChecks.innovationReviewed = true;
+    this.manualChecks.comboPacksReviewed = true;
+    return this.signoff({}, defaultUserName);
+  }
+
   reopen(): DataReviewReadinessResponse {
     this.signoffState.signedOff = false;
     this.signoffState.signedBy = null;

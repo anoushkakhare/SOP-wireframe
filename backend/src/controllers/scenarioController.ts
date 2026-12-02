@@ -36,7 +36,10 @@ export class ScenarioController {
       const committed = await scenarioService.commitScenario(id);
       res.json(committed);
     } catch (err: any) {
-      res.status(err.statusCode || 400).json({ error: err.message || 'Error committing scenario' });
+      res.status(err.statusCode || 400).json({
+        ...(err.code ? { code: err.code } : {}),
+        error: err.message || 'Error committing scenario',
+      });
     }
   }
 

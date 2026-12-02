@@ -9,6 +9,10 @@ import activityRoutes from './activityRoutes';
 import presetRoutes from './presetRoutes';
 import tableRoutes from './tableRoutes';
 import dataReviewRoutes from './dataReviewRoutes';
+import cycleRoutes from './cycleRoutes';
+import demoRoutes from './demoRoutes';
+import leadershipRoutes from './leadershipRoutes';
+import commentRoutes from './commentRoutes';
 
 const router = Router();
 
@@ -22,6 +26,10 @@ router.use('/activities', activityRoutes);
 router.use('/presets', presetRoutes);
 router.use('/table', tableRoutes);
 router.use('/data-review', dataReviewRoutes);
+router.use('/cycle', cycleRoutes);
+router.use('/demo', demoRoutes);
+router.use('/leadership', leadershipRoutes);
+router.use('/comments', commentRoutes);
 
 // Convenience health route at /api/health (also served from app-level)
 router.get('/health', (_req: Request, res: Response) => {

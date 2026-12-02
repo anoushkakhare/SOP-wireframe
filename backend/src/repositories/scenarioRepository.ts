@@ -12,6 +12,10 @@ export class ScenarioRepository {
     return s as Scenario;
   });
 
+  async listAll(): Promise<Scenario[]> {
+    return [...this.scenarios];
+  }
+
   async listByUser(userId: string): Promise<Scenario[]> {
     return this.scenarios.filter((s) => s.userId === userId || s.status === 'committed');
   }

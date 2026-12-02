@@ -1,4 +1,5 @@
 import { scenarioRepository } from '../repositories/scenarioRepository';
+import { cycleRepository } from '../repositories/cycleRepository';
 import { Scenario, CreateScenarioDto, User } from '../types';
 
 export class ScenarioService {
@@ -32,6 +33,13 @@ export class ScenarioService {
   }
 
   async commitScenario(id: string): Promise<Scenario> {
+    const cycle = cycleRepository.getState();
+    if (cycle.status !== 'open') {
+      const err: any = new Error(`Cannot commit scenario while cycle is '${cycle.status}'`);
+      err.statusCode = 409;
+      err.code = 'CYCLE_FROZEN';
+      throw err;
+    }
     const committed = await scenarioRepository.commit(id);
     if (!committed) {
       const err: any = new Error('Scenario not found');
