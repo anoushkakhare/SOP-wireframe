@@ -26,3 +26,32 @@ export const APG_OPTIONS = [
 
 export type Apg = typeof APG_OPTIONS[number];
 
+export const APG_DISPLAY_ORDER = [
+  'Modern trade',
+  'General trade',
+  'E-commerce',
+  'Quick commerce',
+] as const;
+
+export const APG_COLORS: Record<string, string> = {
+  'Modern trade':   '#5B5BD6',
+  'General trade':  '#F28C28',
+  'E-commerce':     '#17A2B8',
+  'Quick commerce': '#D6336C',
+  'Modern Trade':   '#5B5BD6',
+  'General Trade':  '#F28C28',
+  'Quick Commerce': '#D6336C',
+};
+
+export const APG_COLOR_FALLBACK = '#8A8FA8';
+
+export const APG_NORM_MAP: Record<string, string> = {
+  'Modern Trade':   'Modern trade',
+  'General Trade':  'General trade',
+  'E-commerce':     'E-commerce',
+  'Quick Commerce': 'Quick commerce',
+  'Modern trade':   'Modern trade',
+  'General trade':  'General trade',
+  'Quick commerce': 'Quick commerce',
+};
+

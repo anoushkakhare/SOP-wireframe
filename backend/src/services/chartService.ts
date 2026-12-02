@@ -1,6 +1,8 @@
 import { chartRepository } from '../repositories/chartRepository';
 import {
   ForecastLineResponse,
+  ForecastLinesResponse,
+  BuildupResponse,
   StackedBarResponse,
   WaterfallResponse,
   TreemapResponse,
@@ -10,6 +12,14 @@ import {
 export class ChartService {
   async getForecastLine(params: DataQueryParams = {}): Promise<ForecastLineResponse> {
     return chartRepository.getForecastLine(params);
+  }
+
+  async getForecastLines(params: DataQueryParams = {}): Promise<ForecastLinesResponse> {
+    return chartRepository.getForecastLines(params);
+  }
+
+  async getBuildup(params: DataQueryParams = {}): Promise<BuildupResponse> {
+    return chartRepository.getBuildup(params);
   }
 
   async getStackedBar(params: DataQueryParams = {}): Promise<StackedBarResponse> {

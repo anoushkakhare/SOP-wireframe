@@ -7,6 +7,8 @@ import React from 'react';
 import { PlanningTable } from './PlanningTable';
 import { ModeHint } from './ModeHint';
 import { TableFloatingButtons } from './TableFloatingButtons';
+import { TableRowsMenu } from './TableRowsMenu';
+import { TableViewMenu } from './TableViewMenu';
 import { TableResponse, ProductLevel, ProductLevelNum } from '../../types';
 import { useTableStore } from '../../store/tableStore';
 import { useUiStore } from '../../store/uiStore';
@@ -93,6 +95,8 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
               Previewing unsaved edits
             </span>
           )}
+          <TableRowsMenu rowLabels={tableData?.rowLabels} />
+          <TableViewMenu />
           <TableFloatingButtons
             mode={mode}
             onToggleEdit={handleToggleEdit}
@@ -104,14 +108,15 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
         </div>
       </div>
 
-      {/* Table body — overflow: auto for both axes */}
-      <div className="flex-1 overflow-auto bg-surface">
+      {/* Table body — PlanningTable owns the single scroll container */}
+      <div className="flex-1 min-h-0 overflow-hidden bg-surface flex flex-col">
         <PlanningTable
           rows={tableData?.rows || []}
           period={tableData?.period || []}
           currentMonthIndex={tableData?.currentMonthIndex || 5}
           level={level}
           productLevelNum={productLevelNum}
+          rowLabels={tableData?.rowLabels}
           mode={mode}
           draftEdits={draftEdits}
           onCellEdit={(row, defType, month, deltaBase) => {

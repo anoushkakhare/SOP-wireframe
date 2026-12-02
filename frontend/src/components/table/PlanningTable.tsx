@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PlanningTableRow, ProductLevel } from '../../types';
-import { TableMode, DraftCellEdit, makeDraftKey } from '../../store/tableStore';
+import { TableMode, DraftCellEdit, makeDraftKey, useTableStore } from '../../store/tableStore';
 import { EditableCell } from './EditableCell';
 import { DeltaCell } from './DeltaCell';
 import { formatCompactNumber } from '../../utils/formatters';
 import { labels } from '../../constants/labels';
-import { LEVELS, LEVEL_MAP } from '../../constants/hierarchy';
+import { LEVELS } from '../../constants/hierarchy';
+import { ROW_DEFS, RowDef } from '../../constants/tableRows';
 import { useViewStore } from '../../store/viewStore';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
 
@@ -15,6 +16,7 @@ interface PlanningTableProps {
   currentMonthIndex: number;
   level: ProductLevel;
   productLevelNum?: number;
+  rowLabels?: Record<string, string>;
   mode: TableMode;
   draftEdits: Record<string, DraftCellEdit>;
   onCellEdit: (row: PlanningTableRow, defType: 'opportunity' | 'actualFcst' | 'risk', month: string, deltaBase: number) => void;
@@ -22,44 +24,414 @@ interface PlanningTableProps {
   isLoading?: boolean;
 }
 
-/**
- * PlanningTable – the main data grid in the BottomDock.
- *
- * Styling per spec:
- * - Header row: primary-700 bg, white text (not black)
- * - Past-month actual cells: light grey bg (#F1F2F7) spanning all 3 sub-rows
- * - Editable forecast cells: white bg + primary-300 border
- * - Changed cells: positive/negative tinted bg
- * - Row hover: primary-50
- * - Opportunity label: positive green italic
- * - Risk label: negative red italic
- * - Zero zebra striping
- */
+function getLevelValue(row: PlanningTableRow, levelId: number): string {
+  switch (levelId) {
+    case 1: return row.category || '—';
+    case 2: return row.sop || '—';
+    case 3: return row.brand || '—';
+    case 4: return row.forecastGroup || '—';
+    case 5: return row.forecastUnit || row.product || '—';
+    default: return '—';
+  }
+}
+
+function getApgValue(row: PlanningTableRow): string {
+  return row.apg || row.customerGroup || 'All';
+}
+
+let measureCanvas: HTMLCanvasElement | null = null;
+function measureTextWidth(text: string, font: string): number {
+  if (!measureCanvas) {
+    measureCanvas = document.createElement('canvas');
+  }
+  const ctx = measureCanvas.getContext('2d');
+  if (!ctx) return text.length * 7;
+  ctx.font = font;
+  return ctx.measureText(text).width;
+}
+
+const DEFAULT_LEVEL_WIDTH = 120;
+const DEFAULT_APG_WIDTH = 120;
+const DEFAULT_DEF_WIDTH = 260;
+const COMPACT_LEVEL_WIDTH = 96;
+const COMPACT_APG_WIDTH = 96;
+const COMPACT_DEF_WIDTH = 220;
+const DEFAULT_PERIOD_WIDTH = 96;
+const PERIOD_AUTOFIT_MIN = 64;
+const PERIOD_AUTOFIT_MAX = 120;
+const MIN_COL_WIDTH = 56;
+const MAX_COL_WIDTH = 480;
+const AUTOFIT_MAX_WIDTH = 360;
+
 export const PlanningTable: React.FC<PlanningTableProps> = ({
   rows,
   period,
   currentMonthIndex,
   level,
   productLevelNum,
+  rowLabels,
   mode,
   draftEdits,
   onCellEdit,
   onCellRevert,
   isLoading = false,
 }) => {
-  const { measure, compare } = useViewStore();
+  const { measure, timeGrain, compare } = useViewStore();
+  const {
+    hiddenRows,
+    columnWidths,
+    wrapText,
+    rowDensity,
+    fitColumnsNonce,
+    setColumnWidth,
+    setColumnWidths,
+  } = useTableStore();
+  const [showAllCols, setShowAllCols] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [isHorizontallyScrolled, setIsHorizontallyScrolled] = useState(false);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    setContainerWidth(el.clientWidth);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const ro = new ResizeObserver((entries) => {
+      const nextW = entries[0]?.contentRect.width ?? el.clientWidth;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setContainerWidth(Math.round(nextW));
+      }, 100);
+    });
+    ro.observe(el);
+    return () => {
+      if (timer) clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, [rows.length, isLoading]);
+
+  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const scrolled = e.currentTarget.scrollLeft > 0;
+    setIsHorizontallyScrolled((prev) => (prev === scrolled ? prev : scrolled));
+  }, []);
+
   const isComparing = compare.on && Boolean(compare.b);
   const nameA = 'Current cycle';
   const nameB = compare.b;
 
   const activeLevel = productLevelNum || (level === 'product' ? 5 : 3);
-  const activeLevels = LEVELS.filter((l) => l.id <= activeLevel);
-  const { rows: rowLabels } = labels.table;
+  const activeLevels = useMemo(
+    () => LEVELS.filter((l) => l.id <= activeLevel),
+    [activeLevel]
+  );
+
+  const {
+    visibleLevels,
+    showApg,
+    contextText,
+    hasHiddenConstants,
+  } = useMemo(() => {
+    if (!rows || rows.length === 0) {
+      return {
+        visibleLevels: activeLevels,
+        showApg: true,
+        contextText: '',
+        hasHiddenConstants: false,
+      };
+    }
+
+    const constantLevels = activeLevels.filter((lvl) => {
+      if (lvl.id === activeLevel) return false;
+      const first = getLevelValue(rows[0], lvl.id);
+      return rows.every((r) => getLevelValue(r, lvl.id) === first);
+    });
+    const constantIds = new Set(constantLevels.map((l) => l.id));
+
+    const firstApg = getApgValue(rows[0]);
+    const isApgConstant = rows.every((r) => getApgValue(r) === firstApg);
+
+    const levelParts = constantLevels
+      .map((l) => getLevelValue(rows[0], l.id))
+      .filter((v) => v && v !== '—')
+      .join(' › ');
+    const apgPart = isApgConstant ? `APG: ${firstApg}` : '';
+    const ctx = [levelParts, apgPart].filter(Boolean).join(' · ');
+
+    const hasConst = constantLevels.length > 0 || isApgConstant;
+
+    return {
+      visibleLevels: showAllCols
+        ? activeLevels
+        : activeLevels.filter((l) => !constantIds.has(l.id)),
+      showApg: showAllCols ? true : !isApgConstant,
+      contextText: ctx,
+      hasHiddenConstants: hasConst,
+    };
+  }, [rows, activeLevels, activeLevel, showAllCols]);
+
+  const visibleRowDefs = useMemo(() => {
+    const hasLinesData = rows.some((r) => r.lines !== undefined);
+    return ROW_DEFS.filter((def) => {
+      if (hiddenRows.includes(def.id)) return false;
+      if (def.editable) return true;
+      if (!hasLinesData) return def.id === 'af';
+      return rows.some((r) =>
+        period.some((m) => {
+          const val = (r.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m];
+          return val !== null && val !== undefined;
+        })
+      );
+    });
+  }, [rows, period, hiddenRows]);
+
+  const computeAutoFitWidth = useCallback(
+    (colKey: string): number => {
+      const clamp = (w: number) => Math.min(AUTOFIT_MAX_WIDTH, Math.max(MIN_COL_WIDTH, Math.ceil(w)));
+      if (colKey.startsWith('lvl_')) {
+        const levelId = Number(colKey.slice(4));
+        const lvl = visibleLevels.find((l) => l.id === levelId);
+        let maxW = measureTextWidth(lvl?.label || '', '600 10px Inter, system-ui, sans-serif') + 24;
+        for (const r of rows) {
+          const w = measureTextWidth(getLevelValue(r, levelId), '500 12px Inter, system-ui, sans-serif') + 24;
+          if (w > maxW) maxW = w;
+        }
+        return clamp(maxW);
+      }
+      if (colKey === 'apg') {
+        let maxW = measureTextWidth('APG', '600 10px Inter, system-ui, sans-serif') + 24;
+        for (const r of rows) {
+          const w = measureTextWidth(getApgValue(r), '400 12px Inter, system-ui, sans-serif') + 24;
+          if (w > maxW) maxW = w;
+        }
+        return clamp(maxW);
+      }
+      if (colKey === 'definition') {
+        let maxW = measureTextWidth(isComparing ? 'A / B Legend' : 'Definition', '600 10px Inter, system-ui, sans-serif') + 20;
+        for (const def of visibleRowDefs) {
+          const label = rowLabels?.[def.id] || def.defaultLabel;
+          const weight = def.bold ? '700' : def.id === 'selected' || def.id === 'opportunity' || def.id === 'risk' ? '600' : '400';
+          const extra = (def.indented ? 12 : 0) + 20;
+          const w = measureTextWidth(label, `${weight} 12px Inter, system-ui, sans-serif`) + extra;
+          if (w > maxW) maxW = w;
+        }
+        return clamp(maxW);
+      }
+      return DEFAULT_LEVEL_WIDTH;
+    },
+    [rows, visibleLevels, visibleRowDefs, rowLabels, isComparing]
+  );
+
+  const toMeasure = useCallback(
+    (baseUnits: number, upc: number, prc: number) => {
+      if (measure === 'cases') return Math.round(baseUnits / upc);
+      if (measure === 'value') return Math.round(baseUnits * prc);
+      return Math.round(baseUnits);
+    },
+    [measure]
+  );
+
+  const toBase = (valInMeasure: number, upc: number, prc: number) => {
+    if (measure === 'cases') return Math.round(valInMeasure * upc);
+    if (measure === 'value') return Math.round(valInMeasure / prc);
+    return Math.round(valInMeasure);
+  };
+
+  const computePeriodAutoFitWidth = useCallback(
+    (m: string, mIdx: number): number => {
+      const isPast = mIdx < currentMonthIndex;
+      const straddling = Boolean(getStraddlingTooltip(m));
+      let maxTextW = measureTextWidth(m, '600 10px Inter, system-ui, sans-serif') + (straddling ? 34 : 0);
+      const subLabelW = measureTextWidth(
+        isPast ? labels.table.rows.actual : labels.table.rows.forecast,
+        '400 8px Inter, system-ui, sans-serif'
+      );
+      if (subLabelW > maxTextW) maxTextW = subLabelW;
+
+      for (const row of rows) {
+        const upc = row.unitsPerCase || 12;
+        const prc = row.price || 100;
+        const fu = row.forecastUnit || row.product || row.forecastGroup || row.brand || row.id;
+        const apg = row.apg || 'All';
+        const cellDelta = draftEdits[makeDraftKey(fu, apg, m)];
+        const fcstDeltaMeasure = cellDelta?.forecast !== undefined ? toMeasure(cellDelta.forecast, upc, prc) : 0;
+
+        for (const def of visibleRowDefs) {
+          let text = '–';
+          let font = '400 12px Inter, system-ui, sans-serif';
+          let extra = 0;
+
+          if (def.id === 'opportunity' || def.id === 'selected' || def.id === 'risk') {
+            if (isPast) {
+              const pastVal = def.id === 'selected' ? row.lines?.selected?.[m] : undefined;
+              text = pastVal == null ? '–' : formatCompactNumber(pastVal, { isNeutral: true, measure });
+            } else {
+              const defKey = def.id === 'selected' ? 'actualFcst' : def.id;
+              if (isComparing) {
+                const valA = row.definitions[defKey][m] ?? 0;
+                const valB = row.definitionsB?.[defKey]?.[m] ?? 0;
+                const fA = formatCompactNumber(valA, { isNeutral: true, measure });
+                const fB = formatCompactNumber(valB, { isNeutral: true, measure });
+                const wA = measureTextWidth(fA, '700 9px Inter, system-ui, sans-serif') + 12;
+                const wB = measureTextWidth(fB, '700 9px Inter, system-ui, sans-serif') + 12;
+                if (wA > maxTextW) maxTextW = wA;
+                if (wB > maxTextW) maxTextW = wB;
+                continue;
+              }
+              const baseVal = row.definitions[defKey][m] ?? 0;
+              const deltaField = def.id === 'selected' ? 'forecast' : def.id;
+              const deltaBase = cellDelta?.[deltaField];
+              const hasEdit = deltaBase !== undefined && deltaBase !== 0;
+              const currentVal = deltaBase !== undefined ? baseVal + toMeasure(deltaBase, upc, prc) : baseVal;
+              const diffVal = hasEdit ? toMeasure(deltaBase, upc, prc) : (row.diffs?.[defKey]?.[m] ?? 0);
+              if (mode === 'delta') {
+                text = formatCompactNumber(diffVal, { withSign: true, measure });
+              } else {
+                font = def.id === 'selected' ? '500 12px Inter, system-ui, sans-serif' : '600 12px Inter, system-ui, sans-serif';
+                text = formatCompactNumber(currentVal, {
+                  isNeutral: def.id !== 'risk',
+                  withSign: def.id === 'risk' || def.id === 'opportunity',
+                  measure,
+                });
+                if (mode === 'edit') extra = 8;
+              }
+            }
+          } else if (def.forecastOnly) {
+            const rawVal = (row.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m];
+            if (isPast) {
+              text = rawVal == null ? '–' : formatCompactNumber(rawVal, { isNeutral: true, measure });
+            } else {
+              const baseVal = rawVal ?? 0;
+              const liveVal = def.id === 'totalAhead' ? baseVal + fcstDeltaMeasure : baseVal;
+              text = formatCompactNumber(liveVal, { isNeutral: true, measure });
+            }
+          } else if (def.format === 'percent') {
+            const baseVal = (row.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m] ?? null;
+            let val = baseVal;
+            if (def.id === 'growthCur' && !isPast && fcstDeltaMeasure !== 0) {
+              const baseAf = row.lines?.af?.[m] ?? (row.definitions.actualFcst[m] ?? 0);
+              const liveAf = baseAf + fcstDeltaMeasure;
+              const afPy1 =
+                baseVal !== null && baseVal !== -1
+                  ? baseAf / (1 + baseVal)
+                  : (row.lines?.actualsPY1?.[m] ?? null);
+              if (afPy1 !== null && afPy1 !== 0) {
+                val = liveAf / afPy1 - 1;
+              }
+            }
+            if (val == null) {
+              text = '–';
+            } else {
+              text = formatCompactNumber(val * 100, { format: 'percent', withSign: val > 0 });
+              if (val !== 0) font = '500 12px Inter, system-ui, sans-serif';
+            }
+          } else if (def.id === 'af') {
+            const baseVal =
+              row.lines?.af?.[m] ??
+              (isPast ? (row.pastActuals?.[m] ?? 0) : (row.definitions.actualFcst[m] ?? 0));
+            const liveVal = !isPast ? baseVal + fcstDeltaMeasure : baseVal;
+            text = formatCompactNumber(liveVal, { isNeutral: true, measure });
+            font = '700 12px Inter, system-ui, sans-serif';
+          } else {
+            const rawVal = (row.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m] ?? null;
+            text = rawVal == null ? '–' : formatCompactNumber(rawVal, { isNeutral: true, measure });
+          }
+
+          const w = measureTextWidth(text, font) + extra;
+          if (w > maxTextW) maxTextW = w;
+        }
+      }
+
+      return Math.min(PERIOD_AUTOFIT_MAX, Math.max(PERIOD_AUTOFIT_MIN, Math.ceil(maxTextW + 20)));
+    },
+    [rows, visibleRowDefs, currentMonthIndex, draftEdits, measure, mode, isComparing, toMeasure]
+  );
+
+  const isCompactDefaults = period.length > 12;
+  const defaultLevelWidth = isCompactDefaults ? COMPACT_LEVEL_WIDTH : DEFAULT_LEVEL_WIDTH;
+  const defaultApgWidth = isCompactDefaults ? COMPACT_APG_WIDTH : DEFAULT_APG_WIDTH;
+  const defaultDefWidth = isCompactDefaults ? COMPACT_DEF_WIDTH : DEFAULT_DEF_WIDTH;
+
+  const stickyLayout = useMemo(() => {
+    const getColWidth = (colKey: string, fallback: number) => columnWidths[colKey] ?? fallback;
+    let accLeft = 0;
+    const levelWidths = visibleLevels.map((lvl) => getColWidth(`lvl_${lvl.id}`, defaultLevelWidth));
+    const levelLefts = visibleLevels.map((_, idx) => {
+      const l = accLeft;
+      accLeft += levelWidths[idx];
+      return l;
+    });
+    const apgWidth = getColWidth('apg', defaultApgWidth);
+    const apgLeft = accLeft;
+    if (showApg) accLeft += apgWidth;
+    const defWidth = getColWidth('definition', defaultDefWidth);
+    const defLeft = accLeft;
+    const totalWidth = accLeft + defWidth;
+    return { levelWidths, levelLefts, apgWidth, apgLeft, defWidth, defLeft, totalWidth };
+  }, [visibleLevels, showApg, columnWidths, defaultLevelWidth, defaultApgWidth, defaultDefWidth]);
+
+  const hasPeriodOverrides = period.some((m) => columnWidths[`period_${m}`] !== undefined);
+  const availableWidth = Math.max(0, containerWidth - stickyLayout.totalWidth);
+  const canStretch = containerWidth > 0 && period.length * DEFAULT_PERIOD_WIDTH <= availableWidth;
+  const isStretchMode = canStretch && !hasPeriodOverrides;
+
+  const periodWidths = useMemo(() => {
+    const count = period.length;
+    if (count === 0) return [];
+    if (isStretchMode) return [];
+
+    return period.map((m, idx) => {
+      const override = columnWidths[`period_${m}`];
+      if (override !== undefined) return override;
+      if (canStretch) {
+        return Math.max(DEFAULT_PERIOD_WIDTH, Math.floor(availableWidth / count));
+      }
+      if (containerWidth === 0) return DEFAULT_PERIOD_WIDTH;
+      return computePeriodAutoFitWidth(m, idx);
+    });
+  }, [period, containerWidth, availableWidth, canStretch, isStretchMode, columnWidths, computePeriodAutoFitWidth, timeGrain]);
+
+  const lastFitNonceRef = useRef(fitColumnsNonce);
+  useEffect(() => {
+    if (fitColumnsNonce > 0 && fitColumnsNonce !== lastFitNonceRef.current) {
+      lastFitNonceRef.current = fitColumnsNonce;
+      const fitted: Record<string, number> = {};
+      for (const lvl of visibleLevels) {
+        fitted[`lvl_${lvl.id}`] = computeAutoFitWidth(`lvl_${lvl.id}`);
+      }
+      if (showApg) {
+        fitted.apg = computeAutoFitWidth('apg');
+      }
+      fitted.definition = computeAutoFitWidth('definition');
+      period.forEach((m, idx) => {
+        fitted[`period_${m}`] = computePeriodAutoFitWidth(m, idx);
+      });
+      setColumnWidths(fitted);
+    }
+  }, [fitColumnsNonce, visibleLevels, showApg, period, computeAutoFitWidth, computePeriodAutoFitWidth, setColumnWidths]);
+
+  const startResize = (colKey: string, initialWidth: number, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const onMove = (ev: MouseEvent) => {
+      const next = Math.min(MAX_COL_WIDTH, Math.max(MIN_COL_WIDTH, Math.round(initialWidth + (ev.clientX - startX))));
+      setColumnWidth(colKey, next);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
 
   const renderSplitCell = (
     valA: number,
     valB: number,
     periodLabel: string,
+    wStyle: React.CSSProperties | undefined,
+    topBorderCls: string,
+    boundaryCls: string,
     rowSpan?: number
   ) => {
     const delta = valB - valA;
@@ -78,42 +450,20 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         aria-label={ariaLabel}
         title={title}
         style={{
+          ...wStyle,
           background: 'linear-gradient(135deg, transparent calc(50% - 1px), #CBD5E1 calc(50% - 0.5px), #CBD5E1 calc(50% + 0.5px), transparent calc(50% + 1px))',
         }}
-        className="relative p-1 border-r border-border min-w-[90px] h-[34px] cursor-help select-none hover:bg-amber-50/40 transition-colors align-middle"
+        className={`relative p-1 ${boundaryCls} ${topBorderCls} h-[28px] cursor-help select-none hover:bg-[#FFFBEB] transition-colors align-middle`}
       >
-        <div className="absolute top-1 left-1.5 text-[10px] font-bold text-primary-700 leading-none tabular-nums">
+        <div className="absolute top-0.5 left-1 text-[9px] font-bold text-primary-700 leading-none tabular-nums">
           {formattedA}
         </div>
-        <div className="absolute bottom-1 right-1.5 text-[10px] font-bold text-[#D97706] leading-none tabular-nums">
+        <div className="absolute bottom-0.5 right-1 text-[9px] font-bold text-[#D97706] leading-none tabular-nums">
           {formattedB}
         </div>
       </td>
     );
   };
-
-  const toMeasure = (baseUnits: number, upc: number, prc: number) => {
-    if (measure === 'cases') return Math.round(baseUnits / upc);
-    if (measure === 'value') return Math.round(baseUnits * prc);
-    return Math.round(baseUnits);
-  };
-
-  const toBase = (valInMeasure: number, upc: number, prc: number) => {
-    if (measure === 'cases') return Math.round(valInMeasure * upc);
-    if (measure === 'value') return Math.round(valInMeasure / prc);
-    return Math.round(valInMeasure);
-  };
-
-  function getLevelValue(row: PlanningTableRow, levelId: number): string {
-    switch (levelId) {
-      case 1: return row.category || '—';
-      case 2: return row.sop || '—';
-      case 3: return row.brand || '—';
-      case 4: return row.forecastGroup || '—';
-      case 5: return row.forecastUnit || row.product || '—';
-      default: return '—';
-    }
-  }
 
   if (isLoading) {
     return (
@@ -131,10 +481,275 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     );
   }
 
+  const rowH = rowDensity === 'compact' ? 'h-[24px]' : rowDensity === 'comfortable' ? 'h-[36px]' : 'h-[28px]';
+  const cellPy = rowDensity === 'compact' ? 'py-0.5' : rowDensity === 'comfortable' ? 'py-1.5' : 'py-1';
+
+  const { levelWidths, levelLefts, apgWidth, apgLeft, defWidth, defLeft, totalWidth: stickyTotalWidth } = stickyLayout;
+  const tableTotalWidth = stickyTotalWidth + periodWidths.reduce((acc, w) => acc + w, 0);
+  const tableMinWidth = stickyTotalWidth + period.length * DEFAULT_PERIOD_WIDTH;
+
+  const renderDefinitionCell = (def: RowDef, isFirstSubRow: boolean) => {
+    const label = rowLabels?.[def.id] || def.defaultLabel;
+    let colorCls = 'text-text-secondary bg-surface group-hover:bg-[#F7F7FD]';
+    if (def.id === 'opportunity') {
+      colorCls = 'font-semibold italic text-positive bg-[#F2FAF6] group-hover:bg-[#EBF7F1]';
+    } else if (def.id === 'risk') {
+      colorCls = 'font-semibold italic text-negative bg-[#FDF5F4] group-hover:bg-[#FCECEB]';
+    } else if (def.id === 'selected') {
+      colorCls = 'font-semibold text-text-primary bg-surface group-hover:bg-[#F7F7FD]';
+    } else if (def.bold) {
+      colorCls = 'font-bold text-text-primary bg-surface group-hover:bg-[#F7F7FD]';
+    }
+
+    const topSep = isFirstSubRow ? '#C8CCDA' : '#EFF1F6';
+    const boxShadow = isHorizontallyScrolled
+      ? `inset -1px 0 0 #E0E3EC, inset 0 1px 0 ${topSep}, 4px 0 8px -2px rgba(0, 0, 0, 0.10)`
+      : `inset -1px 0 0 #E0E3EC, inset 0 1px 0 ${topSep}`;
+
+    return (
+      <td
+        style={{
+          left: `${defLeft}px`,
+          width: `${defWidth}px`,
+          minWidth: `${defWidth}px`,
+          maxWidth: `${defWidth}px`,
+          boxShadow,
+        }}
+        title={label}
+        className={`sticky z-10 ${cellPy} px-2 ${wrapText ? 'whitespace-normal' : 'whitespace-nowrap'} transition-colors ${colorCls}`}
+      >
+        <span
+          style={wrapText ? { overflowWrap: 'break-word', wordBreak: 'normal' } : undefined}
+          className={`${wrapText ? 'line-clamp-3 whitespace-normal leading-[1.25]' : 'block truncate'} ${def.indented ? 'pl-[12px]' : ''}`}
+        >
+          {label}
+        </span>
+      </td>
+    );
+  };
+
+  const renderPeriodCell = (row: PlanningTableRow, def: RowDef, m: string, mIdx: number, colWidth: number, isFirstSubRow: boolean) => {
+    const isPast = mIdx < currentMonthIndex;
+    const isFirstForecast = mIdx === currentMonthIndex && currentMonthIndex > 0;
+    const boundaryCls = isFirstForecast ? 'border-l border-l-[#C8CCDA]' : '';
+    const upc = row.unitsPerCase || 12;
+    const prc = row.price || 100;
+    const fu = row.forecastUnit || row.product || row.forecastGroup || row.brand || row.id;
+    const apg = row.apg || 'All';
+    const cellDelta = draftEdits[makeDraftKey(fu, apg, m)];
+    const fcstDeltaMeasure = cellDelta?.forecast !== undefined ? toMeasure(cellDelta.forecast, upc, prc) : 0;
+    const topBorderCls = isFirstSubRow ? 'border-t border-border-strong' : 'border-t border-[#EFF1F6]';
+    const wStyle = isStretchMode ? undefined : { width: `${colWidth}px`, minWidth: `${colWidth}px`, maxWidth: `${colWidth}px` };
+
+    if (def.id === 'opportunity' || def.id === 'selected' || def.id === 'risk') {
+      if (isPast) {
+        const pastVal = def.id === 'selected' ? row.lines?.selected?.[m] : undefined;
+        return (
+          <td
+            key={m}
+            style={wStyle}
+            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} bg-[#F1F2F7]`}
+          >
+            {pastVal === null || pastVal === undefined
+              ? '–'
+              : formatCompactNumber(pastVal, { isNeutral: true, measure })}
+          </td>
+        );
+      }
+
+      const defKey = def.id === 'selected' ? 'actualFcst' : def.id;
+      if (isComparing) {
+        const valA = row.definitions[defKey][m] ?? 0;
+        const valB = row.definitionsB?.[defKey]?.[m] ?? 0;
+        return renderSplitCell(valA, valB, `${m} ${def.defaultLabel}`, wStyle, topBorderCls, boundaryCls);
+      }
+
+      const baseVal = row.definitions[defKey][m] ?? 0;
+      const deltaField = def.id === 'selected' ? 'forecast' : def.id;
+      const deltaBase = cellDelta?.[deltaField];
+      const hasEdit = deltaBase !== undefined && deltaBase !== 0;
+      const currentVal = deltaBase !== undefined ? baseVal + toMeasure(deltaBase, upc, prc) : baseVal;
+      const diffVal = hasEdit ? toMeasure(deltaBase, upc, prc) : (row.diffs?.[defKey]?.[m] ?? 0);
+
+      if (mode === 'delta') {
+        return (
+          <td key={m} style={wStyle} className={`${cellPy} px-1.5 text-center whitespace-nowrap ${boundaryCls} ${topBorderCls}`}>
+            <DeltaCell delta={diffVal} measure={measure} />
+          </td>
+        );
+      }
+
+      const textCls =
+        def.id === 'opportunity'
+          ? 'text-positive font-semibold'
+          : def.id === 'risk'
+            ? 'text-negative font-semibold'
+            : 'text-text-primary font-medium';
+
+      return (
+        <td
+          key={m}
+          style={wStyle}
+          className={`${cellPy} px-2 text-center tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${textCls} ${hasEdit
+              ? diffVal > 0
+                ? 'bg-[#F0FAF5]'
+                : 'bg-[#FDF3F2]'
+              : mode === 'edit'
+                ? 'bg-surface border-primary-300'
+                : ''
+            }`}
+        >
+          <EditableCell
+            value={currentVal}
+            originalValue={baseVal}
+            isEditable={mode === 'edit'}
+            rowType={def.id === 'selected' ? 'forecast' : def.id}
+            measure={measure}
+            isNegative={def.id === 'risk'}
+            hasEdit={hasEdit}
+            onChange={(newVal) => {
+              const newDeltaBase = toBase(newVal, upc, prc) - toBase(baseVal, upc, prc);
+              onCellEdit(row, defKey, m, newDeltaBase);
+            }}
+            onRevert={() => onCellRevert?.(row, defKey, m)}
+          />
+        </td>
+      );
+    }
+
+    if (def.forecastOnly) {
+      const rawVal = (row.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m];
+      if (isPast) {
+        return (
+          <td
+            key={m}
+            style={wStyle}
+            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} bg-[#F1F2F7]`}
+          >
+            {rawVal === null || rawVal === undefined
+              ? '–'
+              : formatCompactNumber(rawVal, { isNeutral: true, measure })}
+          </td>
+        );
+      }
+      const baseVal = rawVal ?? 0;
+      const liveVal = def.id === 'totalAhead' ? baseVal + fcstDeltaMeasure : baseVal;
+      return (
+        <td
+          key={m}
+          style={wStyle}
+          className={`${cellPy} px-2 text-center text-text-secondary tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls}`}
+        >
+          {formatCompactNumber(liveVal, { isNeutral: true, measure })}
+        </td>
+      );
+    }
+
+    if (def.format === 'percent') {
+      const baseVal = (row.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m] ?? null;
+      let val = baseVal;
+      if (def.id === 'growthCur' && !isPast && fcstDeltaMeasure !== 0) {
+        const baseAf = row.lines?.af?.[m] ?? (row.definitions.actualFcst[m] ?? 0);
+        const liveAf = baseAf + fcstDeltaMeasure;
+        const afPy1 =
+          baseVal !== null && baseVal !== -1
+            ? baseAf / (1 + baseVal)
+            : (row.lines?.actualsPY1?.[m] ?? null);
+        if (afPy1 !== null && afPy1 !== 0) {
+          val = liveAf / afPy1 - 1;
+        }
+      }
+
+      if (val === null || val === undefined) {
+        return (
+          <td
+            key={m}
+            style={wStyle}
+            className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
+              }`}
+          >
+            –
+          </td>
+        );
+      }
+
+      const pct = val * 100;
+      const formatted = formatCompactNumber(pct, { format: 'percent', withSign: val > 0 });
+      const cellCls =
+        val > 0
+          ? 'text-positive bg-[#F2FAF6] font-medium'
+          : val < 0
+            ? 'text-negative bg-[#FDF5F4] font-medium'
+            : 'text-text-secondary';
+
+      return (
+        <td
+          key={m}
+          style={wStyle}
+          className={`${cellPy} px-2 text-center tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${cellCls}`}
+        >
+          {formatted}
+        </td>
+      );
+    }
+
+    if (def.id === 'af') {
+      const baseVal =
+        row.lines?.af?.[m] ??
+        (isPast ? (row.pastActuals?.[m] ?? 0) : (row.definitions.actualFcst[m] ?? 0));
+      const liveVal = !isPast ? baseVal + fcstDeltaMeasure : baseVal;
+      return (
+        <td
+          key={m}
+          style={wStyle}
+          className={`${cellPy} px-2 text-center font-bold text-text-primary tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
+            }`}
+        >
+          {formatCompactNumber(liveVal, { isNeutral: true, measure })}
+        </td>
+      );
+    }
+
+    const rawVal = (row.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m] ?? null;
+    return (
+      <td
+        key={m}
+        style={wStyle}
+        className={`${cellPy} px-2 text-center text-text-secondary tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
+          }`}
+      >
+        {rawVal === null || rawVal === undefined
+          ? '–'
+          : formatCompactNumber(rawVal, { isNeutral: true, measure })}
+      </td>
+    );
+  };
+
+  const stickyHeaderBoxShadow = 'inset -1px 0 0 #090870, inset 0 -1px 0 #090870';
+  const defHeaderBoxShadow = isHorizontallyScrolled
+    ? `${stickyHeaderBoxShadow}, 4px 0 8px -2px rgba(0, 0, 0, 0.22)`
+    : stickyHeaderBoxShadow;
+  const stickyBodyBoxShadow = 'inset -1px 0 0 #E0E3EC, inset 0 1px 0 #C8CCDA';
+
   return (
-    <div className="w-full overflow-x-auto border-t border-border-strong select-text bg-surface">
+    <div className="flex flex-col flex-1 min-h-0 w-full border-t border-border-strong select-text bg-surface">
+      {hasHiddenConstants && (
+        <div className="shrink-0 bg-primary-50/60 border-b border-border px-3 py-1 flex items-center justify-between text-[11px] text-text-secondary">
+          <span className="truncate">
+            <span className="font-medium text-text-primary">{contextText}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowAllCols((v) => !v)}
+            className="ml-3 shrink-0 text-primary-700 hover:underline font-medium cursor-pointer"
+          >
+            {showAllCols ? 'Hide constant columns' : 'Show all columns'}
+          </button>
+        </div>
+      )}
+
       {isComparing && (
-        <div className="bg-amber-50/90 border-b border-amber-200 px-4 py-1.5 flex items-center justify-between text-xs text-amber-950 font-medium">
+        <div className="shrink-0 bg-amber-50/90 border-b border-amber-200 px-4 py-1.5 flex items-center justify-between text-xs text-amber-950 font-medium">
           <div className="flex items-center gap-3">
             <span className="font-semibold uppercase tracking-wider text-[10px] px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">
               Compare Mode (View-Only)
@@ -154,325 +769,247 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           </div>
         </div>
       )}
-      <table className="w-full text-left border-collapse text-xs">
-        {/* ── Header ── primary-700 bg, white text */}
-        <thead>
-          <tr className="bg-primary-700 text-white text-[10px] font-semibold border-b border-primary-900">
-            {activeLevels.map((lvl, idx) => (
-              <th
-                key={lvl.id}
-                style={{ left: `${idx * 110}px` }}
-                className="sticky z-20 bg-primary-700 py-2.5 px-3 w-[110px] min-w-[110px] max-w-[110px] border-r border-primary-900 whitespace-nowrap truncate"
-              >
-                {lvl.label}
-              </th>
-            ))}
-            <th
-              style={{ left: `${activeLevels.length * 110}px` }}
-              className="sticky z-20 bg-primary-700 py-2.5 px-3 w-[100px] min-w-[100px] max-w-[100px] border-r border-primary-900 whitespace-nowrap truncate"
-            >
-              APG
-            </th>
-            <th
-              style={{ left: `${activeLevels.length * 110 + 100}px` }}
-              className="sticky z-20 bg-primary-700 py-2 px-2 w-[100px] min-w-[100px] max-w-[100px] border-r border-primary-900 text-center whitespace-nowrap shadow-[2px_0_4px_rgba(0,0,0,0.15)]"
-            >
-              {isComparing ? (
-                <div className="flex flex-col items-center justify-center leading-tight">
-                  <span className="text-[10px] text-white font-bold">A ⧸ B Legend</span>
-                  <span className="text-[8px] text-amber-300 font-normal truncate max-w-[95px]" title={`A: ${nameA} / B: ${nameB}`}>
-                    A:Top ⧸ B:Btm
-                  </span>
-                </div>
-              ) : (
-                'Definition'
+
+      {visibleRowDefs.length === 0 ? (
+        <div className="w-full h-32 flex items-center justify-center text-xs text-text-secondary">
+          All row types are hidden. Use the Rows menu to show rows.
+        </div>
+      ) : (
+        <div
+          ref={scrollContainerRef}
+          onScroll={handleScroll}
+          className="flex-1 min-h-0 w-full overflow-auto bg-surface"
+        >
+          <table
+            style={
+              isStretchMode
+                ? { width: '100%', minWidth: `${tableMinWidth}px` }
+                : { width: `${tableTotalWidth}px`, minWidth: `${tableTotalWidth}px` }
+            }
+            className="table-fixed text-left border-separate border-spacing-0 text-xs"
+          >
+            <colgroup>
+              {visibleLevels.map((lvl, idx) => (
+                <col
+                  key={lvl.id}
+                  style={{ width: `${levelWidths[idx]}px`, minWidth: `${levelWidths[idx]}px`, maxWidth: `${levelWidths[idx]}px` }}
+                />
+              ))}
+              {showApg && (
+                <col style={{ width: `${apgWidth}px`, minWidth: `${apgWidth}px`, maxWidth: `${apgWidth}px` }} />
               )}
-            </th>
-
-            {/* Month / Week columns */}
-            {period.map((m, idx) => {
-              const isPast = idx < currentMonthIndex;
-              const straddlingTooltip = getStraddlingTooltip(m);
-              return (
-                <th
+              <col style={{ width: `${defWidth}px`, minWidth: `${defWidth}px`, maxWidth: `${defWidth}px` }} />
+              {period.map((m, idx) => (
+                <col
                   key={m}
-                  title={straddlingTooltip}
-                  className={`py-2.5 px-3 text-center min-w-[85px] border-r border-primary-900 ${isPast ? 'bg-primary-900 text-primary-300' : 'bg-primary-700'
-                    }`}
-                >
-                  <div className="font-semibold flex items-center justify-center gap-1">
-                    <span>{m}</span>
-                    {straddlingTooltip && (
-                      <span className="text-[8px] px-1 py-0.2 rounded bg-amber-400/20 text-amber-200 border border-amber-300/30 uppercase tracking-wider font-bold">
-                        split
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[8px] font-normal opacity-70">
-                    {isPast ? rowLabels.actual : rowLabels.forecast}
-                  </div>
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-
-        {/* ── Body ── */}
-        <tbody>
-          {rows.map((row) => {
-            const upc = row.unitsPerCase || 12;
-            const prc = row.price || 100;
-            return (
-              <React.Fragment key={row.id}>
-                {/* Sub-row 1 – Opportunity */}
-                <tr className="border-t border-border hover:bg-primary-50 transition-colors">
-                  {/* Product level columns 1..productLevel */}
-                  {activeLevels.map((lvl, lvlIdx) => (
-                    <td
+                  style={isStretchMode ? undefined : { width: `${periodWidths[idx] ?? DEFAULT_PERIOD_WIDTH}px` }}
+                />
+              ))}
+            </colgroup>
+            <thead>
+              <tr className="bg-primary-700 text-white text-[10px] font-semibold">
+                {visibleLevels.map((lvl, idx) => {
+                  const colKey = `lvl_${lvl.id}`;
+                  const w = levelWidths[idx];
+                  return (
+                    <th
                       key={lvl.id}
-                      rowSpan={3}
-                      style={{ left: `${lvlIdx * 110}px` }}
-                      className="sticky z-10 py-2 px-3 align-top font-medium text-text-primary border-r border-border bg-surface w-[110px] min-w-[110px] max-w-[110px] whitespace-nowrap truncate"
+                      style={{
+                        left: `${levelLefts[idx]}px`,
+                        width: `${w}px`,
+                        minWidth: `${w}px`,
+                        maxWidth: `${w}px`,
+                        boxShadow: stickyHeaderBoxShadow,
+                      }}
+                      className="sticky top-0 z-30 bg-primary-700 py-2 px-2.5 whitespace-nowrap truncate"
                     >
-                      {getLevelValue(row, lvl.id)}
-                    </td>
+                      <span>{lvl.label}</span>
+                      <div
+                        onMouseDown={(e) => startResize(colKey, w, e)}
+                        onDoubleClick={(e) => {
+                          e.stopPropagation();
+                          setColumnWidth(colKey, computeAutoFitWidth(colKey));
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary-300/70 active:bg-primary-200 z-40"
+                        title="Drag to resize, double-click to auto-fit"
+                      />
+                    </th>
+                  );
+                })}
+                {showApg && (
+                  <th
+                    style={{
+                      left: `${apgLeft}px`,
+                      width: `${apgWidth}px`,
+                      minWidth: `${apgWidth}px`,
+                      maxWidth: `${apgWidth}px`,
+                      boxShadow: stickyHeaderBoxShadow,
+                    }}
+                    className="sticky top-0 z-30 bg-primary-700 py-2 px-2.5 whitespace-nowrap truncate"
+                  >
+                    <span>APG</span>
+                    <div
+                      onMouseDown={(e) => startResize('apg', apgWidth, e)}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        setColumnWidth('apg', computeAutoFitWidth('apg'));
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary-300/70 active:bg-primary-200 z-40"
+                      title="Drag to resize, double-click to auto-fit"
+                    />
+                  </th>
+                )}
+                <th
+                  style={{
+                    left: `${defLeft}px`,
+                    width: `${defWidth}px`,
+                    minWidth: `${defWidth}px`,
+                    maxWidth: `${defWidth}px`,
+                    boxShadow: defHeaderBoxShadow,
+                  }}
+                  className="sticky top-0 z-30 bg-primary-700 py-2 px-2 text-left whitespace-nowrap"
+                >
+                  {isComparing ? (
+                    <div className="flex flex-col items-start justify-center leading-tight">
+                      <span className="text-[10px] text-white font-bold">A ⧸ B Legend</span>
+                      <span className="text-[8px] text-amber-300 font-normal truncate max-w-[175px]" title={`A: ${nameA} / B: ${nameB}`}>
+                        A:Top ⧸ B:Btm
+                      </span>
+                    </div>
+                  ) : (
+                    'Definition'
+                  )}
+                  <div
+                    onMouseDown={(e) => startResize('definition', defWidth, e)}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      setColumnWidth('definition', computeAutoFitWidth('definition'));
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary-300/70 active:bg-primary-200 z-40"
+                    title="Drag to resize, double-click to auto-fit"
+                  />
+                </th>
+
+                {period.map((m, idx) => {
+                  const isPast = idx < currentMonthIndex;
+                  const isFirstForecast = idx === currentMonthIndex && currentMonthIndex > 0;
+                  const straddlingTooltip = getStraddlingTooltip(m);
+                  const pw = periodWidths[idx] ?? DEFAULT_PERIOD_WIDTH;
+                  const colKey = `period_${m}`;
+                  return (
+                    <th
+                      key={m}
+                      title={straddlingTooltip}
+                      style={isStretchMode ? undefined : { width: `${pw}px`, minWidth: `${pw}px`, maxWidth: `${pw}px` }}
+                      className={`sticky top-0 z-20 py-2 px-2 text-center whitespace-nowrap border-b border-primary-900 ${isFirstForecast ? 'border-l border-l-[#C8CCDA]' : ''} ${isPast ? 'bg-primary-900 text-primary-300' : 'bg-primary-700'
+                        }`}
+                    >
+                      <div className="font-semibold flex items-center justify-center gap-1">
+                        <span className="truncate">{m}</span>
+                        {straddlingTooltip && (
+                          <span className="text-[8px] px-1 py-0.2 rounded bg-amber-400/20 text-amber-200 border border-amber-300/30 uppercase tracking-wider font-bold">
+                            split
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[8px] font-normal opacity-70">
+                        {isPast ? labels.table.rows.actual : labels.table.rows.forecast}
+                      </div>
+                      <div
+                        onMouseDown={(e) => {
+                          const renderedW = (e.currentTarget.parentElement as HTMLElement | null)?.offsetWidth || pw;
+                          startResize(colKey, renderedW, e);
+                        }}
+                        onDoubleClick={(e) => {
+                          e.stopPropagation();
+                          setColumnWidth(colKey, computePeriodAutoFitWidth(m, idx));
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary-300/70 active:bg-primary-200 z-30"
+                        title="Drag to resize, double-click to auto-fit"
+                      />
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+
+            <tbody>
+              {rows.map((row) => (
+                <React.Fragment key={row.id}>
+                  {visibleRowDefs.map((def, defIdx) => (
+                    <tr
+                      key={`${row.id}_${def.id}`}
+                      className={`group ${wrapText ? '' : rowH} hover:bg-[#F7F7FD] transition-colors`}
+                    >
+                      {defIdx === 0 && (
+                        <>
+                          {visibleLevels.map((lvl, lvlIdx) => {
+                            const w = levelWidths[lvlIdx];
+                            const val = getLevelValue(row, lvl.id);
+                            return (
+                              <td
+                                key={lvl.id}
+                                rowSpan={visibleRowDefs.length}
+                                style={{
+                                  left: `${levelLefts[lvlIdx]}px`,
+                                  width: `${w}px`,
+                                  minWidth: `${w}px`,
+                                  maxWidth: `${w}px`,
+                                  boxShadow: stickyBodyBoxShadow,
+                                }}
+                                title={val}
+                                className={`sticky z-10 py-1.5 px-2.5 align-top font-medium text-text-primary bg-surface ${wrapText ? 'whitespace-normal' : 'whitespace-nowrap'}`}
+                              >
+                                <span
+                                  style={wrapText ? { overflowWrap: 'break-word', wordBreak: 'normal' } : undefined}
+                                  className={wrapText ? 'line-clamp-2 whitespace-normal leading-[1.25]' : 'block truncate'}
+                                >
+                                  {val}
+                                </span>
+                              </td>
+                            );
+                          })}
+                          {showApg && (
+                            <td
+                              rowSpan={visibleRowDefs.length}
+                              style={{
+                                left: `${apgLeft}px`,
+                                width: `${apgWidth}px`,
+                                minWidth: `${apgWidth}px`,
+                                maxWidth: `${apgWidth}px`,
+                                boxShadow: stickyBodyBoxShadow,
+                              }}
+                              title={getApgValue(row)}
+                              className={`sticky z-10 py-1.5 px-2.5 align-top text-text-secondary bg-surface ${wrapText ? 'whitespace-normal' : 'whitespace-nowrap'}`}
+                            >
+                              <span
+                                style={wrapText ? { overflowWrap: 'break-word', wordBreak: 'normal' } : undefined}
+                                className={wrapText ? 'line-clamp-2 whitespace-normal leading-[1.25]' : 'block truncate'}
+                              >
+                                {getApgValue(row)}
+                              </span>
+                            </td>
+                          )}
+                        </>
+                      )}
+
+                      {renderDefinitionCell(def, defIdx === 0)}
+
+                      {period.map((m, mIdx) =>
+                        renderPeriodCell(row, def, m, mIdx, periodWidths[mIdx] ?? DEFAULT_PERIOD_WIDTH, defIdx === 0)
+                      )}
+                    </tr>
                   ))}
-                  {/* APG column */}
-                  <td
-                    rowSpan={3}
-                    style={{ left: `${activeLevels.length * 110}px` }}
-                    className="sticky z-10 py-2 px-3 align-top text-text-secondary border-r border-border bg-surface w-[100px] min-w-[100px] max-w-[100px] whitespace-nowrap truncate"
-                  >
-                    {row.apg || row.customerGroup || 'All'}
-                  </td>
-
-                  {/* Definition label */}
-                  <td
-                    style={{ left: `${activeLevels.length * 110 + 100}px` }}
-                    className="sticky z-10 py-1.5 px-2.5 font-semibold italic text-positive border-r border-border text-center bg-positive-bg/20 w-[90px] min-w-[90px] max-w-[90px] whitespace-nowrap shadow-[2px_0_4px_rgba(0,0,0,0.06)]"
-                  >
-                    {rowLabels.opportunity}
-                  </td>
-
-                  {/* Opportunity month cells */}
-                  {period.map((m, mIdx) => {
-                    const isPast = mIdx < currentMonthIndex;
-
-                    if (isPast) {
-                      // Past actual – merged, light grey bg
-                      const pastVal = row.pastActuals?.[m] ?? 0;
-                      if (isComparing) {
-                        const pastValB = row.pastActualsB?.[m] ?? pastVal;
-                        return renderSplitCell(pastVal, pastValB, `${m} (Actuals)`, 3);
-                      }
-                      return (
-                        <td
-                          key={m}
-                          rowSpan={3}
-                          className="py-2 px-2.5 text-center font-semibold text-text-primary tabular-nums border-r border-border align-middle"
-                          style={{ backgroundColor: '#F1F2F7' }}
-                        >
-                          {formatCompactNumber(pastVal, { isNeutral: true, measure })}
-                        </td>
-                      );
-                    }
-
-                    if (isComparing) {
-                      const valA = row.definitions.opportunity[m] ?? 0;
-                      const valB = row.definitionsB?.opportunity?.[m] ?? 0;
-                      return renderSplitCell(valA, valB, `${m} Opportunity`);
-                    }
-
-                    const fu = row.forecastUnit || row.product || row.forecastGroup || row.brand || row.id;
-                    const apg = row.apg || 'All';
-                    const draftKey = makeDraftKey(fu, apg, m);
-                    const cellDelta = draftEdits[draftKey];
-                    const baseOpp = row.definitions.opportunity[m] ?? 0;
-                    const oppDeltaBase = cellDelta?.opportunity;
-                    const hasOppEdit = oppDeltaBase !== undefined && oppDeltaBase !== 0;
-                    const currentOpp = oppDeltaBase !== undefined ? baseOpp + toMeasure(oppDeltaBase, upc, prc) : baseOpp;
-                    const oppDiff = hasOppEdit ? toMeasure(oppDeltaBase, upc, prc) : (row.diffs?.opportunity?.[m] ?? 0);
-
-                    if (mode === 'delta') {
-                      return (
-                        <td key={m} className="py-1 px-1.5 text-center border-r border-border">
-                          <DeltaCell delta={oppDiff} measure={measure} />
-                        </td>
-                      );
-                    }
-
-                    return (
-                      <td
-                        key={m}
-                        className={`py-1.5 px-2 text-center text-positive font-semibold tabular-nums border-r border-border ${
-                          hasOppEdit
-                            ? oppDiff > 0
-                              ? 'bg-positive-bg/40'
-                              : 'bg-negative-bg/40'
-                            : mode === 'edit'
-                              ? 'bg-surface border-primary-300'
-                              : ''
-                        }`}
-                      >
-                        <EditableCell
-                          value={currentOpp}
-                          originalValue={baseOpp}
-                          isEditable={mode === 'edit'}
-                          rowType="opportunity"
-                          measure={measure}
-                          hasEdit={hasOppEdit}
-                          onChange={(newVal) => {
-                            const deltaBase = toBase(newVal, upc, prc) - toBase(baseOpp, upc, prc);
-                            onCellEdit(row, 'opportunity', m, deltaBase);
-                          }}
-                          onRevert={() => onCellRevert?.(row, 'opportunity', m)}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-
-                {/* Sub-row 2 – Forecast / Actual */}
-                <tr className="hover:bg-primary-50 transition-colors">
-                  <td
-                    style={{ left: `${activeLevels.length * 110 + 100}px` }}
-                    className="sticky z-10 py-1.5 px-2.5 font-bold text-text-primary border-r border-border text-center bg-surface w-[90px] min-w-[90px] max-w-[90px] whitespace-nowrap shadow-[2px_0_4px_rgba(0,0,0,0.06)]"
-                  >
-                    {rowLabels.forecast}
-                  </td>
-
-                  {period.map((m, mIdx) => {
-                    const isPast = mIdx < currentMonthIndex;
-                    if (isPast) return null; // covered by rowSpan={3}
-
-                    if (isComparing) {
-                      const valA = row.definitions.actualFcst[m] ?? 0;
-                      const valB = row.definitionsB?.actualFcst?.[m] ?? 0;
-                      return renderSplitCell(valA, valB, `${m} Forecast`);
-                    }
-
-                    const fu = row.forecastUnit || row.product || row.forecastGroup || row.brand || row.id;
-                    const apg = row.apg || 'All';
-                    const draftKey = makeDraftKey(fu, apg, m);
-                    const cellDelta = draftEdits[draftKey];
-                    const baseFcst = row.definitions.actualFcst[m] ?? 0;
-                    const fcstDeltaBase = cellDelta?.forecast;
-                    const hasFcstEdit = fcstDeltaBase !== undefined && fcstDeltaBase !== 0;
-                    const currentFcst = fcstDeltaBase !== undefined ? baseFcst + toMeasure(fcstDeltaBase, upc, prc) : baseFcst;
-                    const fcstDiff = hasFcstEdit ? toMeasure(fcstDeltaBase, upc, prc) : (row.diffs?.actualFcst?.[m] ?? 0);
-
-                    if (mode === 'delta') {
-                      return (
-                        <td key={m} className="py-1 px-1.5 text-center border-r border-border">
-                          <DeltaCell delta={fcstDiff} measure={measure} />
-                        </td>
-                      );
-                    }
-
-                    return (
-                      <td
-                        key={m}
-                        className={`py-1.5 px-2 text-center border-r border-border ${
-                          hasFcstEdit
-                            ? fcstDiff > 0
-                              ? 'bg-positive-bg/40'
-                              : 'bg-negative-bg/40'
-                            : mode === 'edit'
-                              ? 'bg-surface border-primary-300'
-                              : ''
-                        }`}
-                      >
-                        <EditableCell
-                          value={currentFcst}
-                          originalValue={baseFcst}
-                          isEditable={mode === 'edit'}
-                          rowType="forecast"
-                          measure={measure}
-                          hasEdit={hasFcstEdit}
-                          onChange={(newVal) => {
-                            const deltaBase = toBase(newVal, upc, prc) - toBase(baseFcst, upc, prc);
-                            onCellEdit(row, 'actualFcst', m, deltaBase);
-                          }}
-                          onRevert={() => onCellRevert?.(row, 'actualFcst', m)}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-
-                {/* Sub-row 3 – Risk */}
-                <tr className="hover:bg-primary-50 transition-colors">
-                  <td
-                    style={{ left: `${activeLevels.length * 110 + 100}px` }}
-                    className="sticky z-10 py-1.5 px-2.5 font-semibold italic text-negative border-r border-border text-center bg-negative-bg/20 w-[90px] min-w-[90px] max-w-[90px] whitespace-nowrap shadow-[2px_0_4px_rgba(0,0,0,0.06)]"
-                  >
-                    {rowLabels.risk}
-                  </td>
-
-                  {period.map((m, mIdx) => {
-                    const isPast = mIdx < currentMonthIndex;
-                    if (isPast) return null; // covered by rowSpan={3}
-
-                    if (isComparing) {
-                      const valA = row.definitions.risk[m] ?? 0;
-                      const valB = row.definitionsB?.risk?.[m] ?? 0;
-                      return renderSplitCell(valA, valB, `${m} Risk`);
-                    }
-
-                    const fu = row.forecastUnit || row.product || row.forecastGroup || row.brand || row.id;
-                    const apg = row.apg || 'All';
-                    const draftKey = makeDraftKey(fu, apg, m);
-                    const cellDelta = draftEdits[draftKey];
-                    const baseRisk = row.definitions.risk[m] ?? 0;
-                    const riskDeltaBase = cellDelta?.risk;
-                    const hasRiskEdit = riskDeltaBase !== undefined && riskDeltaBase !== 0;
-                    const currentRisk = riskDeltaBase !== undefined ? baseRisk + toMeasure(riskDeltaBase, upc, prc) : baseRisk;
-                    const riskDiff = hasRiskEdit ? toMeasure(riskDeltaBase, upc, prc) : (row.diffs?.risk?.[m] ?? 0);
-
-                    if (mode === 'delta') {
-                      return (
-                        <td key={m} className="py-1 px-1.5 text-center border-r border-border">
-                          <DeltaCell delta={riskDiff} measure={measure} />
-                        </td>
-                      );
-                    }
-
-                    return (
-                      <td
-                        key={m}
-                        className={`py-1.5 px-2 text-center text-negative font-semibold tabular-nums border-r border-border ${
-                          hasRiskEdit
-                            ? riskDiff > 0
-                              ? 'bg-positive-bg/40'
-                              : 'bg-negative-bg/40'
-                            : mode === 'edit'
-                              ? 'bg-surface border-primary-300'
-                              : ''
-                        }`}
-                      >
-                        <EditableCell
-                          value={currentRisk}
-                          originalValue={baseRisk}
-                          isEditable={mode === 'edit'}
-                          rowType="risk"
-                          measure={measure}
-                          isNegative
-                          hasEdit={hasRiskEdit}
-                          onChange={(newVal) => {
-                            const deltaBase = toBase(newVal, upc, prc) - toBase(baseRisk, upc, prc);
-                            onCellEdit(row, 'risk', m, deltaBase);
-                          }}
-                          onRevert={() => onCellRevert?.(row, 'risk', m)}
-                        />
-                      </td>
-                    );
-                  })}
-                </tr>
-              </React.Fragment>
-            );
-          })}
-        </tbody>
-      </table>
+                </React.Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };

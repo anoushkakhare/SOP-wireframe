@@ -139,14 +139,10 @@ async function main() {
     else fail(`KPI (${kpiTotal}) vs waterfall (${wfTotal}) differ by ${(pct * 100).toFixed(1)}%`);
   }
 
-  // Cross-check: KPI total forecast = sum of bar chart = sum of line chart
+  // Cross-check: KPI total forecast = sum of bar chart = treemap tiles total
   const sbR = await request('GET', '/charts/stacked-bar');
   const sbItems = sbR.json?.items ?? [];
   const barTotal = sbItems.reduce((s, it) => s + (it.total ?? 0), 0);
-
-  const flR = await request('GET', '/charts/forecast-line');
-  const flPoints = flR.json?.points ?? [];
-  const lineTotal = flPoints.reduce((s, p) => s + (p.forecast ?? 0), 0);
 
   if (kpiTotal !== null) {
     const barDiff = Math.abs(kpiTotal - barTotal);
@@ -154,15 +150,106 @@ async function main() {
     if (barPct < 0.001) ok(`KPI vs bar chart match (diff=${barDiff}, <0.1%)`);
     else fail(`KPI (${kpiTotal}) vs bar chart (${barTotal}) differ by ${(barPct * 100).toFixed(1)}%`);
 
-    const lineDiff = Math.abs(kpiTotal - lineTotal);
-    const linePct = kpiTotal > 0 ? lineDiff / kpiTotal : 1;
-    if (linePct < 0.001) ok(`KPI vs line chart match (diff=${lineDiff}, <0.1%)`);
-    else fail(`KPI (${kpiTotal}) vs line chart (${lineTotal}) differ by ${(linePct * 100).toFixed(1)}%`);
-
     const tmDiff = Math.abs(barTotal - treemapSum);
     const tmPct = barTotal > 0 ? tmDiff / barTotal : 1;
     if (tmPct < 0.001) ok(`treemap tiles total vs bar chart match (diff=${tmDiff}, <0.1%)`);
     else fail(`bar chart (${barTotal}) vs treemap (${treemapSum}) differ by ${(tmPct * 100).toFixed(1)}%`);
+  }
+
+  // 6b. Buildup & forecast-lines & table lines checks
+  console.log('6b. Buildup, forecast-lines, table lines');
+  const flsR = await request('GET', '/charts/forecast-lines');
+  if (flsR.status !== 200) {
+    fail(`forecast-lines returned ${flsR.status}`);
+  } else {
+    const { x = [], series = [] } = flsR.json || {};
+    if (!Array.isArray(x) || x.length === 0) fail('forecast-lines: empty x');
+    else if (!Array.isArray(series) || series.length !== 6) fail(`forecast-lines: expected 6 series, got ${series.length}`);
+    else {
+      const misaligned = series.filter(s => !Array.isArray(s.values) || s.values.length !== x.length);
+      if (misaligned.length > 0) fail(`forecast-lines: series misaligned with x (${misaligned.map(s => s.id).join(', ')})`);
+      else ok(`forecast-lines: 6 series aligned with ${x.length} x periods`);
+
+      const selSeries = series.find(s => s.id === 'selected');
+      const selSum = (selSeries?.values || []).reduce((a, b) => a + (b ?? 0), 0);
+      if (kpiTotal !== null) {
+        const diff = Math.abs(kpiTotal - selSum);
+        const pct = kpiTotal > 0 ? diff / kpiTotal : 1;
+        if (pct < 0.001) ok(`KPI total forecast equals sum of selected (${selSum})`);
+        else fail(`KPI (${kpiTotal}) vs forecast-lines selected sum (${selSum}) differ by ${(pct * 100).toFixed(2)}%`);
+      }
+
+      const py2Series = series.find(s => s.id === 'actualsPY2');
+      const py1Series = series.find(s => s.id === 'actualsPY1');
+      const thSeries = series.find(s => s.id === 'totalAhead');
+      if (py2Series?.label === '2024 Actuals' && py2Series.values.every(v => typeof v === 'number' && v > 0)) {
+        ok('forecast-lines: actualsPY2 labelled "2024 Actuals" with values for every 2026 period');
+      } else {
+        fail(`forecast-lines: actualsPY2 unexpected label/values (${py2Series?.label})`);
+      }
+      if (py1Series?.label === '2025 Actuals' && py1Series.values.every(v => typeof v === 'number' && v > 0)) {
+        ok('forecast-lines: actualsPY1 labelled "2025 Actuals" with values for every 2026 period');
+      } else {
+        fail(`forecast-lines: actualsPY1 unexpected label/values (${py1Series?.label})`);
+      }
+      if (thSeries?.label === 'Total header forecast') {
+        ok('forecast-lines: totalAhead labelled "Total header forecast"');
+      } else {
+        fail(`forecast-lines: totalAhead unexpected label (${thSeries?.label})`);
+      }
+    }
+  }
+
+  const buR = await request('GET', '/charts/buildup');
+  if (buR.status !== 200) {
+    fail(`buildup returned ${buR.status}`);
+  } else {
+    const { x = [], bars = [], lines = [] } = buR.json || {};
+    if (!Array.isArray(x) || x.length === 0) fail('buildup: empty x');
+    else if (!Array.isArray(bars) || bars.length !== 4) fail(`buildup: expected 4 bars, got ${bars.length}`);
+    else if (!Array.isArray(lines) || lines.length !== 6) fail(`buildup: expected 6 lines, got ${lines.length}`);
+    else {
+      const barMap = Object.fromEntries(bars.map(b => [b.id, b.values]));
+      const totalAheadLine = lines.find(l => l.id === 'totalAhead')?.values || [];
+      let mismatch = false;
+      for (let i = 0; i < x.length; i++) {
+        const sum4 =
+          (barMap.selected?.[i] ?? 0) +
+          (barMap.totalAssumptions?.[i] ?? 0) +
+          (barMap.mixedBrand?.[i] ?? 0) +
+          (barMap.specialPack?.[i] ?? 0);
+        if (sum4 !== totalAheadLine[i]) {
+          fail(`buildup[${x[i]}]: totalAhead (${totalAheadLine[i]}) !== sum of 4 parts (${sum4})`);
+          mismatch = true;
+          break;
+        }
+      }
+      if (!mismatch) ok(`buildup: totalAhead equals sum of 4 parts across all ${x.length} periods`);
+    }
+  }
+
+  const tblPeriods = table.json?.period || [];
+  const firstRow = (table.json?.rows || [])[0];
+  if (!firstRow?.lines) {
+    fail('table: first row missing lines');
+  } else {
+    const l = firstRow.lines;
+    let tblMismatch = false;
+    for (const p of tblPeriods) {
+      const sum4 = (l.selected?.[p] ?? 0) + (l.totalAssumptions?.[p] ?? 0) + (l.specialPack?.[p] ?? 0) + (l.mixedBrand?.[p] ?? 0);
+      if (sum4 !== l.totalAhead?.[p]) {
+        fail(`table[${p}]: totalAhead (${l.totalAhead?.[p]}) !== sum of 4 parts (${sum4})`);
+        tblMismatch = true;
+        break;
+      }
+    }
+    if (!tblMismatch) ok(`table: row.lines present and totalAhead equals sum of 4 parts across ${tblPeriods.length} periods`);
+    const rl = table.json?.rowLabels;
+    if (rl?.actualsPY2 === '2024 Actuals' && rl?.actualsPY1 === '2025 Actuals' && rl?.totalAhead === 'Total header forecast') {
+      ok('table: rowLabels present with dynamic 2026 labels and "Total header forecast"');
+    } else {
+      fail(`table: rowLabels unexpected (${JSON.stringify(rl)})`);
+    }
   }
 
   // 7. Data Review Endpoints

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTableStore } from '../../store/tableStore';
 
 interface ScrollRegionProps {
   children: React.ReactNode;
@@ -11,10 +12,12 @@ export const ScrollRegion: React.FC<ScrollRegionProps> = ({
   className = '',
   hasBottomDock = false,
 }) => {
+  const dockHeight = useTableStore((s) => s.dockHeight);
   return (
     <main
-      className={`w-full overflow-y-auto px-4 md:px-6 py-4 space-y-4 transition-all duration-300 ${
-        hasBottomDock ? 'pb-[420px]' : 'pb-12'
+      style={hasBottomDock ? { paddingBottom: `${dockHeight + 24}px` } : undefined}
+      className={`w-full overflow-y-auto px-4 md:px-6 py-4 space-y-4 ${
+        hasBottomDock ? '' : 'pb-12'
       } ${className}`}
     >
       <div className="max-w-[1600px] mx-auto space-y-4">

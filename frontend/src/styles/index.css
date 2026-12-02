@@ -56,12 +56,12 @@
     --color-warning:     #A66A00;
     --color-warning-bg:  #FFF3D6;
 
-    /* ── Chart palette (indigo + semantic) ─────────────────── */
-    /* Customer groups, in order: */
-    --color-cg-1: #0F0E9A;   /* Modern trade   – brand */
-    --color-cg-2: #4F4EC6;   /* General trade  – primary-500 */
-    --color-cg-3: #A3A2E2;   /* E-commerce     – primary-300 */
-    --color-cg-4: #D6D6F1;   /* Quick commerce – light indigo */
+    /* ── Chart palette (APG + semantic) ────────────────────── */
+    /* Customer groups / APGs, in order: */
+    --color-cg-1: #5B5BD6;   /* Modern trade */
+    --color-cg-2: #F28C28;   /* General trade */
+    --color-cg-3: #17A2B8;   /* E-commerce */
+    --color-cg-4: #D6336C;   /* Quick commerce */
     --color-cg-5: #8A8FA8;   /* neutral grey if 5th needed */
 
     /* Forecast line */

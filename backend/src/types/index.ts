@@ -134,6 +134,33 @@ export interface ForecastLineResponse {
   cycleA?: string;
 }
 
+export interface ForecastLineSeriesItem {
+  id: string;
+  label: string;
+  kind: 'actual' | 'forecast';
+  defaultVisible: boolean;
+  values: Array<number | null>;
+}
+
+export interface ForecastLinesResponse {
+  x: string[];
+  series: ForecastLineSeriesItem[];
+  currentPeriodIndex?: number;
+}
+
+export interface BuildupBarItem {
+  id: string;
+  label: string;
+  values: number[];
+}
+
+export interface BuildupResponse {
+  x: string[];
+  bars: BuildupBarItem[];
+  lines: ForecastLineSeriesItem[];
+  currentPeriodIndex?: number;
+}
+
 export interface StackedBarItem {
   id?: string;
   category: string;
@@ -185,6 +212,7 @@ export interface TreemapNode {
   delta?: number;
   pctChange?: number;
   brand?: string;
+  category?: string;
   parentId?: string | null;
   parentName?: string;
   children?: TreemapNode[];
@@ -241,6 +269,18 @@ export interface PlanningTableRow {
     risk: Record<string, number>;
   };
   pastActualsB?: Record<string, number>;
+  lines?: {
+    selected: Record<string, number>;
+    totalAssumptions: Record<string, number>;
+    totalAhead: Record<string, number>;
+    specialPack: Record<string, number>;
+    mixedBrand: Record<string, number>;
+    af: Record<string, number>;
+    actualsPY1: Record<string, number | null>;
+    actualsPY2: Record<string, number | null>;
+    growthCur: Record<string, number | null>;
+    growthPY: Record<string, number | null>;
+  };
 }
 
 export interface TableResponse {
@@ -249,6 +289,7 @@ export interface TableResponse {
   level: ProductLevel;
   productLevelNum?: number;
   rows: PlanningTableRow[];
+  rowLabels?: Record<string, string>;
   compareTo?: string;
   cycleA?: string;
 }
@@ -259,6 +300,22 @@ export interface TableEdit {
   month: string;
   value: number;
   originalValue: number;
+}
+
+export interface DraftEditOverlay {
+  forecastUnit: string;
+  apg: string;
+  period: string;
+  forecast?: number;
+  opportunity?: number;
+  risk?: number;
+  fuId?: string;
+  brand?: string;
+  category?: string;
+  sop?: string;
+  forecastGroup?: string;
+  unitsPerCase?: number;
+  price?: number;
 }
 
 // New params shape for all data endpoints
@@ -274,6 +331,7 @@ export interface DataQueryParams {
   planningCycle?: string;
   compareTo?: string;
   activity?: string;
+  edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
 }
 
 export type FeedType = 'master' | 'transactional';

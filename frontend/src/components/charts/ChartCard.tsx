@@ -4,6 +4,7 @@ import { labels } from '../../constants/labels';
 
 interface ChartCardProps {
   title: string;
+  subtitle?: string;
   onToggleFullscreen?: () => void;
   isFullscreen?: boolean;
   children: React.ReactNode;
@@ -18,6 +19,7 @@ interface ChartCardProps {
  */
 export const ChartCard: React.FC<ChartCardProps> = ({
   title,
+  subtitle,
   onToggleFullscreen,
   isFullscreen = false,
   children,
@@ -37,10 +39,15 @@ export const ChartCard: React.FC<ChartCardProps> = ({
     >
       {/* Chart header */}
       <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border bg-surface select-none">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex flex-col min-w-0">
           <h3 className="text-sm font-semibold text-text-primary tracking-tight truncate">
             {title}
           </h3>
+          {subtitle && (
+            <p className="text-[11px] text-text-secondary truncate leading-tight">
+              {subtitle}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">

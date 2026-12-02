@@ -440,6 +440,76 @@ function ancestorAt(nodeId, level) {
   return cur;
 }
 
+// ─── Month-level & Brand-level deterministic factors ─────────────────────────
+function makePrng(initialSeed) {
+  let s = initialSeed;
+  return () => {
+    s = (s * 1664525 + 1013904223) & 0xffffffff;
+    return (s >>> 0) / 0xffffffff; // [0, 1)
+  };
+}
+
+// Seasonal shape with festive peaks (Oct/Nov/Dec festive, Mar/Apr spring bump)
+const SEASONAL_BASE = [0.94, 0.92, 1.03, 1.05, 0.99, 0.96, 0.95, 1.01, 1.04, 1.13, 1.16, 1.12];
+
+const rng25 = makePrng(2025);
+const rng26 = makePrng(2026);
+const rng27 = makePrng(2027);
+const rngFc = makePrng(9001);
+
+// 2025 actuals: own seed and shape so 2026 vs 2025 differs by ±3-10% and crosses
+const ACTUAL_FACTOR_2025 = SEASONAL_BASE.map((base, m) => {
+  const shape25 = base * (m % 2 === 0 ? 1.02 : 0.98);
+  const monthVar = 1 + (rng25() * 0.14 - 0.07); // ±7%
+  return shape25 * monthVar;
+});
+
+// 2026 & 2027 actuals/base: seasonal shape + ±6% month factor
+const ACTUAL_FACTOR_2026 = SEASONAL_BASE.map((base) => base * (1 + (rng26() * 0.12 - 0.06)));
+const ACTUAL_FACTOR_2027 = SEASONAL_BASE.map((base) => base * (1 + (rng27() * 0.12 - 0.06)));
+
+// Closed months: selected forecast differs from actuals by ±2-5%
+const CLOSED_FCST_ERR = Array.from({ length: 12 }, (_, m) => {
+  const sign = m % 2 === 0 ? 1 : -1;
+  return 1 + sign * (0.02 + rngFc() * 0.03);
+});
+
+// Future months:
+// priorCycle = selected * (1 ± 1-4%, sign changing by month)
+const PRIOR_CYCLE_FACTOR = Array.from({ length: 12 }, (_, m) => {
+  const sign = m % 2 === 0 ? -1 : 1;
+  return 1 + sign * (0.015 + rngFc() * 0.025);
+});
+// baseline = selected * (0.91-0.97)
+const BASELINE_FACTOR = Array.from({ length: 12 }, () => 0.91 + rngFc() * 0.06);
+// cd = selected * (0.94-1.06, crossing)
+const CD_FACTOR = Array.from({ length: 12 }, (_, m) => {
+  const sign = m % 3 === 0 ? 1 : -1;
+  return 1 + sign * (0.02 + rngFc() * 0.04);
+});
+// totalAssumptions: 3-8% of selected, varying by month
+const ASSUMPTIONS_PCT = Array.from({ length: 12 }, () => 0.03 + rngFc() * 0.05);
+// specialPack & mixedBrand: mostly small (0.5-1.5%) with spikes in Aug (7), Oct (9), Apr (3)
+const SPECIAL_PACK_PCT = Array.from({ length: 12 }, (_, m) =>
+  m === 7 || m === 9 ? 0.045 + rngFc() * 0.025 : 0.005 + rngFc() * 0.01
+);
+const MIXED_BRAND_PCT = Array.from({ length: 12 }, (_, m) =>
+  m === 3 || m === 9 ? 0.04 + rngFc() * 0.025 : 0.005 + rngFc() * 0.008
+);
+
+const BRAND_FACTOR_25 = new Map();
+const BRAND_FACTOR_26 = new Map();
+function getBrandFactor(brandId, year) {
+  const map = year === 2025 ? BRAND_FACTOR_25 : BRAND_FACTOR_26;
+  if (!map.has(brandId)) {
+    let h = year;
+    for (let i = 0; i < brandId.length; i++) h = (h * 31 + brandId.charCodeAt(i)) | 0;
+    const t = ((Math.abs(h) % 1000) / 1000) * 0.08 - 0.04; // ±4%
+    map.set(brandId, 1 + t);
+  }
+  return map.get(brandId);
+}
+
 // ─── Items with Weekly facts ──────────────────────────────────────────────────
 const items = [];
 let itemNum = 0;
@@ -461,6 +531,10 @@ for (const cat of SKELETON) {
             const weeklyForecast = {};
             const weeklyOpportunity = {};
             const weeklyRisk = {};
+            const weeklyTotalAssumptions = {};
+            const weeklySpecialPack = {};
+            const weeklyMixedBrand = {};
+            const weeklyCdForecast = {};
             const weeklyForecastByCycle = {
               'Current cycle': {},
               'MRF': {},
@@ -512,34 +586,44 @@ for (const cat of SKELETON) {
               pastForecastRatio = 1.08; // actual fell short of forecast (Red)
             }
 
-            WEEKS.forEach((w, wIdx) => {
-              const seasonal = 1 + 0.15 * Math.sin((wIdx / 52) * 2 * Math.PI);
-              const v = Math.round(weeklyBaseUnits * seasonal * (0.9 + rand(0, 20) / 100));
+            WEEKS.forEach((w) => {
+              const moIdx = new Date(w.thu + 'T00:00:00Z').getUTCMonth();
+              const yearFactor =
+                w.year === 2025
+                  ? ACTUAL_FACTOR_2025[moIdx]
+                  : w.year === 2027
+                    ? ACTUAL_FACTOR_2027[moIdx]
+                    : ACTUAL_FACTOR_2026[moIdx];
+              const brandFactor = getBrandFactor(br.brandId, w.year);
+              const v = Math.round(weeklyBaseUnits * yearFactor * brandFactor * (0.95 + rand(0, 10) / 100));
 
               let fcstCurrent = v;
-              let fcstMRF = Math.round(v * mrfMult);
-              let fcstPrior = Math.round(v * priorMult);
-
               if (w.isActual) {
                 weeklyActuals[w.wLabel] = v;
-                // Seeded forecast values for past periods per cycle so Actuals vs Forecast works
-                fcstCurrent = Math.round(v * pastForecastRatio * (0.98 + rand(0, 4) / 100));
-                fcstMRF = Math.round(fcstCurrent * mrfMult);
-                fcstPrior = Math.round(fcstCurrent * priorMult);
-
+                fcstCurrent = Math.round(v * CLOSED_FCST_ERR[moIdx] * (0.99 + rand(0, 2) / 100));
                 weeklyForecast[w.wLabel] = fcstCurrent;
                 weeklyOpportunity[w.wLabel] = 0;
                 weeklyRisk[w.wLabel] = 0;
               } else {
                 weeklyActuals[w.wLabel] = 0;
-                weeklyForecast[w.wLabel] = v;
-                weeklyOpportunity[w.wLabel] = Math.round(v * (0.05 + rand(0, 10) / 100));
-                weeklyRisk[w.wLabel] = -Math.round(v * (0.03 + rand(0, 8) / 100));
+                weeklyForecast[w.wLabel] = fcstCurrent;
+                weeklyOpportunity[w.wLabel] = Math.round(v * (0.06 + rand(0, 6) / 100));
+                weeklyRisk[w.wLabel] = -Math.round(v * (0.04 + rand(0, 6) / 100));
               }
+
+              const fcstMRF = Math.round(fcstCurrent * BASELINE_FACTOR[moIdx]);
+              const fcstPrior = Math.round(fcstCurrent * PRIOR_CYCLE_FACTOR[moIdx]);
 
               weeklyForecastByCycle['Current cycle'][w.wLabel] = fcstCurrent;
               weeklyForecastByCycle['MRF'][w.wLabel] = fcstMRF;
               weeklyForecastByCycle['Prior cycle snapshot'][w.wLabel] = fcstPrior;
+
+              weeklyTotalAssumptions[w.wLabel] = Math.max(0, Math.round(fcstCurrent * ASSUMPTIONS_PCT[moIdx]));
+              weeklySpecialPack[w.wLabel] = Math.max(0, Math.round(fcstCurrent * SPECIAL_PACK_PCT[moIdx]));
+              weeklyMixedBrand[w.wLabel] = Math.max(0, Math.round(fcstCurrent * MIXED_BRAND_PCT[moIdx]));
+              weeklyCdForecast[w.wLabel] = w.isActual
+                ? Math.round(v * CLOSED_FCST_ERR[moIdx])
+                : Math.round(fcstCurrent * CD_FACTOR[moIdx]);
 
               // Rollup into month label
               const m = w.mLabel;
@@ -574,6 +658,10 @@ for (const cat of SKELETON) {
               weeklyForecastByCycle,
               weeklyOpportunity,
               weeklyRisk,
+              weeklyTotalAssumptions,
+              weeklySpecialPack,
+              weeklyMixedBrand,
+              weeklyCdForecast,
               pastActuals,
               pastForecast,
               definitions: { opportunity, actualFcst, risk },

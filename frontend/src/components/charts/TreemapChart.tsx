@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ResponsiveContainer, Treemap, Tooltip } from 'recharts';
 import { TreemapNode, ProductLevel } from '../../types';
 import { formatCompactNumber } from '../../utils/formatters';
@@ -6,18 +6,189 @@ import { labels } from '../../constants/labels';
 import { LEVELS } from '../../constants/hierarchy';
 import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
-
-// ── 6-step indigo/blue-slate palette (darker tint for header, lighter tint for tiles)
-export const TREEMAP_PALETTE = [
-  { header: '#1E1B4B', tile: '#C7D2FE' }, // Indigo: Dark Indigo header / Soft Indigo tint
-  { header: '#1E3A8A', tile: '#BFDBFE' }, // Royal Blue: Deep Navy header / Soft Blue tint
-  { header: '#0F172A', tile: '#CBD5E1' }, // Slate: Dark Slate header / Soft Slate tint
-  { header: '#172554', tile: '#BAE6FD' }, // Cobalt Blue: Deep Cobalt header / Soft Sky tint
-  { header: '#312E81', tile: '#DDD6FE' }, // Lavender Indigo: Deep Violet header / Soft Lavender tint
-  { header: '#1E293B', tile: '#CFE0ED' }, // Blue Slate: Steel Navy header / Soft Blue-Slate tint
-];
+import {
+  darkenHex,
+  getCategoryBaseColour,
+  getCategoryPalette,
+  getCategoryTileColour,
+} from '../../constants/colours';
 
 export const HEADER_HEIGHT = 22;
+export const TILE_TEXT_PRIMARY = '#1F2433';
+export const TILE_TEXT_SECONDARY = '#4A5068';
+const TILE_PADDING = 6;
+const INLINE_GAP = 6;
+
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+
+function getMeasureContext(): CanvasRenderingContext2D | null {
+  if (measureCtx !== undefined) return measureCtx;
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    measureCtx = canvas.getContext('2d');
+  } else {
+    measureCtx = null;
+  }
+  return measureCtx;
+}
+
+export function measureTextWidth(text: string, fontSize: number, fontWeight: number): number {
+  const ctx = getMeasureContext();
+  if (ctx) {
+    ctx.font = `${fontWeight} ${fontSize}px Inter, ui-sans-serif, system-ui, -apple-system, sans-serif`;
+    return ctx.measureText(text).width;
+  }
+  return text.length * fontSize * (fontWeight >= 600 ? 0.58 : 0.52);
+}
+
+function truncateToWidth(text: string, maxWidth: number, fontSize: number, fontWeight: number): string {
+  if (maxWidth <= 0) return '';
+  if (measureTextWidth(text, fontSize, fontWeight) <= maxWidth) return text;
+  const ellipsis = '…';
+  if (measureTextWidth(ellipsis, fontSize, fontWeight) > maxWidth) return '';
+  let lo = 0;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const candidate = text.slice(0, mid).trimEnd() + ellipsis;
+    if (measureTextWidth(candidate, fontSize, fontWeight) <= maxWidth) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return lo > 0 ? text.slice(0, lo).trimEnd() + ellipsis : ellipsis;
+}
+
+function tryWrapTwoLines(name: string, availWidth: number, fontSize: number): [string, string] | null {
+  const words = name.trim().split(/\s+/);
+  if (words.length <= 1) return null;
+  // Find a split where both lines fit, preferring the longest fitting first line
+  for (let i = words.length - 1; i >= 1; i--) {
+    const l1 = words.slice(0, i).join(' ');
+    const l2 = words.slice(i).join(' ');
+    if (measureTextWidth(l1, fontSize, 600) <= availWidth && measureTextWidth(l2, fontSize, 600) <= availWidth) {
+      return [l1, l2];
+    }
+  }
+  return null;
+}
+
+export interface HeaderLabelFit {
+  visible: boolean;
+  nameText: string;
+  showTotal: boolean;
+}
+
+export function fitHeaderLabel(name: string, formattedTotal: string, headerWidth: number): HeaderLabelFit {
+  const availWidth = Math.max(0, headerWidth - 15);
+  if (availWidth < 14) {
+    return { visible: false, nameText: '', showTotal: false };
+  }
+  const nameWidth = measureTextWidth(name, 12, 600);
+  const totalWidth = measureTextWidth(formattedTotal, 11, 400);
+  if (nameWidth + INLINE_GAP + totalWidth <= availWidth) {
+    return { visible: true, nameText: name, showTotal: true };
+  }
+  if (nameWidth <= availWidth) {
+    return { visible: true, nameText: name, showTotal: false };
+  }
+  const truncated = truncateToWidth(name, availWidth, 12, 600);
+  return { visible: Boolean(truncated), nameText: truncated, showTotal: false };
+}
+
+export interface TileLabelFit {
+  visible: boolean;
+  fontSize: 12 | 11;
+  line1: string;
+  line2: string | null;
+  showValue: boolean;
+  inlineValue: boolean;
+}
+
+export function fitTileLabel(
+  name: string,
+  formattedVal: string,
+  tileWidth: number,
+  tileHeight: number
+): TileLabelFit {
+  if (tileWidth < 44 || tileHeight < 24) {
+    return { visible: false, fontSize: 12, line1: '', line2: null, showValue: false, inlineValue: false };
+  }
+
+  const availWidth = Math.max(0, tileWidth - TILE_PADDING * 2);
+  const valueOnOwnLine = tileHeight >= 32;
+  const canWrap = tileHeight >= 44;
+  const valWidth = measureTextWidth(formattedVal, 11, 400);
+
+  if (!valueOnOwnLine) {
+    // Height < 32px: value goes inline after the name
+    for (const fs of [12, 11] as const) {
+      if (measureTextWidth(name, fs, 600) + INLINE_GAP + valWidth <= availWidth) {
+        return { visible: true, fontSize: fs, line1: name, line2: null, showValue: true, inlineValue: true };
+      }
+    }
+    for (const fs of [12, 11] as const) {
+      if (measureTextWidth(name, fs, 600) <= availWidth) {
+        return { visible: true, fontSize: fs, line1: name, line2: null, showValue: false, inlineValue: false };
+      }
+    }
+    return {
+      visible: true,
+      fontSize: 11,
+      line1: truncateToWidth(name, availWidth, 11, 600),
+      line2: null,
+      showValue: false,
+      inlineValue: false,
+    };
+  }
+
+  // Height >= 32px: value goes on its own line
+  const showVal = valWidth <= availWidth;
+
+  for (const fs of [12, 11] as const) {
+    if (measureTextWidth(name, fs, 600) <= availWidth) {
+      return { visible: true, fontSize: fs, line1: name, line2: null, showValue: showVal, inlineValue: false };
+    }
+    if (canWrap) {
+      const wrapped = tryWrapTwoLines(name, availWidth, fs);
+      if (wrapped) {
+        return {
+          visible: true,
+          fontSize: fs,
+          line1: wrapped[0],
+          line2: wrapped[1],
+          showValue: showVal,
+          inlineValue: false,
+        };
+      }
+    }
+  }
+
+  // Fallback at 11px with ellipsis only if name still doesn't fit
+  if (canWrap) {
+    const words = name.trim().split(/\s+/);
+    if (words.length > 1 && measureTextWidth(words[0], 11, 600) <= availWidth) {
+      let l1 = words[0];
+      let wIdx = 1;
+      while (wIdx < words.length && measureTextWidth(`${l1} ${words[wIdx]}`, 11, 600) <= availWidth) {
+        l1 = `${l1} ${words[wIdx]}`;
+        wIdx++;
+      }
+      const l2 = truncateToWidth(words.slice(wIdx).join(' '), availWidth, 11, 600);
+      return { visible: true, fontSize: 11, line1: l1, line2: l2, showValue: showVal, inlineValue: false };
+    }
+  }
+
+  return {
+    visible: true,
+    fontSize: 11,
+    line1: truncateToWidth(name, availWidth, 11, 600),
+    line2: null,
+    showValue: showVal,
+    inlineValue: false,
+  };
+}
 
 export function getLuminance(hex: string): number {
   const clean = hex.replace('#', '');
@@ -76,6 +247,8 @@ interface CustomizedContentProps {
   parentIndexMap?: Map<string, number>;
   measure?: string;
   isComparing?: boolean;
+  countMode?: 'units' | 'customers';
+  category?: string;
   pctChange?: number;
   valueA?: number;
   valueB?: number;
@@ -83,6 +256,8 @@ interface CustomizedContentProps {
 }
 
 const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
+  const [hovered, setHovered] = useState(false);
+
   const {
     depth,
     x = 0,
@@ -100,26 +275,29 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
     parentIndexMap,
     measure,
     isComparing,
+    countMode,
+    category,
   } = props;
 
   // Skip virtual root node at depth 0 completely (avoids ghost background text)
   if (!depth || depth === 0) return null;
 
+  const formatNodeValue = (val: number) => {
+    if (countMode === 'units') return `${val} units`;
+    if (countMode === 'customers') return `${val} customers`;
+    return formatCompactNumber(val, { isNeutral: true, measure });
+  };
+
   // 1. Parent group container (depth === 1 when children exist)
   if (depth === 1 && children && children.length > 0) {
     const parentIdx = parentIndexMap?.get(id) ?? parentIndexMap?.get(name) ?? index;
-    const paletteIndex = parentIdx % TREEMAP_PALETTE.length;
-    const headerColor = isComparing ? '#1E293B' : TREEMAP_PALETTE[paletteIndex].header;
-    const formattedTotal = formatCompactNumber(value || 0, { isNeutral: true, measure });
+    const categoryName = category || name;
+    const palette = getCategoryPalette(categoryName, parentIdx);
+    const headerColor = isComparing ? '#E2E8F0' : palette.header;
+    const accentColor = isComparing ? '#475569' : palette.accent;
+    const formattedTotal = formatNodeValue(value || 0);
     const headerWidth = width;
-
-    // Available text space inside header band
-    const maxChars = Math.max(3, Math.floor((headerWidth - 16) / 7.5));
-    const labelText = `${name}  ${formattedTotal}`;
-    const truncatedLabel =
-      labelText.length > maxChars
-        ? `${name.slice(0, Math.max(2, maxChars - formattedTotal.length - 4))}…  ${formattedTotal}`
-        : labelText;
+    const headerFit = fitHeaderLabel(name, formattedTotal, headerWidth);
 
     return (
       <g className="select-none">
@@ -131,7 +309,7 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
           height={height}
           fill="none"
           stroke="#FFFFFF"
-          strokeWidth={1}
+          strokeWidth={2}
           pointerEvents="none"
         />
         {/* Always-visible OPAQUE header band (22px) */}
@@ -143,22 +321,44 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
           fill={headerColor}
           fillOpacity={1}
           stroke="#FFFFFF"
-          strokeWidth={1}
+          strokeWidth={2}
           pointerEvents="none"
         />
-        {headerWidth >= 30 && (
+        {/* 3px left accent stripe */}
+        {headerWidth >= 6 && (
+          <rect
+            x={x + 1}
+            y={y + 1}
+            width={3}
+            height={Math.max(0, HEADER_HEIGHT - 2)}
+            fill={accentColor}
+            pointerEvents="none"
+          />
+        )}
+        {headerFit.visible && (
           <text
-            x={x + 6}
+            x={x + 9}
             y={y + 15}
-            fill="#FFFFFF"
+            fill={TILE_TEXT_PRIMARY}
             stroke="none"
             strokeWidth={0}
-            fontSize={11}
-            fontWeight={700}
+            fontSize={12}
+            fontWeight={600}
             className="pointer-events-none select-none"
-            style={{ textShadow: 'none', fill: '#FFFFFF' }}
+            style={{ textShadow: 'none' }}
           >
-            {truncatedLabel}
+            <tspan fill={TILE_TEXT_PRIMARY}>{headerFit.nameText}</tspan>
+            {headerFit.showTotal && (
+              <tspan
+                dx={INLINE_GAP}
+                fill={TILE_TEXT_SECONDARY}
+                fontSize={11}
+                fontWeight={400}
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {formattedTotal}
+              </tspan>
+            )}
           </text>
         )}
       </g>
@@ -187,49 +387,20 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
 
   if (tileWidth <= 0 || tileHeight <= 0) return null;
 
-  const paletteIndex = parentIdx % TREEMAP_PALETTE.length;
+  const categoryName = category || root?.category || root?.name || name;
   const tilePctChange = (props as any).pctChange ?? 0;
-  const tileColor = isComparing ? getDivergingColor(tilePctChange) : TREEMAP_PALETTE[paletteIndex].tile;
-  const textColor = pickTextColor(tileColor);
+  const baseTileColor = isComparing
+    ? getDivergingColor(tilePctChange)
+    : getCategoryTileColour(categoryName, parentIdx);
+  const tileColor = hovered && !isComparing ? darkenHex(baseTileColor, 6) : baseTileColor;
+  const nameColor = isComparing ? pickTextColor(baseTileColor) : TILE_TEXT_PRIMARY;
+  const valueColor = isComparing ? nameColor : TILE_TEXT_SECONDARY;
 
-  // Label visibility: hide label when tile is smaller than 40x24px (tooltip only)
-  const isLabelVisible = tileWidth >= 40 && tileHeight >= 24;
-  const isTall = tileHeight > 48;
-  const formattedVal = formatCompactNumber(value || 0, { isNeutral: true, measure });
-
-  // Word wrap / truncate
-  let line1 = name;
-  let line2: string | null = null;
-  const maxChars = Math.max(2, Math.floor((tileWidth - 12) / 7.2));
-
-  if (isTall && name.length > maxChars) {
-    const words = name.split(' ');
-    if (words.length > 1) {
-      line1 = '';
-      let wIdx = 0;
-      while (wIdx < words.length && (line1 + (line1 ? ' ' : '') + words[wIdx]).length <= maxChars) {
-        line1 += (line1 ? ' ' : '') + words[wIdx];
-        wIdx++;
-      }
-      if (!line1) {
-        line1 = words[0].slice(0, Math.max(1, maxChars - 1)) + '…';
-        line2 = words.slice(1).join(' ');
-      } else {
-        line2 = words.slice(wIdx).join(' ');
-      }
-      if (line2 && line2.length > maxChars) {
-        line2 = line2.slice(0, Math.max(1, maxChars - 1)) + '…';
-      }
-    } else {
-      line1 = name.slice(0, Math.max(1, maxChars - 1)) + '…';
-    }
-  } else if (name.length > maxChars) {
-    line1 = name.slice(0, Math.max(1, maxChars - 1)) + '…';
-  }
-
-  // Show value if tile is high enough
-  const showValue = isTall ? tileHeight >= 48 : tileHeight >= 36;
+  const formattedVal = formatNodeValue(value || 0);
+  const labelFit = fitTileLabel(name, formattedVal, tileWidth, tileHeight);
   const clipId = `tm-clip-${id || `${tileX.toFixed(0)}-${tileY.toFixed(0)}`}`;
+  const textY = tileY + TILE_PADDING + labelFit.fontSize - 1;
+  const lineStep = labelFit.fontSize + 2;
 
   return (
     <g
@@ -238,6 +409,8 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
           onTileClick?.(id);
         }
       }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       className={drillOn ? 'cursor-pointer' : 'cursor-default'}
     >
       <defs>
@@ -246,7 +419,7 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
         </clipPath>
       </defs>
 
-      {/* 1px white border gaps */}
+      {/* 2px white border gaps */}
       <rect
         x={tileX}
         y={tileY}
@@ -254,41 +427,67 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
         height={tileHeight}
         fill={tileColor}
         stroke="#FFFFFF"
-        strokeWidth={1}
-        className={drillOn ? 'transition-opacity hover:opacity-85' : ''}
+        strokeWidth={2}
       />
 
-      {isLabelVisible && (
+      {/* 2px primary outline on hover */}
+      {hovered && (
+        <rect
+          x={tileX + 1}
+          y={tileY + 1}
+          width={Math.max(0, tileWidth - 2)}
+          height={Math.max(0, tileHeight - 2)}
+          fill="none"
+          stroke="var(--color-primary-500, #4F4EC6)"
+          strokeWidth={2}
+          pointerEvents="none"
+        />
+      )}
+
+      {labelFit.visible && (
         <g clipPath={`url(#${clipId})`}>
           <text
-            x={tileX + 6}
-            y={tileY + 16}
-            fill={textColor}
+            x={tileX + TILE_PADDING}
+            y={textY}
+            fill={nameColor}
             stroke="none"
             strokeWidth={0}
-            fontSize={12}
+            fontSize={labelFit.fontSize}
             fontWeight={600}
             className="select-none pointer-events-none"
-            style={{ textShadow: 'none', fill: textColor }}
+            style={{ textShadow: 'none' }}
           >
-            <tspan x={tileX + 6} dy="0" fill={textColor} stroke="none">
-              {line1}
+            <tspan x={tileX + TILE_PADDING} dy="0" fill={nameColor} stroke="none">
+              {labelFit.line1}
             </tspan>
-            {line2 && (
-              <tspan x={tileX + 6} dy="14" fill={textColor} stroke="none">
-                {line2}
+            {labelFit.line2 && (
+              <tspan x={tileX + TILE_PADDING} dy={lineStep} fill={nameColor} stroke="none">
+                {labelFit.line2}
               </tspan>
             )}
-            {showValue && (
+            {labelFit.showValue && labelFit.inlineValue && (
               <tspan
-                x={tileX + 6}
-                dy={line2 ? '15' : '15'}
-                fill={textColor}
+                dx={INLINE_GAP}
+                fill={valueColor}
                 stroke="none"
-                fontSize={12}
-                fontWeight={500}
+                fontSize={11}
+                fontWeight={400}
                 className="tabular-nums"
-                style={{ fontVariantNumeric: 'tabular-nums', fill: textColor }}
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {formattedVal}
+              </tspan>
+            )}
+            {labelFit.showValue && !labelFit.inlineValue && (
+              <tspan
+                x={tileX + TILE_PADDING}
+                dy={lineStep}
+                fill={valueColor}
+                stroke="none"
+                fontSize={11}
+                fontWeight={400}
+                className="tabular-nums"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
               >
                 {formattedVal}
               </tspan>
@@ -310,6 +509,8 @@ interface TreemapChartProps {
   onRetry?: () => void;
   drillOn?: boolean;
   onDrillDown?: (nodeId: string) => void;
+  isFullscreen?: boolean;
+  countMode?: 'units' | 'customers';
 }
 
 export const TreemapChart: React.FC<TreemapChartProps> = ({
@@ -320,25 +521,57 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
   onRetry,
   drillOn = false,
   onDrillDown,
+  isFullscreen = false,
+  countMode,
 }) => {
   const { charts } = labels;
   const { measure, productLevel, compare } = useViewStore();
   const isComparing = compare.on && Boolean(compare.b);
 
+  const safeData = useMemo(() => {
+    return data
+      .map((item) => {
+        if (item.children && item.children.length > 0) {
+          const validChildren = item.children.filter((c) => (c.value ?? 0) > 0);
+          if (validChildren.length === 0) return null;
+          return {
+            ...item,
+            children: validChildren,
+            value: validChildren.reduce((s, c) => s + (c.value ?? 0), 0),
+          };
+        }
+        return (item.value ?? 0) > 0 ? item : null;
+      })
+      .filter((x): x is TreemapNode => x !== null);
+  }, [data]);
+
+  const legendItems = useMemo(() => {
+    const seen = new Set<string>();
+    const items: Array<{ name: string; color: string }> = [];
+    safeData.forEach((node, idx) => {
+      const cat = node.category || node.name;
+      if (cat && !seen.has(cat)) {
+        seen.add(cat);
+        items.push({ name: cat, color: getCategoryBaseColour(cat, idx) });
+      }
+    });
+    return items;
+  }, [safeData]);
+
   // Deterministic parent index map (assigned by parent index cycling)
   const parentIndexMap = useMemo(() => {
     const map = new Map<string, number>();
-    data.forEach((item, idx) => {
+    safeData.forEach((item, idx) => {
       if (item.id) map.set(item.id, idx);
       if (item.name) map.set(item.name, idx);
     });
     return map;
-  }, [data]);
+  }, [safeData]);
 
   // Grand total of all tiles in the treemap
   const totalValue = useMemo(() => {
     let sum = 0;
-    for (const item of data) {
+    for (const item of safeData) {
       if (item.children && item.children.length > 0) {
         for (const child of item.children) {
           sum += child.value || 0;
@@ -348,7 +581,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
       }
     }
     return sum;
-  }, [data]);
+  }, [safeData]);
 
   if (isLoading) {
     return (
@@ -362,7 +595,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
     return <ChartEmptyState isError statusCode={statusCode} onRetry={onRetry} />;
   }
 
-  if (!data || data.length === 0) {
+  if (!safeData || safeData.length === 0) {
     return <ChartEmptyState />;
   }
 
@@ -371,7 +604,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
       <div className="flex-1 w-full min-h-0">
         <ResponsiveContainer width="100%" height="100%">
           <Treemap
-            data={data}
+            data={safeData}
             dataKey="value"
             aspectRatio={4 / 3}
             stroke="#FFFFFF"
@@ -384,6 +617,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
                 parentIndexMap={parentIndexMap}
                 measure={measure}
                 isComparing={isComparing}
+                countMode={countMode}
               />
             }
           >
@@ -442,6 +676,44 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
                   const parentVal = node.parentTotal || node.root?.value || totalValue;
                   const xPct = parentVal > 0 ? ((node.value || 0) / parentVal) * 100 : 100;
                   const yPct = totalValue > 0 ? ((node.value || 0) / totalValue) * 100 : 0;
+
+                  if (countMode) {
+                    const nodePath = node.path || path;
+                    const directChildren = node.directChildrenCount ?? 0;
+                    const isTopLevel = node.depth === 1;
+                    const shareText = isTopLevel
+                      ? `${yPct.toFixed(1)}% of total`
+                      : `${xPct.toFixed(1)}% of parent · ${yPct.toFixed(1)}% of total`;
+                    const countLabel =
+                      countMode === 'customers' ? 'Total customers:' : 'Total forecast units:';
+                    const countValue =
+                      countMode === 'customers'
+                        ? `${node.value || 0} customers`
+                        : `${node.value || 0} units`;
+
+                    return (
+                      <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1">
+                        <div className="text-[11px] text-text-secondary font-medium">{nodePath}</div>
+                        <div className="font-semibold text-text-primary border-b border-border pb-1">
+                          {node.name}
+                        </div>
+                        <div className="flex justify-between gap-4 text-text-secondary">
+                          <span>Direct children:</span>
+                          <span className="tabular-nums font-mono font-semibold text-text-primary">
+                            {directChildren}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-4 font-semibold text-text-primary">
+                          <span>{countLabel}</span>
+                          <span className="tabular-nums font-mono">{countValue}</span>
+                        </div>
+                        <div className="text-[11px] text-text-secondary tabular-nums">
+                          {shareText}
+                        </div>
+                      </div>
+                    );
+                  }
+
                   const pctString =
                     productLevel === 1
                       ? `${yPct.toFixed(1)}% of total`
@@ -471,6 +743,21 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
           </Treemap>
         </ResponsiveContainer>
       </div>
+
+      {/* Category swatch legend in fullscreen only */}
+      {isFullscreen && !isComparing && legendItems.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-2 pb-0.5 text-[11px] text-text-secondary select-none shrink-0">
+          {legendItems.map((item) => (
+            <span key={item.name} className="inline-flex items-center gap-1.5">
+              <span
+                className="w-2.5 h-2.5 rounded-xs shrink-0 border border-black/10"
+                style={{ backgroundColor: item.color }}
+              />
+              <span>{item.name}</span>
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Diverging scale gradient legend in compare mode */}
       {isComparing && (

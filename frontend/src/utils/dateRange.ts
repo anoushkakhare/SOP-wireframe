@@ -166,3 +166,102 @@ export function dateStringToMonthIndex(dateString: string, grain?: TimeGrain | s
   const yearOffset = Math.max(0, year - startYear);
   return yearOffset * 12 + monthIdx;
 }
+
+function expandShortYear(y: string): number {
+  const num = parseInt(y, 10);
+  return num < 100 ? 2000 + num : num;
+}
+
+function periodToMonthYear(period: string, boundary: 'start' | 'end'): string {
+  const norm = normalizeDateInput(period.trim());
+
+  const fyMatch = norm.match(/^FY(\d{2,4})$/i);
+  if (fyMatch) {
+    const yr = expandShortYear(fyMatch[1]);
+    return `${boundary === 'start' ? 'Jan' : 'Dec'} ${yr}`;
+  }
+
+  const halfMatch = norm.match(/^H([12])\s+(\d{2,4})$/i);
+  if (halfMatch) {
+    const h = parseInt(halfMatch[1], 10);
+    const yr = expandShortYear(halfMatch[2]);
+    const monthIdx = boundary === 'start' ? (h === 1 ? 0 : 6) : (h === 1 ? 5 : 11);
+    return `${MONTHS[monthIdx]} ${yr}`;
+  }
+
+  const qMatch = norm.match(/^Q([1-4])\s+(\d{2,4})$/i);
+  if (qMatch) {
+    const q = parseInt(qMatch[1], 10);
+    const yr = expandShortYear(qMatch[2]);
+    const monthIdx = boundary === 'start' ? (q - 1) * 3 : q * 3 - 1;
+    return `${MONTHS[monthIdx]} ${yr}`;
+  }
+
+  const weekMatch = norm.match(/^W(\d{1,2})\s+(\d{2,4})$/i);
+  if (weekMatch) {
+    const weekNum = parseInt(weekMatch[1], 10);
+    const yr = expandShortYear(weekMatch[2]);
+    const jan4 = new Date(Date.UTC(yr, 0, 4));
+    const jan4Day = (jan4.getUTCDay() + 6) % 7;
+    const mon1 = new Date(jan4.getTime() - jan4Day * 86400000);
+    const offsetDays = (weekNum - 1) * 7 + (boundary === 'end' ? 6 : 0);
+    const target = new Date(mon1.getTime() + offsetDays * 86400000);
+    return `${MONTHS[target.getUTCMonth()]} ${target.getUTCFullYear()}`;
+  }
+
+  const monthMatch = norm.match(/^([A-Za-z]{3})\s+(\d{2,4})$/);
+  if (monthMatch) {
+    const m = monthMatch[1].charAt(0).toUpperCase() + monthMatch[1].slice(1, 3).toLowerCase();
+    const yr = expandShortYear(monthMatch[2]);
+    if (MONTHS.includes(m)) return `${m} ${yr}`;
+  }
+
+  return norm;
+}
+
+export interface FormattedAppliedRange {
+  start: string;
+  end: string;
+  rangeText: string;
+  totalText: string;
+  grainLabel: string;
+  periodCount: number;
+  timeCardText: string;
+}
+
+export function formatAppliedRange(
+  startDate?: string,
+  endDate?: string,
+  grain?: TimeGrain | string,
+): FormattedAppliedRange {
+  const g = normalizeGrain(grain);
+  const def = getDefaultRangeForGrain(g);
+  const periods = getGrainPeriods(g);
+
+  const rawFrom = normalizeDateInput(startDate?.trim() || def.from);
+  const rawTo = normalizeDateInput(endDate?.trim() || rawFrom || def.to);
+
+  let startIdx = periods.indexOf(rawFrom);
+  let endIdx = periods.indexOf(rawTo);
+  if (startIdx < 0) startIdx = def.range[0];
+  if (endIdx < 0) endIdx = def.range[1];
+  const periodCount = Math.abs(endIdx - startIdx) + 1;
+
+  const start = periodToMonthYear(rawFrom, 'start');
+  const end = periodToMonthYear(rawTo, 'end');
+  const rangeText = `${start} – ${end}`;
+  const totalText = `Total for ${rangeText}`;
+  const grainLabel = g === 'half' ? 'Half-year' : g.charAt(0).toUpperCase() + g.slice(1);
+  const periodWord = periodCount === 1 ? 'period' : 'periods';
+  const timeCardText = `${rangeText} · ${grainLabel} · ${periodCount} ${periodWord}`;
+
+  return {
+    start,
+    end,
+    rangeText,
+    totalText,
+    grainLabel,
+    periodCount,
+    timeCardText,
+  };
+}

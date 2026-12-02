@@ -1,6 +1,7 @@
-import { aggregate, getPeriodsForGrain } from '../utils/aggregate';
+import { aggregate, getPeriodsForGrain, normalizeGrain } from '../utils/aggregate';
 import masterData from '../data/masterData.json';
-import { TableResponse, PlanningTableRow } from '../types';
+import { TableResponse, PlanningTableRow, DraftEditOverlay } from '../types';
+import { TABLE_LINE_ROWS_CONFIG, TableLineKey, resolveDynamicLabels } from '../constants/buildupConfig';
 
 function mapProductLevel(n: number): 'brand' | 'product' {
   return n >= 4 ? 'product' : 'brand';
@@ -18,6 +19,7 @@ export class TableRepository {
     planningCycle?: string;
     compareTo?: string;
     activity?: string;
+    edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
     filters?: any;
   }): Promise<TableResponse> {
     if (params.compareTo) {
@@ -61,6 +63,7 @@ export class TableRepository {
       to: params.to,
       planningCycle: params.planningCycle,
       activity: params.activity,
+      edits: params.edits,
     });
 
     const rows: PlanningTableRow[] = groups.map(g => {
@@ -69,6 +72,23 @@ export class TableRepository {
       const actualFcst: Record<string, number> = {};
       const risk: Record<string, number> = {};
 
+      const groupLineSource: Record<TableLineKey, Record<string, number | null>> = {
+        selected: g.periodSelectedForecast,
+        totalAssumptions: g.periodTotalAssumptions,
+        totalAhead: g.periodTotalAhead,
+        specialPack: g.periodSpecialPack,
+        mixedBrand: g.periodMixedBrand,
+        af: g.periodAf,
+        actualsPY1: g.periodActualsPY1,
+        actualsPY2: g.periodActualsPY2,
+        growthCur: g.periodGrowthCur,
+        growthPY: g.periodGrowthPY,
+      };
+      const lines = {} as NonNullable<PlanningTableRow['lines']>;
+      for (const def of TABLE_LINE_ROWS_CONFIG) {
+        (lines as any)[def.id] = {};
+      }
+
       activePeriods.forEach((p, pIdx) => {
         if (pIdx < currentPeriodIndex) {
           pastActuals[p.label] = g.periodActuals[p.label] || 0;
@@ -76,6 +96,10 @@ export class TableRepository {
           actualFcst[p.label] = g.periodForecast[p.label] || 0;
           opportunity[p.label] = g.periodOpportunity[p.label] || 0;
           risk[p.label] = g.periodRisk[p.label] || 0;
+        }
+        for (const def of TABLE_LINE_ROWS_CONFIG) {
+          const val = groupLineSource[def.id][p.label];
+          (lines as any)[def.id][p.label] = val !== undefined ? val : (def.kind === 'growth' || def.id === 'actualsPY1' || def.id === 'actualsPY2' ? null : 0);
         }
       });
 
@@ -95,9 +119,25 @@ export class TableRepository {
         price: sample?.price || 100,
         pastActuals,
         definitions: { opportunity, actualFcst, risk },
+        lines,
       };
       return row;
     });
+
+    const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain));
+    const rowLabels: Record<string, string> = {};
+    for (const def of TABLE_LINE_ROWS_CONFIG) {
+      const hasAnyValue = rows.some(r =>
+        activePeriods.some(p => (r.lines as any)?.[def.id]?.[p.label] !== null && (r.lines as any)?.[def.id]?.[p.label] !== undefined)
+      );
+      if (hasAnyValue) {
+        rowLabels[def.id] = dynamicLabels[def.id] || def.label;
+      } else {
+        for (const r of rows) {
+          delete (r.lines as any)?.[def.id];
+        }
+      }
+    }
 
     return {
       period: activePeriods.map(p => p.label),
@@ -105,6 +145,7 @@ export class TableRepository {
       level: mapProductLevel(level),
       productLevelNum: level,
       rows,
+      rowLabels,
     };
   }
 

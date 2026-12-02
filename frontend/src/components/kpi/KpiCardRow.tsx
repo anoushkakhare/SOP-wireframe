@@ -8,6 +8,7 @@ import { labels } from '../../constants/labels';
 import { useViewStore } from '../../store/viewStore';
 import { useFilterStore } from '../../store/filterStore';
 import { countDescendants } from '../../utils/countDescendants';
+import { formatAppliedRange } from '../../utils/dateRange';
 import { metaService } from '../../services/metaService';
 import { HierarchyNetwork } from '../hierarchy/HierarchyNetwork';
 
@@ -102,33 +103,9 @@ export const SelectionKpiRow: React.FC<SelectionKpiRowProps> = ({
   }
 
   // Helper 3: Time selection info
-  const normGrain = (timeGrain || 'month').toLowerCase();
-  const grainLabel =
-    normGrain === 'half' || normGrain === 'half_year'
-      ? 'Half-year'
-      : normGrain.charAt(0).toUpperCase() + normGrain.slice(1);
-
   const start = appliedFilters.startDate || '';
   const end = appliedFilters.endDate || start || '';
-
-  const expandYear = (s: string) =>
-    s.replace(/\b25\b/, '2025').replace(/\b26\b/, '2026').replace(/\b27\b/, '2027');
-
-  let rangeText = '';
-  if (!start && !end) {
-    rangeText = 'Jan–Dec 2026';
-  } else if (start === end) {
-    rangeText = expandYear(start);
-  } else {
-    const mFrom = start.match(/^(.*?)\s*(\d{2})$/);
-    const mTo = end.match(/^(.*?)\s*(\d{2})$/);
-    if (mFrom && mTo && mFrom[2] === mTo[2]) {
-      rangeText = `${mFrom[1]}–${mTo[1]} 20${mFrom[2]}`;
-    } else {
-      rangeText = `${expandYear(start)}–${expandYear(end)}`;
-    }
-  }
-  const timeText = `${rangeText} · ${grainLabel}`;
+  const { timeCardText: timeText } = formatAppliedRange(start, end, timeGrain);
 
   // Helper 4: Cycle selection info
   const cycleText = `${appliedFilters.planningCycle || 'Current cycle'} · ${appliedFilters.activity || 'Demand driver'}`;

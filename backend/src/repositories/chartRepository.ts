@@ -1,7 +1,11 @@
-import { aggregate, getPeriodsForGrain } from '../utils/aggregate';
+import { aggregate, getPeriodsForGrain, normalizeGrain } from '../utils/aggregate';
 import masterData from '../data/masterData.json';
 import {
   ForecastLineResponse,
+  ForecastLinesResponse,
+  ForecastLineSeriesItem,
+  BuildupBarItem,
+  BuildupResponse,
   StackedBarResponse,
   StackedBarItem,
   WaterfallResponse,
@@ -12,6 +16,13 @@ import {
   DataQueryParams,
 } from '../types';
 import { LEVELS } from '../constants/hierarchy';
+import {
+  FORECAST_LINE_SERIES_CONFIG,
+  BUILDUP_BAR_CONFIG,
+  ForecastLineSeriesId,
+  BuildupBarId,
+  resolveDynamicLabels,
+} from '../constants/buildupConfig';
 
 const LEVEL_COLORS: Record<number, string> = Object.fromEntries(
   LEVELS.map(l => [l.id, l.color])
@@ -377,6 +388,17 @@ export class ChartRepository {
     const cycleA = params.planningCycle || 'Current cycle';
     const compareTo = params.compareTo;
 
+    const nodeById = new Map(masterData.nodes.map((n) => [n.id, n]));
+    const getCategoryName = (nodeId?: string | null): string | undefined => {
+      let cur = nodeId ? nodeById.get(nodeId) : undefined;
+      while (cur && cur.parentId) {
+        const parent = nodeById.get(cur.parentId);
+        if (!parent) break;
+        cur = parent;
+      }
+      return cur?.name;
+    };
+
     if (compareTo) {
       const isActuals = compareTo.toLowerCase().includes('actual');
       if (level === 1) {
@@ -408,6 +430,7 @@ export class ChartRepository {
             return {
               id: gB.id,
               name: gB.name,
+              category: gB.name,
               value: valB,
               valueA: valA,
               valueB: valB,
@@ -472,6 +495,7 @@ export class ChartRepository {
         childrenByParent.get(pid)!.push({
           id: tgB.id,
           name: tgB.name,
+          category: getCategoryName(tgB.id),
           value: valB,
           valueA: valA,
           valueB: valB,
@@ -494,6 +518,7 @@ export class ChartRepository {
         data.push({
           id: pgB.id,
           name: pgB.name,
+          category: getCategoryName(pgB.id),
           value: parentTotalB,
           valueA: parentTotalA,
           valueB: parentTotalB,
@@ -525,6 +550,7 @@ export class ChartRepository {
         .map(g => ({
           id: g.id,
           name: g.name,
+          category: g.name,
           value: Math.round(g.totalForecast),
         }));
       return { level: levelStr, data };
@@ -561,6 +587,7 @@ export class ChartRepository {
       childrenByParent.get(pid)!.push({
         id: tg.id,
         name: tg.name,
+        category: getCategoryName(tg.id),
         value: Math.round(tg.totalForecast),
         parentId: pid,
         parentName: parentMap.get(pid)?.name || '',
@@ -575,12 +602,142 @@ export class ChartRepository {
       data.push({
         id: pg.id,
         name: pg.name,
+        category: getCategoryName(pg.id),
         value: parentTotal,
         children,
       });
     }
 
     return { level: levelStr, data };
+  }
+
+  private buildForecastLineSeries(
+    periodLabels: string[],
+    groups: ReturnType<typeof aggregate>,
+    priorCycleGroups: ReturnType<typeof aggregate>,
+    mrfGroups: ReturnType<typeof aggregate>,
+    dynamicLabels: Record<string, string>
+  ): ForecastLineSeriesItem[] {
+    const sumNullable = (
+      sourceGroups: ReturnType<typeof aggregate>,
+      getter: (g: (typeof groups)[number]) => number | null | undefined
+    ): number | null => {
+      let hasVal = false;
+      let sum = 0;
+      for (const g of sourceGroups) {
+        const v = getter(g);
+        if (v !== null && v !== undefined) {
+          hasVal = true;
+          sum += v;
+        }
+      }
+      return hasVal ? Math.round(sum) : null;
+    };
+
+    const sumNum = (
+      sourceGroups: ReturnType<typeof aggregate>,
+      getter: (g: (typeof groups)[number]) => number | undefined
+    ): number => {
+      let sum = 0;
+      for (const g of sourceGroups) {
+        sum += getter(g) || 0;
+      }
+      return Math.round(sum);
+    };
+
+    const extractors: Record<ForecastLineSeriesId, (pLabel: string) => number | null> = {
+      af: p => sumNum(groups, g => g.periodAf[p]),
+      actualsPY1: p => sumNullable(groups, g => g.periodActualsPY1[p]),
+      selected: p => sumNum(groups, g => g.periodSelectedForecast[p]),
+      priorCycle: p => sumNum(priorCycleGroups, g => g.periodSelectedForecast[p]),
+      baseline: p => sumNum(mrfGroups, g => g.periodForecast[p]),
+      totalAhead: p => sumNum(groups, g => g.periodTotalAhead[p]),
+      cd: p => sumNum(groups, g => g.periodCdForecast[p]),
+      actualsPY2: p => sumNullable(groups, g => g.periodActualsPY2[p]),
+    };
+
+    return FORECAST_LINE_SERIES_CONFIG
+      .map(def => ({
+        id: def.id,
+        label: dynamicLabels[def.id] || def.label,
+        kind: def.kind,
+        defaultVisible: def.defaultVisible,
+        values: periodLabels.map(p => extractors[def.id](p)),
+      }))
+      .filter(s => s.values.some(v => v !== null));
+  }
+
+  async getForecastLines(params: DataQueryParams = {}): Promise<ForecastLinesResponse> {
+    const { activePeriods, currentPeriodIndex } = getPeriodsForGrain(
+      params.timeGrain as string,
+      params.from,
+      params.to
+    );
+    const baseAggParams = {
+      scope: params.scope,
+      apg: params.apg,
+      level: params.productLevel || 5,
+      timeGrain: params.timeGrain as string,
+      measure: params.measure || params.uom,
+      from: params.from,
+      to: params.to,
+      activity: params.activity,
+      edits: params.edits,
+    };
+    const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
+    const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
+    const mrfGroups = aggregate({ ...baseAggParams, planningCycle: 'MRF' });
+    const x = activePeriods.map(p => p.label);
+    const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain as string));
+    return {
+      x,
+      currentPeriodIndex,
+      series: this.buildForecastLineSeries(x, groups, priorCycleGroups, mrfGroups, dynamicLabels),
+    };
+  }
+
+  async getBuildup(params: DataQueryParams = {}): Promise<BuildupResponse> {
+    const { activePeriods, currentPeriodIndex } = getPeriodsForGrain(
+      params.timeGrain as string,
+      params.from,
+      params.to
+    );
+    const baseAggParams = {
+      scope: params.scope,
+      apg: params.apg,
+      level: params.productLevel || 5,
+      timeGrain: params.timeGrain as string,
+      measure: params.measure || params.uom,
+      from: params.from,
+      to: params.to,
+      activity: params.activity,
+      edits: params.edits,
+    };
+    const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
+    const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
+    const mrfGroups = aggregate({ ...baseAggParams, planningCycle: 'MRF' });
+    const x = activePeriods.map(p => p.label);
+    const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain as string));
+
+    const barExtractors: Record<BuildupBarId, (pLabel: string) => number> = {
+      selected: p => groups.reduce((s, g) => s + (g.periodSelectedForecast[p] || 0), 0),
+      totalAssumptions: p => groups.reduce((s, g) => s + (g.periodTotalAssumptions[p] || 0), 0),
+      mixedBrand: p => groups.reduce((s, g) => s + (g.periodMixedBrand[p] || 0), 0),
+      specialPack: p => groups.reduce((s, g) => s + (g.periodSpecialPack[p] || 0), 0),
+    };
+
+    const bars: BuildupBarItem[] = BUILDUP_BAR_CONFIG.map(def => ({
+      id: def.id,
+      label: def.label,
+      values: x.map(p => Math.round(barExtractors[def.id](p))),
+    }));
+
+    return {
+      x,
+      bars,
+      lines: this.buildForecastLineSeries(x, groups, priorCycleGroups, mrfGroups, dynamicLabels),
+      currentPeriodIndex,
+    };
   }
 }
 

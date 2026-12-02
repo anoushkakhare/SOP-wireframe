@@ -1,5 +1,5 @@
 import { tableRepository } from '../repositories/tableRepository';
-import { TableResponse } from '../types';
+import { TableResponse, DraftEditOverlay } from '../types';
 
 export class TableService {
   async getTable(params: {
@@ -13,6 +13,7 @@ export class TableService {
     planningCycle?: string;
     compareTo?: string;
     activity?: string;
+    edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
     filters?: any;
   }): Promise<TableResponse> {
     return tableRepository.getTable(params);
