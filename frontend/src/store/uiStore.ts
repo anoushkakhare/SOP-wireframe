@@ -9,6 +9,8 @@ export interface ToastItem {
 interface UiState {
   isFilterDrawerOpen: boolean;
   isScenarioDrawerOpen: boolean;
+  isCommentsDrawerOpen: boolean;
+  commentsAdjustmentId: string | null;
   isSaveScenarioModalOpen: boolean;
   isCommitModalOpen: boolean;
   isDiscardConfirmModalOpen: boolean;
@@ -18,6 +20,7 @@ interface UiState {
 
   setFilterDrawerOpen: (open: boolean) => void;
   setScenarioDrawerOpen: (open: boolean) => void;
+  setCommentsDrawerOpen: (open: boolean, adjustmentId?: string | null) => void;
   setSaveScenarioModalOpen: (open: boolean) => void;
   setCommitModalOpen: (open: boolean) => void;
   setDiscardConfirmModalOpen: (open: boolean) => void;
@@ -31,6 +34,8 @@ interface UiState {
 export const useUiStore = create<UiState>((set) => ({
   isFilterDrawerOpen: false,
   isScenarioDrawerOpen: false,
+  isCommentsDrawerOpen: false,
+  commentsAdjustmentId: null,
   isSaveScenarioModalOpen: false,
   isCommitModalOpen: false,
   isDiscardConfirmModalOpen: false,
@@ -40,6 +45,11 @@ export const useUiStore = create<UiState>((set) => ({
 
   setFilterDrawerOpen: (open) => set({ isFilterDrawerOpen: open }),
   setScenarioDrawerOpen: (open) => set({ isScenarioDrawerOpen: open }),
+  setCommentsDrawerOpen: (open, adjustmentId) =>
+    set((state) => ({
+      isCommentsDrawerOpen: open,
+      commentsAdjustmentId: adjustmentId !== undefined ? adjustmentId : state.commentsAdjustmentId,
+    })),
   setSaveScenarioModalOpen: (open) => set({ isSaveScenarioModalOpen: open }),
   setCommitModalOpen: (open) => set({ isCommitModalOpen: open }),
   setDiscardConfirmModalOpen: (open) => set({ isDiscardConfirmModalOpen: open }),

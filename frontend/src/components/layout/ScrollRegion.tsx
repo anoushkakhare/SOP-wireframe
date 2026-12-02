@@ -16,7 +16,7 @@ export const ScrollRegion: React.FC<ScrollRegionProps> = ({
   return (
     <main
       style={hasBottomDock ? { paddingBottom: `${dockHeight + 24}px` } : undefined}
-      className={`w-full overflow-y-auto px-4 md:px-6 py-4 space-y-4 ${
+      className={`flex-1 w-full overflow-y-auto px-4 md:px-6 py-4 space-y-4 ${
         hasBottomDock ? '' : 'pb-12'
       } ${className}`}
     >

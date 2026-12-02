@@ -11,7 +11,8 @@ import { ComparePopover } from '../header/ComparePopover';
 import { DataReviewNav } from '../header/DataReviewNav';
 import { Uom, ProductLevelNum, TimeGrain } from '../../types';
 import { CustomerViewOption, useViewStore } from '../../store/viewStore';
-import { SlidersHorizontal, X, RotateCcw, Megaphone, Filter } from 'lucide-react';
+import { useComments } from '../../hooks/useComments';
+import { SlidersHorizontal, X, RotateCcw, Megaphone, Filter, MessageSquare } from 'lucide-react';
 import { labels } from '../../constants/labels';
 import { LEVEL_MAP } from '../../constants/hierarchy';
 
@@ -41,6 +42,8 @@ interface StickyHeaderProps {
   isTableActive?: boolean;
   activeFilterCount?: number;
   selectionRow?: React.ReactNode;
+  isReviewMode?: boolean;
+  onOpenComments?: () => void;
 }
 
 export const StickyHeader: React.FC<StickyHeaderProps> = ({
@@ -69,6 +72,8 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   isTableActive = false,
   activeFilterCount = 0,
   selectionRow,
+  isReviewMode = false,
+  onOpenComments,
 }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
@@ -76,6 +81,23 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   const isLeadership = location.pathname.startsWith('/leadership');
   const { selects } = labels.header;
   const { activityMode, activityDraft } = useViewStore();
+  const { openCount: openCommentCount } = useComments();
+
+  const commentsButton = onOpenComments ? (
+    <HeaderIconButton
+      icon={<MessageSquare className="w-4 h-4" />}
+      tooltip="Comments"
+      onClick={onOpenComments}
+      badge={
+        openCommentCount > 0 ? (
+          <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-warning border border-primary-700 text-[8px] font-bold text-primary-900 flex items-center justify-center">
+            {openCommentCount}
+          </span>
+        ) : null
+      }
+      ariaLabel="Comments"
+    />
+  ) : null;
 
   // Build product level options showing only allowed levels with colour dots
   const productLevelOptions = allowedLevels.map(id => {
@@ -206,6 +228,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                   }
                   ariaLabel={labels.header.actions.filters}
                 />
+                {commentsButton}
               </div>
             )}
 
@@ -220,7 +243,9 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                   onCreateActivity={onCreateActivity}
                   isTableActive={isTableActive}
                   activeFilterCount={activeFilterCount}
+                  isReviewMode={isReviewMode}
                 />
+                {commentsButton}
               </div>
             )}
 
@@ -268,7 +293,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
               />
             </div>
             {!isLeadership && onSaveScenario && onCommitScenario && onToggleTable && onOpenFilter && onOpenScenarios && (
-              <div className="flex sm:hidden justify-end pt-2 border-t border-white/20">
+              <div className="flex sm:hidden justify-end gap-2 pt-2 border-t border-white/20">
                 <HeaderActions
                   onSaveScenario={onSaveScenario}
                   onCommitScenario={onCommitScenario}
@@ -278,17 +303,20 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                   onCreateActivity={onCreateActivity}
                   isTableActive={isTableActive}
                   activeFilterCount={activeFilterCount}
+                  isReviewMode={isReviewMode}
                 />
+                {commentsButton}
               </div>
             )}
             {isLeadership && onOpenFilter && (
-              <div className="flex sm:hidden justify-end pt-2 border-t border-white/20">
+              <div className="flex sm:hidden justify-end gap-2 pt-2 border-t border-white/20">
                 <HeaderIconButton
                   icon={<Filter className="w-4 h-4" />}
                   tooltip={labels.header.actions.filters}
                   onClick={onOpenFilter}
                   ariaLabel={labels.header.actions.filters}
                 />
+                {commentsButton}
               </div>
             )}
           </div>

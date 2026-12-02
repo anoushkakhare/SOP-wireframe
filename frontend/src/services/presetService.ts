@@ -2,7 +2,7 @@ import { request, ApiError } from './apiClient';
 import { Preset, CreatePresetDto, UpdatePresetDto } from '../types';
 
 const isDemoMode = (): boolean =>
-  Boolean(import.meta.env.VITE_DEMO_MODE && import.meta.env.VITE_DEMO_MODE !== 'false');
+  import.meta.env.VITE_DEMO_MODE !== 'false';
 
 const MAX_PRESETS = 20;
 const MAX_NAME_LENGTH = 40;

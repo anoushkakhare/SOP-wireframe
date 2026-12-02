@@ -47,8 +47,9 @@ export function useCycle() {
 
   const demoSignoffMutation = useMutation({
     mutationFn: () => cycleService.demoCompleteSignoff(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['data-review', 'readiness'] });
+    onSuccess: (data) => {
+      queryClient.setQueryData(['data-review-readiness'], data);
+      queryClient.invalidateQueries({ queryKey: ['data-review-readiness'] });
       invalidate();
     },
   });

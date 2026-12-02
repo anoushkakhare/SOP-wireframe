@@ -36,5 +36,9 @@ export const leadershipService = {
   getWaterfall(params: LeadershipQueryParams = {}): Promise<LeadershipWaterfallResponse> {
     return request<LeadershipWaterfallResponse>(`/leadership/adjustments/waterfall${buildQs(params)}`);
   },
+
+  getAdjustmentById(id: string): Promise<import('../types').AdjustmentDetail> {
+    return request<import('../types').AdjustmentDetail>(`/leadership/adjustments/${encodeURIComponent(id)}`);
+  },
 };
 

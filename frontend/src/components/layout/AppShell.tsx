@@ -3,6 +3,7 @@ import { StickyHeader } from './StickyHeader';
 import { LeftIconRail } from './LeftIconRail';
 import { ScrollRegion } from './ScrollRegion';
 import { FilterDrawer } from '../filters/FilterDrawer';
+import { CommentsDrawer } from '../comments/CommentsDrawer';
 import { ScenarioSelectorDrawer } from '../scenarios/ScenarioSelectorDrawer';
 import { SaveScenarioModal } from '../scenarios/SaveScenarioModal';
 import { CommitConfirmModal } from '../scenarios/CommitConfirmModal';
@@ -16,6 +17,7 @@ import {
   ProductLevelNum,
 } from '../../types';
 import { CustomerViewOption } from '../../store/viewStore';
+import { useUiStore } from '../../store/uiStore';
 import { labels } from '../../constants/labels';
 
 interface AppShellProps {
@@ -68,6 +70,8 @@ interface AppShellProps {
   onConfirmActivityScope?: () => void;
   onCancelActivity?: () => void;
   plannerOptions?: Array<{ id: string; name: string }>;
+  isReviewMode?: boolean;
+  reviewAdjustmentId?: string | null;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -114,8 +118,11 @@ export const AppShell: React.FC<AppShellProps> = ({
   onConfirmActivityScope,
   onCancelActivity,
   plannerOptions,
+  isReviewMode = false,
+  reviewAdjustmentId = null,
 }) => {
   const { dialogs: d } = labels;
+  const { isCommentsDrawerOpen, setCommentsDrawerOpen } = useUiStore();
 
   return (
     <div className="min-h-screen bg-bg-page flex flex-col font-sans text-text-primary">
@@ -148,6 +155,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           isTableActive={isTableActive}
           activeFilterCount={activeFilterCount}
           selectionRow={selectionRow}
+          isReviewMode={isReviewMode}
+          onOpenComments={() => setCommentsDrawerOpen(true, reviewAdjustmentId ?? null)}
         />
 
         <div className="flex flex-1 min-h-[calc(100vh-56px)] pb-14 md:pb-0 overflow-hidden">
@@ -166,6 +175,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         onReset={onResetFilter}
         hierarchyNodes={hierarchyNodes}
         plannerOptions={plannerOptions}
+      />
+
+      <CommentsDrawer
+        isOpen={isCommentsDrawerOpen}
+        onClose={() => setCommentsDrawerOpen(false)}
       />
 
       <ScenarioSelectorDrawer isOpen={isScenarioOpen} onClose={onCloseScenario} />

@@ -3,7 +3,7 @@ import { Drawer } from '../layout/Drawer';
 import { TimeRangeSlider } from './TimeRangeSlider';
 import { FilterActions } from './FilterActions';
 import { HierarchyTreePicker } from './HierarchyTreePicker';
-import { FilterSelect } from './FilterSelect';
+import { FilterSelect, SingleFilterSelect } from './FilterSelect';
 import { HierarchyNode, Preset, PresetView } from '../../types';
 import { useViewStore } from '../../store/viewStore';
 import { useFilterStore } from '../../store/filterStore';
@@ -350,24 +350,15 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
 
           {/* Planner filter (Leadership view) */}
           {plannerOptions && (
-            <div>
-              <p className="text-xs font-semibold text-text-secondary mb-1.5">
-                {labels.leadership.plannerFilter.label}
-              </p>
-              <select
-                value={draftPlannerId}
-                onChange={(e) => setDraftPlannerId(e.target.value)}
-                aria-label={labels.leadership.plannerFilter.label}
-                className="w-full h-9 px-2.5 text-xs bg-surface border border-border rounded-card text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                <option value="">{labels.leadership.plannerFilter.all}</option>
-                {plannerOptions.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SingleFilterSelect
+              label={labels.leadership.plannerFilter.label}
+              value={draftPlannerId}
+              onChange={setDraftPlannerId}
+              options={[
+                { value: '', label: labels.leadership.plannerFilter.all },
+                ...plannerOptions.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
           )}
         </div>
 

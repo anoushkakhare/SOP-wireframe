@@ -5,7 +5,7 @@ import { LeadershipAdjustment, LeadershipWaterfallResponse, WaterfallStep } from
 import { labels } from '../../constants/labels';
 import { formatCompactNumber } from '../../utils/formatters';
 import { WaterfallChart } from '../charts/WaterfallChart';
-import { BuildupChart } from '../charts/BuildupChart';
+import { BuildupChart, BuildupSeriesPopover, useBuildupVisibility } from '../charts/BuildupChart';
 import { useChartData } from '../../hooks/useChartData';
 
 type SortKey = 'createdAt' | 'plannerName' | 'name' | 'type' | 'scope' | 'deltaUnits' | 'status' | 'commentCount';
@@ -35,6 +35,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
   const [sortKey, setSortKey] = useState<SortKey>('createdAt');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const chartData = useChartData();
+  const buildupVisibility = useBuildupVisibility(chartData.buildup.data);
 
   const sortedAdjustments = useMemo(() => {
     const copy = [...adjustments];
@@ -108,8 +109,8 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
   };
 
   return (
-    <section className="bg-surface border border-border rounded-card shadow-card p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="bg-surface border border-border rounded-card shadow-card p-4 sm:p-5 flex flex-col gap-4 flex-1 min-h-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div>
           <h2 className="text-sm font-semibold text-text-primary">{l.title}</h2>
           <p className="text-xs text-text-secondary">{l.subtitle}</p>
@@ -155,23 +156,23 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
         ) : sortedAdjustments.length === 0 ? (
           <div className="py-10 text-center text-xs text-text-secondary">{l.empty}</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+            <table className="w-full table-fixed text-left border-collapse text-xs">
+              <thead className="sticky top-0 z-10 bg-surface">
                 <tr className="border-b border-border text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
                   {(
                     [
-                      ['createdAt', l.columns.date],
-                      ['plannerName', l.columns.planner],
-                      ['name', l.columns.name],
-                      ['type', l.columns.type],
-                      ['scope', l.columns.scope],
-                      ['deltaUnits', l.columns.change],
-                      ['status', l.columns.status],
-                      ['commentCount', l.columns.comments],
-                    ] as Array<[SortKey, string]>
-                  ).map(([key, label]) => (
-                    <th key={key} className="py-2 px-2.5 whitespace-nowrap">
+                      ['createdAt', l.columns.date, 'w-[78px]'],
+                      ['plannerName', l.columns.planner, 'w-[112px]'],
+                      ['name', l.columns.name, 'w-auto'],
+                      ['type', l.columns.type, 'w-[88px]'],
+                      ['scope', l.columns.scope, 'w-[140px]'],
+                      ['deltaUnits', l.columns.change, 'w-[125px]'],
+                      ['status', l.columns.status, 'w-[78px]'],
+                      ['commentCount', l.columns.comments, 'w-[56px]'],
+                    ] as Array<[SortKey, string, string]>
+                  ).map(([key, label, widthClass]) => (
+                    <th key={key} className={`py-2 px-2 whitespace-nowrap ${widthClass}`}>
                       <button
                         type="button"
                         onClick={() => handleSort(key)}
@@ -202,24 +203,30 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
                       onClick={() => navigateToReview(adj.id)}
                       className="hover:bg-primary-50/50 cursor-pointer transition-colors"
                     >
-                      <td className="py-2.5 px-2.5 whitespace-nowrap text-text-secondary tabular-nums">
+                      <td className="py-2.5 px-2 whitespace-nowrap text-text-secondary tabular-nums">
                         {formatDate(adj.createdAt)}
                       </td>
-                      <td className="py-2.5 px-2.5 whitespace-nowrap font-medium text-text-primary">
+                      <td
+                        className="py-2.5 px-2 whitespace-nowrap truncate font-medium text-text-primary"
+                        title={adj.plannerName}
+                      >
                         {adj.plannerName}
                       </td>
-                      <td className="py-2.5 px-2.5 font-semibold text-primary-700 hover:underline">
+                      <td
+                        className="py-2.5 px-2 whitespace-nowrap truncate font-semibold text-primary-700 hover:underline"
+                        title={adj.name}
+                      >
                         {adj.name}
                       </td>
-                      <td className="py-2.5 px-2.5 whitespace-nowrap">
+                      <td className="py-2.5 px-2 whitespace-nowrap">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-bg-page border border-border text-text-secondary">
                           {l.types[adj.type] || adj.type}
                         </span>
                       </td>
-                      <td className="py-2.5 px-2.5 text-text-secondary max-w-[240px] truncate" title={adj.scope.text}>
+                      <td className="py-2.5 px-2 text-text-secondary whitespace-nowrap truncate" title={adj.scope.text}>
                         {adj.scope.text}
                       </td>
-                      <td className={`py-2.5 px-2.5 whitespace-nowrap font-semibold tabular-nums ${changeColor}`}>
+                      <td className={`py-2.5 px-2 whitespace-nowrap font-semibold tabular-nums ${changeColor}`}>
                         <div>
                           {sign}
                           {formatCompactNumber(adj.deltaUnits, { measure: 'units', withSign: false })} ({pctSign}
@@ -230,12 +237,12 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
                           {formatCompactNumber(adj.deltaValue, { measure: 'value', withSign: false })}
                         </div>
                       </td>
-                      <td className="py-2.5 px-2.5 whitespace-nowrap">
+                      <td className="py-2.5 px-2 whitespace-nowrap">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary-50 text-primary-700 capitalize">
                           {adj.status}
                         </span>
                       </td>
-                      <td className="py-2.5 px-2.5 whitespace-nowrap text-text-secondary tabular-nums">
+                      <td className="py-2.5 px-2 whitespace-nowrap text-text-secondary tabular-nums">
                         <span className="inline-flex items-center gap-1">
                           <MessageSquare className="w-3.5 h-3.5" />
                           {adj.commentCount}
@@ -249,33 +256,41 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
           </div>
         )
       ) : (
-        <div className="space-y-6">
-          <div>
-            <div className="flex items-center justify-between mb-2">
+        <div className="flex-1 min-h-0 flex flex-col gap-5 overflow-y-auto pr-1">
+          <div className="flex-1 min-h-[280px] flex flex-col">
+            <div className="flex items-center justify-between mb-2 shrink-0">
               <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
                 {l.waterfallTitle}
               </h3>
               <span className="text-[11px] text-text-secondary">{l.clickHint}</span>
             </div>
-            <WaterfallChart
-              data={waterfall?.steps}
-              isLoading={isWaterfallLoading}
-              isError={isWaterfallError}
-              onRetry={onRetryWaterfall}
-              onStepClick={handleWaterfallClick}
-            />
+            <div className="flex-1 min-h-[240px] w-full">
+              <WaterfallChart
+                data={waterfall?.steps}
+                isLoading={isWaterfallLoading}
+                isError={isWaterfallError}
+                onRetry={onRetryWaterfall}
+                onStepClick={handleWaterfallClick}
+              />
+            </div>
           </div>
 
-          <div className="pt-4 border-t border-border">
-            <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">
-              {l.buildupTitle}
-            </h3>
-            <BuildupChart
-              data={chartData.buildup.data}
-              isLoading={chartData.buildup.isLoading}
-              isError={chartData.buildup.isError}
-              onRetry={chartData.buildup.refetch}
-            />
+          <div className="pt-4 border-t border-border flex-1 min-h-[280px] flex flex-col">
+            <div className="flex items-center justify-between gap-2 mb-2 shrink-0">
+              <h3 className="text-xs font-semibold text-text-secondary uppercase tracking-wider">
+                {l.buildupTitle}
+              </h3>
+              <BuildupSeriesPopover data={chartData.buildup.data} visibility={buildupVisibility} />
+            </div>
+            <div className="flex-1 min-h-[240px] w-full">
+              <BuildupChart
+                data={chartData.buildup.data}
+                isLoading={chartData.buildup.isLoading}
+                isError={chartData.buildup.isError}
+                visibility={buildupVisibility}
+                onRetry={chartData.buildup.refetch}
+              />
+            </div>
           </div>
         </div>
       )}

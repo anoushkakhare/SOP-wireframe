@@ -123,3 +123,92 @@ export const FilterSelect: React.FC<FilterSelectProps> = ({
     </div>
   );
 };
+
+export interface SingleSelectOption {
+  value: string;
+  label: string;
+}
+
+interface SingleFilterSelectProps {
+  label: string;
+  options: SingleSelectOption[];
+  value: string;
+  onChange: (value: string) => void;
+  labelClassName?: string;
+}
+
+/**
+ * SingleFilterSelect – single-select dropdown matching FilterSelect's trigger and white popover.
+ */
+export const SingleFilterSelect: React.FC<SingleFilterSelectProps> = ({
+  label,
+  options,
+  value,
+  onChange,
+  labelClassName = 'block text-[11px] font-semibold text-text-secondary uppercase tracking-wider mb-1',
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const selectedLabel = options.find((o) => o.value === value)?.label ?? options[0]?.label ?? '';
+
+  return (
+    <div ref={containerRef} className="relative">
+      <label className={labelClassName}>{label}</label>
+      <button
+        type="button"
+        onClick={() => setIsOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-label={label}
+        className="w-full flex items-center justify-between px-3 py-2 bg-surface border border-border rounded-card text-left text-xs font-medium text-text-primary hover:border-border-strong transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus:border-primary-700 cursor-pointer"
+      >
+        <span className="truncate font-medium text-text-primary pr-2">{selectedLabel}</span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-text-secondary transition-transform shrink-0 ${isOpen ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      {isOpen && (
+        <div
+          role="listbox"
+          className="absolute left-0 right-0 bottom-auto top-full mt-1 bg-surface border border-border rounded-card shadow-lg z-30 max-h-48 overflow-y-auto p-1"
+        >
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onChange(opt.value);
+                  setIsOpen(false);
+                }}
+                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded text-left text-xs font-medium transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-primary-50 text-primary-700 font-semibold'
+                    : 'text-text-primary hover:bg-primary-50'
+                }`}
+              >
+                <span className="truncate">{opt.label}</span>
+                {isSelected && <Check className="w-3 h-3 text-primary-700 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};

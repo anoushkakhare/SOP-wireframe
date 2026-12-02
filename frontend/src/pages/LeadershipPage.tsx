@@ -130,17 +130,19 @@ export const LeadershipPage: React.FC = () => {
       onResetFilter={resetAll}
       plannerOptions={plannerOptions}
     >
-      <div className="space-y-5">
-        <KpiNumbersRow
-          kpis={kpis}
-          isLoading={isKpisLoading}
-          isError={isKpisError}
-          error={kpisError as Error}
-          onRetry={refetchKpis}
-        />
+      <div className="flex flex-col gap-4 xl:h-[calc(100vh-88px)] xl:min-h-[600px]">
+        <div className="shrink-0">
+          <KpiNumbersRow
+            kpis={kpis}
+            isLoading={isKpisLoading}
+            isError={isKpisError}
+            error={kpisError as Error}
+            onRetry={refetchKpis}
+          />
+        </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
-          <div className="xl:col-span-2 min-w-0">
+        <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-3 gap-5">
+          <div className="xl:col-span-2 min-w-0 min-h-0 flex flex-col">
             <AdjustmentsCard
               adjustments={adjustments}
               isLoading={isAdjustmentsLoading}
@@ -151,7 +153,7 @@ export const LeadershipPage: React.FC = () => {
               onRetryWaterfall={refetchWaterfall}
             />
           </div>
-          <div className="xl:col-span-1 min-w-0">
+          <div className="xl:col-span-1 min-w-0 min-h-0 flex flex-col">
             <CycleControlsPanel />
           </div>
         </div>

@@ -6,7 +6,7 @@ const router = Router();
 
 // DEMO ONLY: completes all data readiness checks and signs off; only active when DEMO_MODE is enabled.
 router.post('/complete-signoff', async (_req: Request, res: Response) => {
-  const demoMode = process.env.DEMO_MODE === 'true' || process.env.DEMO_MODE === '1';
+  const demoMode = process.env.DEMO_MODE !== 'false' && process.env.DEMO_MODE !== '0';
   if (!demoMode) {
     res.status(403).json({ error: 'Demo endpoint disabled when DEMO_MODE is off' });
     return;

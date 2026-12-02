@@ -20,6 +20,7 @@ interface BottomDockProps {
   level: ProductLevel;
   productLevelNum?: ProductLevelNum;
   isLoading?: boolean;
+  isReviewMode?: boolean;
 }
 
 /**
@@ -31,6 +32,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   level,
   productLevelNum,
   isLoading = false,
+  isReviewMode = false,
 }) => {
   const {
     isDockOpen,
@@ -75,10 +77,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const effectiveHeight = Math.min(maxDockHeight, Math.max(140, dockHeight));
 
   const { timeGrain, compare, productLevel, measure, activityMode, activityDraft, updateActivityDraft, resetActivity } = useViewStore();
-  const canEdit = !compare.on && (timeGrain === 'month' || timeGrain === 'week');
-  const disabledReason = compare.on
-    ? 'Table editing disabled in compare mode'
-    : 'Switch to Month or Week to edit';
+  const canEdit = !isReviewMode && !compare.on && (timeGrain === 'month' || timeGrain === 'week');
+  const disabledReason = isReviewMode
+    ? 'Table editing disabled in review mode'
+    : compare.on
+      ? 'Table editing disabled in compare mode'
+      : 'Switch to Month or Week to edit';
 
   const { setDiscardConfirmModalOpen, addToast } = useUiStore();
   const { createActivity, isCreating, updateActivity, isUpdating } = useActivities();
@@ -101,10 +105,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const hasDraft = Object.keys(draftEdits).length > 0;
 
   React.useEffect(() => {
-    if (isEditActivity && mode === 'view') {
+    if (isReviewMode && mode === 'edit') {
+      setMode('view');
+    } else if (!isReviewMode && isEditActivity && mode === 'view') {
       setMode('edit');
     }
-  }, [isEditActivity, mode, setMode]);
+  }, [isReviewMode, isEditActivity, mode, setMode]);
 
   React.useEffect(() => {
     if (!isEditActivity && mode === 'edit' && !canEdit) {
@@ -232,7 +238,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             onToggleEdit={handleToggleEdit}
             onToggleDelta={handleToggleDelta}
             onCloseOrSave={handleCloseOrSave}
-            canEdit={isEditActivity ? true : canEdit}
+            canEdit={isReviewMode ? false : (isEditActivity ? true : canEdit)}
             disabledTooltip={disabledReason}
           />
         </div>

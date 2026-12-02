@@ -761,5 +761,36 @@ export interface LeadershipWaterfallResponse extends WaterfallResponse {
   netDelta: number;
 }
 
+export interface CommentEntry {
+  id: string;
+  authorId: string;
+  authorName?: string;
+  text: string;
+  createdAt: string;
+  editedAt: string | null;
+}
+
+export type CommentThreadStatus = 'open' | 'resolved';
+
+export interface CommentThread {
+  id: string;
+  adjustmentId: string | null;
+  status: CommentThreadStatus;
+  assigneeId: string;
+  assigneeName?: string;
+  createdById: string;
+  createdByName?: string;
+  comments: CommentEntry[];
+}
+
+export interface AdjustmentDetail extends LeadershipAdjustment {
+  readOnly: true;
+  comments: CommentThread[];
+  notes?: string;
+  driverIds?: string[];
+  baselineUnits: number;
+  adjustedUnits: number;
+}
+
 
 

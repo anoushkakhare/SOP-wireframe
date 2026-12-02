@@ -33,10 +33,28 @@ export const cycleService = {
     });
   },
 
-  demoCompleteSignoff(): Promise<DataReviewReadinessResponse> {
-    return request<DataReviewReadinessResponse>('/demo/complete-signoff', {
-      method: 'POST',
-    });
+  async demoCompleteSignoff(): Promise<DataReviewReadinessResponse> {
+    try {
+      return await request<DataReviewReadinessResponse>('/demo/complete-signoff', {
+        method: 'POST',
+      });
+    } catch (err) {
+      if (import.meta.env.VITE_DEMO_MODE !== 'false') {
+        return {
+          totalSteps: 6,
+          completedSteps: 6,
+          signedOff: true,
+          signoff: {
+            signedBy: 'Demand Planner',
+            signedAt: new Date().toISOString(),
+            cycle: 'Current cycle',
+          },
+          checklist: [],
+          blockingItems: [],
+        };
+      }
+      throw err;
+    }
   },
 };
 

@@ -52,7 +52,7 @@ export const CycleControlsPanel: React.FC = () => {
 
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [note, setNote] = useState('');
-  const [isAuditOpen, setIsAuditOpen] = useState(false);
+  const [isAuditOpen, setIsAuditOpen] = useState(true);
 
   const status = cycle?.status ?? 'open';
   const totalSteps = DATA_REVIEW_TOTAL_STEPS;
@@ -141,8 +141,8 @@ export const CycleControlsPanel: React.FC = () => {
         : { title: l.confirm.lockTitle, body: l.confirm.lockBody, cta: l.confirm.confirmLock, danger: true };
 
   return (
-    <aside className="bg-surface border border-border rounded-card shadow-card p-4 sm:p-5 space-y-4">
-      <h2 className="text-sm font-semibold text-text-primary">{l.title}</h2>
+    <aside className="bg-surface border border-border rounded-card shadow-card p-4 sm:p-5 flex flex-col gap-4 flex-1 min-h-0">
+      <h2 className="text-sm font-semibold text-text-primary shrink-0">{l.title}</h2>
 
       {isLoading ? (
         <div className="text-xs text-text-secondary py-4">{labels.generic.loading}</div>
@@ -273,11 +273,11 @@ export const CycleControlsPanel: React.FC = () => {
           )}
 
           {/* Collapsible Audit log */}
-          <div className="pt-3 border-t border-border">
+          <div className="pt-3 border-t border-border flex-1 min-h-0 flex flex-col">
             <button
               type="button"
               onClick={() => setIsAuditOpen((v) => !v)}
-              className="w-full flex items-center justify-between text-xs font-semibold text-text-primary hover:text-primary-700 transition-colors cursor-pointer"
+              className="w-full shrink-0 flex items-center justify-between text-xs font-semibold text-text-primary hover:text-primary-700 transition-colors cursor-pointer"
             >
               <span>
                 {l.auditLogTitle} ({cycle?.auditLog?.length ?? 0})
@@ -290,7 +290,7 @@ export const CycleControlsPanel: React.FC = () => {
             </button>
 
             {isAuditOpen && (
-              <div className="mt-2.5 space-y-2 max-h-64 overflow-y-auto pr-1">
+              <div className="mt-2.5 space-y-2 flex-1 min-h-0 overflow-y-auto pr-1">
                 {!cycle?.auditLog || cycle.auditLog.length === 0 ? (
                   <p className="text-xs text-text-secondary">{l.auditLogEmpty}</p>
                 ) : (

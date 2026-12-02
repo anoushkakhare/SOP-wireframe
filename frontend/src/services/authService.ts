@@ -1,5 +1,5 @@
 import { request } from './apiClient';
-import { LoginResponse, Role } from '../types';
+import { LoginResponse, Role, User } from '../types';
 
 export const authService = {
   async login(role: Role = 'demand_planner'): Promise<LoginResponse> {
@@ -7,6 +7,10 @@ export const authService = {
       method: 'POST',
       body: JSON.stringify({ role }),
     });
+  },
+
+  async listUsers(): Promise<User[]> {
+    return request<User[]>('/auth/users');
   },
 };
 

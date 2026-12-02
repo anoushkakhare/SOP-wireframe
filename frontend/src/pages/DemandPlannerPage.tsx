@@ -1,5 +1,7 @@
 import React from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, Eye } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
 import { CycleFrozenBanner } from '../components/layout/CycleFrozenBanner';
 import { SelectionKpiRow, KpiNumbersRow } from '../components/kpi/KpiCardRow';
@@ -34,6 +36,7 @@ import { SavePresetModal } from '../components/presets/SavePresetModal';
 import { ActivityDetailsModal } from '../components/activities/ActivityDetailsModal';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { metaService } from '../services/metaService';
+import { leadershipService } from '../services/leadershipService';
 import { labels } from '../constants/labels';
 import { allowedLevels } from '../utils/allowedLevels';
 import { setDataRange, formatAppliedRange } from '../utils/dateRange';
@@ -42,10 +45,16 @@ import { ProductLevelNum } from '../types';
 
 export const DemandPlannerPage: React.FC = () => {
   const { user } = useAuthStore();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const reviewId = searchParams.get('review');
+  const isReviewMode = Boolean(reviewId);
 
   React.useEffect(() => {
-    localStorage.setItem('unilever_last_page', '/dashboard');
-  }, []);
+    if (!isReviewMode) {
+      localStorage.setItem('unilever_last_page', '/dashboard');
+    }
+  }, [isReviewMode]);
   const {
     productLevel,
     scope,
@@ -106,6 +115,21 @@ export const DemandPlannerPage: React.FC = () => {
     queryKey: ['meta-options'],
     queryFn: () => metaService.getOptions(),
   });
+
+  const reviewQuery = useQuery({
+    queryKey: ['leadership', 'adjustment', reviewId],
+    queryFn: () => leadershipService.getAdjustmentById(reviewId!),
+    enabled: !!reviewId,
+  });
+
+  React.useEffect(() => {
+    if (!reviewQuery.data) return;
+    discardEdits();
+    resetActivity();
+    const { productNodes, apgs } = reviewQuery.data.scope;
+    if (productNodes && productNodes.length > 0) setScope(productNodes);
+    if (apgs && apgs.length > 0) setApg(apgs);
+  }, [reviewQuery.data, discardEdits, resetActivity, setScope, setApg]);
 
   React.useEffect(() => {
     if (metaQuery.data?.dataRange) {
@@ -345,9 +369,11 @@ export const DemandPlannerPage: React.FC = () => {
       hierarchyNodes={hierarchyNodes}
       productLevel={productLevel}
       allowedLevels={allowed}
-      onCreateActivity={() => setIsActivityDetailsOpen(true)}
+      onCreateActivity={isReviewMode ? undefined : () => setIsActivityDetailsOpen(true)}
       onConfirmActivityScope={handleConfirmActivityScope}
       onCancelActivity={handleCancelActivity}
+      isReviewMode={isReviewMode}
+      reviewAdjustmentId={reviewId}
       customerView={customerView}
       measure={measure}
       timeGrain={timeGrain}
@@ -381,6 +407,31 @@ export const DemandPlannerPage: React.FC = () => {
       onConfirmDiscard={handleConfirmDiscard}
       selectionRow={<SelectionKpiRow hierarchyNodes={hierarchyNodes} />}
     >
+      {isReviewMode && (
+        <div className="mb-4 px-4 py-2.5 rounded-card bg-primary-50 border border-primary-200 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 text-xs text-primary-900">
+            <Eye className="w-4 h-4 text-primary-700 shrink-0" />
+            <span>
+              <strong className="font-semibold">
+                Reviewing: {reviewQuery.data?.name || reviewId}
+              </strong>
+              {reviewQuery.data?.plannerName ? ` by ${reviewQuery.data.plannerName}` : ''}
+              <span className="ml-2 px-1.5 py-0.5 rounded bg-surface border border-primary-200 text-[10px] font-medium text-primary-700">
+                Read-only
+              </span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/leadership')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-card bg-surface border border-border text-xs font-medium text-text-primary hover:bg-bg-subtle transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Leadership</span>
+          </button>
+        </div>
+      )}
+
       <CycleFrozenBanner className="mb-4" />
 
       {/* 1. Numbers row */}
@@ -538,13 +589,21 @@ export const DemandPlannerPage: React.FC = () => {
       </section>
 
       {/* 3. Bottom table dock */}
-      <BottomDock tableData={tableData} level={legacyLevel} productLevelNum={productLevel} isLoading={isTableLoading} />
-
-      <SavePresetModal hierarchyNodes={hierarchyNodes} />
-      <ActivityDetailsModal
-        isOpen={isActivityDetailsOpen}
-        onClose={() => setIsActivityDetailsOpen(false)}
+      <BottomDock
+        tableData={tableData}
+        level={legacyLevel}
+        productLevelNum={productLevel}
+        isLoading={isTableLoading}
+        isReviewMode={isReviewMode}
       />
+
+      {!isReviewMode && <SavePresetModal hierarchyNodes={hierarchyNodes} />}
+      {!isReviewMode && (
+        <ActivityDetailsModal
+          isOpen={isActivityDetailsOpen}
+          onClose={() => setIsActivityDetailsOpen(false)}
+        />
+      )}
     </AppShell>
   );
 };

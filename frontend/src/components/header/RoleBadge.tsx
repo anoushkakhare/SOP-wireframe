@@ -24,7 +24,10 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({ roleTitle, userName = 'Nis
         {initial}
       </div>
       <div className="flex flex-col">
-        <span className="text-sm font-semibold text-white leading-tight truncate max-w-[140px]">
+        <span
+          title={displayName}
+          className="text-sm font-semibold text-white leading-tight truncate max-w-[220px]"
+        >
           {displayName}
         </span>
         <span className="text-[11px] text-white/65 leading-none font-normal">

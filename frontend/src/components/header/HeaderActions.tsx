@@ -16,6 +16,7 @@ interface HeaderActionsProps {
   isTableActive?: boolean;
   hasActiveFilters?: boolean;
   activeFilterCount?: number;
+  isReviewMode?: boolean;
 }
 
 export const HeaderActions: React.FC<HeaderActionsProps> = ({
@@ -28,6 +29,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
   isTableActive = false,
   hasActiveFilters = false,
   activeFilterCount = 0,
+  isReviewMode = false,
 }) => {
   const { actions } = labels.header;
   const { draftEdits } = useTableStore();
@@ -41,28 +43,32 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
   return (
     <div className="flex items-center gap-2">
       {/* Save scenario */}
-      <HeaderIconButton
-        icon={<Save className="w-4 h-4" />}
-        tooltip={isComparing ? 'Scenario save disabled in compare mode' : actions.saveScenario}
-        onClick={isComparing ? () => { } : onSaveScenario}
-        disabled={isComparing}
-        ariaLabel={actions.saveScenario}
-      />
+      {!isReviewMode && (
+        <HeaderIconButton
+          icon={<Save className="w-4 h-4" />}
+          tooltip={isComparing ? 'Scenario save disabled in compare mode' : actions.saveScenario}
+          onClick={isComparing ? () => { } : onSaveScenario}
+          disabled={isComparing}
+          ariaLabel={actions.saveScenario}
+        />
+      )}
 
       {/* Commit scenario */}
-      <HeaderIconButton
-        icon={<CloudUpload className="w-4 h-4" />}
-        tooltip={
-          isCycleFrozen
-            ? labels.leadership.plannerFrozenBanner.commitBlocked
-            : isComparing || isActivityActive
-              ? 'Scenario commit disabled'
-              : actions.commitScenario
-        }
-        onClick={isComparing || isActivityActive || isCycleFrozen ? () => { } : onCommitScenario}
-        disabled={isComparing || isActivityActive || isCycleFrozen}
-        ariaLabel={actions.commitScenario}
-      />
+      {!isReviewMode && (
+        <HeaderIconButton
+          icon={<CloudUpload className="w-4 h-4" />}
+          tooltip={
+            isCycleFrozen
+              ? labels.leadership.plannerFrozenBanner.commitBlocked
+              : isComparing || isActivityActive
+                ? 'Scenario commit disabled'
+                : actions.commitScenario
+          }
+          onClick={isComparing || isActivityActive || isCycleFrozen ? () => { } : onCommitScenario}
+          disabled={isComparing || isActivityActive || isCycleFrozen}
+          ariaLabel={actions.commitScenario}
+        />
+      )}
 
       {/* Table view */}
       <HeaderIconButton
@@ -98,16 +104,18 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
       />
 
       {/* Scenarios */}
-      <HeaderIconButton
-        icon={<Menu className="w-4 h-4" />}
-        tooltip={actions.scenarios}
-        onClick={isActivityActive ? () => { } : onOpenScenarios}
-        disabled={isActivityActive}
-        ariaLabel={actions.scenarios}
-      />
+      {!isReviewMode && (
+        <HeaderIconButton
+          icon={<Menu className="w-4 h-4" />}
+          tooltip={actions.scenarios}
+          onClick={isActivityActive ? () => { } : onOpenScenarios}
+          disabled={isActivityActive}
+          ariaLabel={actions.scenarios}
+        />
+      )}
 
       {/* Create activity */}
-      {onCreateActivity && (
+      {!isReviewMode && onCreateActivity && (
         <HeaderIconButton
           icon={<Megaphone className="w-4 h-4" />}
           tooltip={actions.createActivity}
