@@ -10,7 +10,7 @@ import {
   useForecastLineVisibility,
 } from '../components/charts/ForecastLineChart';
 import { StackedBarChart } from '../components/charts/StackedBarChart';
-import { BuildupChart } from '../components/charts/BuildupChart';
+import { BuildupChart, BuildupSeriesPopover, useBuildupVisibility } from '../components/charts/BuildupChart';
 import { DrillToolbar } from '../components/charts/DrillToolbar';
 import { WaterfallChart } from '../components/charts/WaterfallChart';
 import { TreemapChart } from '../components/charts/TreemapChart';
@@ -192,8 +192,9 @@ export const DemandPlannerPage: React.FC = () => {
 
   const { charts: cl } = labels;
   const levelLabel = LEVEL_MAP[productLevel]?.label || 'Brand';
-  const stackedBarTitle = `Forecast by ${levelLabel} and APG`;
   const [barChartMode, setBarChartMode] = React.useState<'buildup' | 'byLevel'>('buildup');
+  const stackedBarTitle = barChartMode === 'buildup' ? 'Forecast build-up' : `Forecast by ${levelLabel} and APG`;
+  const buildupVisibility = useBuildupVisibility(chartData.buildup.data);
 
   // Map numeric level to legacy 'brand'|'product' for chart components
   const legacyLevel = productLevel >= 4 ? 'product' : 'brand';
@@ -212,7 +213,7 @@ export const DemandPlannerPage: React.FC = () => {
     />
   );
 
-  const barHeaderAction = (
+  const renderBarHeaderAction = (includeSeriesPopover: boolean) => (
     <div className="flex items-center gap-1.5">
       <div
         role="group"
@@ -242,6 +243,9 @@ export const DemandPlannerPage: React.FC = () => {
           {`By ${levelLabel} and APG`}
         </button>
       </div>
+      {barChartMode === 'buildup' && includeSeriesPopover && (
+        <BuildupSeriesPopover data={chartData.buildup.data} visibility={buildupVisibility} />
+      )}
       {drillToolbar}
     </div>
   );
@@ -342,12 +346,14 @@ export const DemandPlannerPage: React.FC = () => {
               </FullscreenChartFrame>
             )}
             {fullscreenChartId === 'chart-stacked' && (
-              <FullscreenChartFrame title={stackedBarTitle} onClose={closeFullscreen} headerAction={barHeaderAction}>
+              <FullscreenChartFrame title={stackedBarTitle} onClose={closeFullscreen} headerAction={renderBarHeaderAction(false)}>
                 {barChartMode === 'buildup' ? (
                   <BuildupChart
                     data={chartData.buildup.data}
                     isLoading={chartData.buildup.isLoading}
                     isError={chartData.buildup.isError}
+                    isFullscreen
+                    visibility={buildupVisibility}
                     onRetry={chartData.buildup.refetch}
                   />
                 ) : (
@@ -408,12 +414,13 @@ export const DemandPlannerPage: React.FC = () => {
               />
             </ChartCard>
 
-            <ChartCard title={stackedBarTitle} onToggleFullscreen={() => openFullscreen('chart-stacked')} headerAction={barHeaderAction}>
+            <ChartCard title={stackedBarTitle} onToggleFullscreen={() => openFullscreen('chart-stacked')} headerAction={renderBarHeaderAction(true)}>
               {barChartMode === 'buildup' ? (
                 <BuildupChart
                   data={chartData.buildup.data}
                   isLoading={chartData.buildup.isLoading}
                   isError={chartData.buildup.isError}
+                  visibility={buildupVisibility}
                   onRetry={chartData.buildup.refetch}
                 />
               ) : (

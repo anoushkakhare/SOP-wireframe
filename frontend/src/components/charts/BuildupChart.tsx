@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -9,7 +10,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { BuildupResponse } from '../../types';
+import { BuildupResponse, ForecastLineSeriesItem } from '../../types';
 import { formatCompactNumber } from '../../utils/formatters';
 import { labels } from '../../constants/labels';
 import { ChartEmptyState } from './ChartEmptyState';
@@ -19,10 +20,10 @@ import { getStraddlingTooltip } from '../../utils/weekSplit';
 import { getSeriesColor, renderSeriesMarker } from './ForecastLineChart';
 
 const BAR_COLORS: Record<string, string> = {
-  selected: '#0F0E9A',
-  totalAssumptions: '#4F4EC6',
-  mixedBrand: '#A3A2E2',
-  specialPack: '#D6D6F1',
+  selected: '#2E9E5B',
+  totalAssumptions: '#F2B84B',
+  mixedBrand: '#7FD1E8',
+  specialPack: '#2F6FDE',
 };
 
 const BAR_ORDER: Array<{ id: string; defaultLabel: string }> = [
@@ -32,9 +33,11 @@ const BAR_ORDER: Array<{ id: string; defaultLabel: string }> = [
   { id: 'specialPack', defaultLabel: 'Special pack placeholder' },
 ];
 
+const DEFAULT_BUILDUP_LINES = new Set(['af', 'actualsPY1', 'priorCycle']);
+
 const AXIS_COLOR = '#5A6078';
 const GRID_COLOR = '#E8EAF1';
-const VISIBILITY_STORAGE_KEY = 'buildup-chart-visibility:v1';
+const VISIBILITY_STORAGE_KEY = 'buildup-chart-visibility:v2';
 
 function loadVisibility(): Record<string, boolean> {
   try {
@@ -55,12 +58,222 @@ function saveVisibility(map: Record<string, boolean>): void {
   }
 }
 
+export interface BuildupBarEntry {
+  id: string;
+  label: string;
+  values: number[];
+  color: string;
+}
+
+export function buildOrderedBars(data?: BuildupResponse): BuildupBarEntry[] {
+  const barMap = new Map((data?.bars ?? []).map((b) => [b.id, b]));
+  return BAR_ORDER.map(({ id, defaultLabel }) => ({
+    id,
+    label: barMap.get(id)?.label ?? defaultLabel,
+    values: barMap.get(id)?.values ?? [],
+    color: BAR_COLORS[id] ?? '#8A8FA8',
+  }));
+}
+
+export function useBuildupVisibility(data?: BuildupResponse) {
+  const [visibilityMap, setVisibilityMap] = useState<Record<string, boolean>>(() => loadVisibility());
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+
+  const orderedBars = useMemo(() => buildOrderedBars(data), [data]);
+  const lineSeries = data?.lines ?? [];
+
+  const isVisible = (key: string, defaultVisible: boolean): boolean =>
+    visibilityMap[key] ?? defaultVisible;
+
+  const toggleKey = (key: string, defaultVisible: boolean) => {
+    setVisibilityMap((prev) => {
+      const next = { ...prev, [key]: !(prev[key] ?? defaultVisible) };
+      saveVisibility(next);
+      return next;
+    });
+  };
+
+  const resetVisibility = () => {
+    const next: Record<string, boolean> = {};
+    for (const b of orderedBars) {
+      next[`bar:${b.id}`] = true;
+    }
+    for (const s of lineSeries) {
+      next[`line:${s.id}`] = DEFAULT_BUILDUP_LINES.has(s.id);
+    }
+    setVisibilityMap(next);
+    saveVisibility(next);
+  };
+
+  return {
+    orderedBars,
+    lineSeries,
+    isVisible,
+    toggleKey,
+    resetVisibility,
+    hoveredKey,
+    setHoveredKey,
+  };
+}
+
+export type BuildupVisibilityState = ReturnType<typeof useBuildupVisibility>;
+
+interface BuildupChipsListProps {
+  orderedBars: BuildupBarEntry[];
+  lineSeries: ForecastLineSeriesItem[];
+  visibility: BuildupVisibilityState;
+}
+
+const BuildupChipsList: React.FC<BuildupChipsListProps> = ({
+  orderedBars,
+  lineSeries,
+  visibility,
+}) => {
+  const { isVisible, toggleKey, resetVisibility, setHoveredKey } = visibility;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-text-secondary">
+          Build-up
+        </span>
+        {orderedBars.map((b) => {
+          const key = `bar:${b.id}`;
+          const visible = isVisible(key, true);
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => toggleKey(key, true)}
+              onMouseEnter={() => setHoveredKey(key)}
+              onMouseLeave={() => setHoveredKey(null)}
+              aria-pressed={visible}
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${
+                visible
+                  ? 'bg-surface border-border text-text-primary hover:border-primary-400'
+                  : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
+              }`}
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-[2px] inline-block shrink-0"
+                style={{ backgroundColor: b.color }}
+              />
+              <span className={visible ? '' : 'line-through'}>{b.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-text-secondary">
+          Lines
+        </span>
+        {lineSeries.map((s) => {
+          const key = `line:${s.id}`;
+          const defaultVis = DEFAULT_BUILDUP_LINES.has(s.id);
+          const visible = isVisible(key, defaultVis);
+          const color = getSeriesColor(s.id);
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => toggleKey(key, defaultVis)}
+              onMouseEnter={() => setHoveredKey(key)}
+              onMouseLeave={() => setHoveredKey(null)}
+              aria-pressed={visible}
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${
+                visible
+                  ? 'bg-surface border-border text-text-primary hover:border-primary-400'
+                  : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
+              }`}
+            >
+              <span className="inline-flex items-center shrink-0">
+                <span
+                  className="w-3 h-0 inline-block border-t-2"
+                  style={{
+                    borderColor: color,
+                    borderStyle: s.kind === 'forecast' ? 'dashed' : 'solid',
+                  }}
+                />
+              </span>
+              <span className={visible ? '' : 'line-through'}>{s.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="ml-auto flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={resetVisibility}
+          className="px-1.5 py-0.5 rounded text-[11px] font-medium text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
+        >
+          Reset
+        </button>
+      </div>
+    </>
+  );
+};
+
+interface BuildupSeriesPopoverProps {
+  data?: BuildupResponse;
+  visibility: BuildupVisibilityState;
+}
+
+export const BuildupSeriesPopover: React.FC<BuildupSeriesPopoverProps> = ({
+  data,
+  visibility,
+}) => {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [open]);
+
+  if (!data || data.x.length === 0) return null;
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={`h-7 px-2 inline-flex items-center gap-1 rounded-card text-xs font-medium border transition-colors cursor-pointer ${
+          open
+            ? 'bg-primary-50 border-primary-300 text-primary-700'
+            : 'bg-surface border-border text-text-secondary hover:text-text-primary hover:bg-primary-50'
+        }`}
+      >
+        <SlidersHorizontal className="w-3 h-3" />
+        <span>Series</span>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-1 z-30 w-80 max-h-[260px] overflow-y-auto bg-surface border border-border rounded-card shadow-lg p-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+          <BuildupChipsList
+            orderedBars={visibility.orderedBars}
+            lineSeries={visibility.lineSeries}
+            visibility={visibility}
+          />
+        </div>
+      )}
+    </div>
+  );
+};
+
 const CustomBuildupXAxisTick = (props: any) => {
-  const { x, y, payload } = props;
+  const { x, y, payload, rotate } = props;
   const fullText = String(payload?.value || '');
   const splitTooltip = getStraddlingTooltip(fullText);
   const maxChars = 12;
-  const displayText = fullText.length > maxChars ? `${fullText.slice(0, maxChars)}…` : fullText;
+  const displayText = rotate && fullText.length > maxChars ? `${fullText.slice(0, maxChars)}…` : fullText;
 
   return (
     <g transform={`translate(${x},${y})`}>
@@ -69,9 +282,9 @@ const CustomBuildupXAxisTick = (props: any) => {
         x={0}
         y={0}
         dy={12}
-        dx={-4}
-        textAnchor="end"
-        transform="rotate(-35)"
+        dx={rotate ? -4 : 0}
+        textAnchor={rotate ? 'end' : 'middle'}
+        transform={rotate ? 'rotate(-35)' : undefined}
         fill={splitTooltip ? '#B7791F' : AXIS_COLOR}
         fontSize={11}
         fontWeight={splitTooltip ? 600 : 500}
@@ -88,6 +301,8 @@ interface BuildupChartProps {
   isError?: boolean;
   statusCode?: number;
   onRetry?: () => void;
+  isFullscreen?: boolean;
+  visibility?: BuildupVisibilityState;
 }
 
 export const BuildupChart: React.FC<BuildupChartProps> = ({
@@ -96,14 +311,32 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
   isError = false,
   statusCode,
   onRetry,
+  isFullscreen = false,
+  visibility: externalVisibility,
 }) => {
   const { charts } = labels;
   const { productLevel, scope, apg, measure, timeGrain } = useViewStore();
   const measureLabel = measure === 'value' ? 'Value (₹)' : measure === 'cases' ? 'Cases' : 'Units';
 
   const [zoomRange, setZoomRange] = useState<[number, number]>([0, 100]);
-  const [visibilityMap, setVisibilityMap] = useState<Record<string, boolean>>(() => loadVisibility());
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const internalVisibility = useBuildupVisibility(data);
+  const visibility = externalVisibility ?? internalVisibility;
+  const { orderedBars, lineSeries, isVisible, hoveredKey, setHoveredKey } = visibility;
+
+  const plotContainerRef = useRef<HTMLDivElement>(null);
+  const [plotContainerWidth, setPlotContainerWidth] = useState(0);
+
+  useEffect(() => {
+    const el = plotContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setPlotContainerWidth(entry.contentRect.width);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     setZoomRange([0, 100]);
@@ -129,40 +362,18 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
     );
   }
 
-  const barMap = new Map(data.bars.map((b) => [b.id, b]));
-  const orderedBars = BAR_ORDER.map(({ id, defaultLabel }) => ({
-    id,
-    label: barMap.get(id)?.label ?? defaultLabel,
-    values: barMap.get(id)?.values ?? [],
-    color: BAR_COLORS[id] ?? '#8A8FA8',
-  }));
-  const lineSeries = data.lines ?? [];
-
-  const isVisible = (key: string, defaultVisible: boolean): boolean =>
-    visibilityMap[key] ?? defaultVisible;
-
-  const toggleKey = (key: string, defaultVisible: boolean) => {
-    setVisibilityMap((prev) => {
-      const next = { ...prev, [key]: !(prev[key] ?? defaultVisible) };
-      saveVisibility(next);
-      return next;
-    });
-  };
-
-  const handleReset = () => {
-    const next: Record<string, boolean> = {};
-    for (const b of orderedBars) {
-      next[`bar:${b.id}`] = true;
-    }
-    for (const s of lineSeries) {
-      next[`line:${s.id}`] = s.defaultVisible;
-    }
-    setVisibilityMap(next);
-    saveVisibility(next);
-  };
-
   const visibleBars = orderedBars.filter((b) => isVisible(`bar:${b.id}`, true));
-  const visibleLines = lineSeries.filter((s) => isVisible(`line:${s.id}`, s.defaultVisible));
+  const visibleLines = lineSeries.filter((s) =>
+    isVisible(`line:${s.id}`, DEFAULT_BUILDUP_LINES.has(s.id))
+  );
+
+  const currentPeriodIndex = data.currentPeriodIndex ?? -1;
+  const lastActualIndex =
+    currentPeriodIndex > 0
+      ? currentPeriodIndex - 1
+      : currentPeriodIndex === 0
+        ? -1
+        : data.x.length - 1;
 
   const chartData = data.x.map((time, idx) => {
     const row: Record<string, any> = { time };
@@ -170,7 +381,13 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
       row[`bar_${b.id}`] = b.values[idx] ?? 0;
     }
     for (const s of lineSeries) {
-      row[`line_${s.id}`] = s.values[idx] ?? null;
+      const v = s.values[idx] ?? null;
+      row[`line_${s.id}`] = v;
+      if (s.id !== 'actualsPY1' && s.id !== 'actualsPY2') {
+        row[`line_${s.id}_actual`] = idx <= lastActualIndex ? v : null;
+        row[`line_${s.id}_forecast`] =
+          idx >= Math.max(0, lastActualIndex) && currentPeriodIndex >= 0 ? v : null;
+      }
     }
     return row;
   });
@@ -190,6 +407,9 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
   const yMax = Math.max(yMin + 1, Math.round((maxTotal * zoomRange[1]) / 100));
 
   const minPlotWidth = data.x.length * 56;
+  const effectivePlotWidth = Math.max(plotContainerWidth || minPlotWidth, minPlotWidth);
+  const slotWidth = Math.max(1, effectivePlotWidth - 65) / Math.max(1, data.x.length);
+  const rotateXLabels = data.x.some((lbl) => lbl.length * 6.8 + 10 > slotWidth);
 
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
@@ -208,7 +428,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
         )}
 
         {/* Horizontal scrollable plot area */}
-        <div className="flex-1 h-full min-h-0 overflow-x-auto overflow-y-hidden">
+        <div ref={plotContainerRef} className="flex-1 h-full min-h-0 overflow-x-auto overflow-y-hidden">
           <div
             style={{
               minWidth: '100%',
@@ -219,14 +439,14 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={chartData}
-                margin={{ top: 16, right: 15, left: 0, bottom: 25 }}
+                margin={{ top: 16, right: 15, left: 0, bottom: rotateXLabels ? 25 : 8 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
                 <XAxis
                   dataKey="time"
                   interval={0}
-                  tick={<CustomBuildupXAxisTick />}
-                  height={60}
+                  tick={<CustomBuildupXAxisTick rotate={rotateXLabels} />}
+                  height={rotateXLabels ? 60 : 28}
                   tickLine={false}
                   axisLine={{ stroke: GRID_COLOR }}
                 />
@@ -285,7 +505,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                                 );
                               })}
                               <div className="pt-1 border-t border-border flex justify-between gap-4 font-bold text-text-primary">
-                                <span>Total ahead forecast:</span>
+                                <span>Total header forecast:</span>
                                 <span className="tabular-nums">
                                   {formatCompactNumber(stackTotal, { isNeutral: true, measure })}
                                 </span>
@@ -337,7 +557,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                       fill={b.color}
                       fillOpacity={isDimmed ? 0.25 : 1}
                       stroke="none"
-                      maxBarSize={40}
+                      maxBarSize={36}
                       isAnimationActive={false}
                       onMouseEnter={() => setHoveredKey(key)}
                       onMouseLeave={() => setHoveredKey(null)}
@@ -351,42 +571,139 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                   const isHovered = hoveredKey === key;
                   const isDimmed = hoveredKey !== null && !isHovered;
                   const opacity = isDimmed ? 0.25 : 1;
+                  const strokeW = isHovered ? 3.5 : 3;
+                  const haloW = strokeW + 3;
+                  const markerR = isHovered ? 3.8 : 3.2;
+                  const isAlwaysActual = s.id === 'actualsPY1' || s.id === 'actualsPY2';
+
+                  const renderActualDot = (dotProps: any) => {
+                    if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
+                      return <g key={dotProps.key} />;
+                    }
+                    return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, opacity, markerR, dotProps.key, true);
+                  };
+
+                  const renderForecastDot = (dotProps: any) => {
+                    if (
+                      dotProps.cx == null ||
+                      dotProps.cy == null ||
+                      dotProps.value == null ||
+                      (lastActualIndex >= 0 && dotProps.index <= lastActualIndex)
+                    ) {
+                      return <g key={dotProps.key} />;
+                    }
+                    return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, opacity, markerR, dotProps.key, true);
+                  };
+
+                  const renderActiveDot = (dotProps: any) => {
+                    if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
+                      return <g key={dotProps.key} />;
+                    }
+                    return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, 1, 4.5, dotProps.key, true);
+                  };
+
+                  if (isAlwaysActual) {
+                    return (
+                      <React.Fragment key={s.id}>
+                        <Line
+                          name={s.label}
+                          type="monotone"
+                          dataKey={`line_${s.id}`}
+                          stroke="#FFFFFF"
+                          strokeWidth={haloW}
+                          strokeOpacity={opacity}
+                          connectNulls={false}
+                          isAnimationActive={false}
+                          dot={false}
+                          activeDot={false}
+                        />
+                        <Line
+                          name={s.label}
+                          type="monotone"
+                          dataKey={`line_${s.id}`}
+                          stroke={color}
+                          strokeWidth={strokeW}
+                          strokeOpacity={opacity}
+                          connectNulls={false}
+                          isAnimationActive={false}
+                          onMouseEnter={() => setHoveredKey(key)}
+                          onMouseLeave={() => setHoveredKey(null)}
+                          dot={renderActualDot}
+                          activeDot={renderActiveDot}
+                        />
+                      </React.Fragment>
+                    );
+                  }
 
                   return (
-                    <Line
-                      key={s.id}
-                      name={s.label}
-                      type="monotone"
-                      dataKey={`line_${s.id}`}
-                      stroke={color}
-                      strokeWidth={isHovered ? 2.8 : 2}
-                      strokeOpacity={opacity}
-                      strokeDasharray={s.kind === 'forecast' ? '5 4' : undefined}
-                      connectNulls={false}
-                      isAnimationActive={false}
-                      onMouseEnter={() => setHoveredKey(key)}
-                      onMouseLeave={() => setHoveredKey(null)}
-                      dot={(dotProps: any) => {
-                        if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
-                          return <g key={dotProps.key} />;
-                        }
-                        return renderSeriesMarker(
-                          s.id,
-                          dotProps.cx,
-                          dotProps.cy,
-                          color,
-                          opacity,
-                          isHovered ? 3.5 : 2.8,
-                          dotProps.key
-                        );
-                      }}
-                      activeDot={(dotProps: any) => {
-                        if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
-                          return <g key={dotProps.key} />;
-                        }
-                        return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, 1, 4.5, dotProps.key);
-                      }}
-                    />
+                    <React.Fragment key={s.id}>
+                      {lastActualIndex >= 0 && (
+                        <>
+                          <Line
+                            key={`${s.id}_actual_halo`}
+                            name={s.label}
+                            type="monotone"
+                            dataKey={`line_${s.id}_actual`}
+                            stroke="#FFFFFF"
+                            strokeWidth={haloW}
+                            strokeOpacity={opacity}
+                            connectNulls={false}
+                            isAnimationActive={false}
+                            dot={false}
+                            activeDot={false}
+                          />
+                          <Line
+                            key={`${s.id}_actual`}
+                            name={s.label}
+                            type="monotone"
+                            dataKey={`line_${s.id}_actual`}
+                            stroke={color}
+                            strokeWidth={strokeW}
+                            strokeOpacity={opacity}
+                            connectNulls={false}
+                            isAnimationActive={false}
+                            onMouseEnter={() => setHoveredKey(key)}
+                            onMouseLeave={() => setHoveredKey(null)}
+                            dot={renderActualDot}
+                            activeDot={renderActiveDot}
+                          />
+                        </>
+                      )}
+                      {currentPeriodIndex >= 0 && (
+                        <>
+                          <Line
+                            key={`${s.id}_forecast_halo`}
+                            name={s.label}
+                            type="monotone"
+                            dataKey={`line_${s.id}_forecast`}
+                            stroke="#FFFFFF"
+                            strokeWidth={haloW}
+                            strokeOpacity={opacity}
+                            strokeDasharray="5 4"
+                            connectNulls={false}
+                            isAnimationActive={false}
+                            dot={false}
+                            activeDot={false}
+                          />
+                          <Line
+                            key={`${s.id}_forecast`}
+                            name={s.label}
+                            type="monotone"
+                            dataKey={`line_${s.id}_forecast`}
+                            stroke={color}
+                            strokeWidth={strokeW}
+                            strokeOpacity={opacity}
+                            strokeDasharray="5 4"
+                            connectNulls={false}
+                            isAnimationActive={false}
+                            onMouseEnter={() => setHoveredKey(key)}
+                            onMouseLeave={() => setHoveredKey(null)}
+                            dot={renderForecastDot}
+                            activeDot={renderActiveDot}
+                          />
+                        </>
+                      )}
+                    </React.Fragment>
                   );
                 })}
               </ComposedChart>
@@ -400,86 +717,16 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
         </div>
       </div>
 
-      {/* Toggleable legend chips in two groups: Build-up and Lines */}
-      <div className="shrink-0 pt-1.5 mt-1 border-t border-border/40 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-text-secondary">
-            Build-up
-          </span>
-          {orderedBars.map((b) => {
-            const key = `bar:${b.id}`;
-            const visible = isVisible(key, true);
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => toggleKey(key, true)}
-                onMouseEnter={() => setHoveredKey(key)}
-                onMouseLeave={() => setHoveredKey(null)}
-                aria-pressed={visible}
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${
-                  visible
-                    ? 'bg-surface border-border text-text-primary hover:border-primary-400'
-                    : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
-                }`}
-              >
-                <span
-                  className="w-2.5 h-2.5 rounded-[2px] inline-block shrink-0"
-                  style={{ backgroundColor: b.color }}
-                />
-                <span className={visible ? '' : 'line-through'}>{b.label}</span>
-              </button>
-            );
-          })}
+      {/* Toggleable legend chips in fullscreen only */}
+      {isFullscreen && (
+        <div className="shrink-0 pt-1.5 mt-1 border-t border-border/40 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]">
+          <BuildupChipsList
+            orderedBars={orderedBars}
+            lineSeries={lineSeries}
+            visibility={visibility}
+          />
         </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-text-secondary">
-            Lines
-          </span>
-          {lineSeries.map((s) => {
-            const key = `line:${s.id}`;
-            const visible = isVisible(key, s.defaultVisible);
-            const color = getSeriesColor(s.id);
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => toggleKey(key, s.defaultVisible)}
-                onMouseEnter={() => setHoveredKey(key)}
-                onMouseLeave={() => setHoveredKey(null)}
-                aria-pressed={visible}
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${
-                  visible
-                    ? 'bg-surface border-border text-text-primary hover:border-primary-400'
-                    : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
-                }`}
-              >
-                <span className="inline-flex items-center shrink-0">
-                  <span
-                    className="w-3 h-0 inline-block border-t-2"
-                    style={{
-                      borderColor: color,
-                      borderStyle: s.kind === 'forecast' ? 'dashed' : 'solid',
-                    }}
-                  />
-                </span>
-                <span className={visible ? '' : 'line-through'}>{s.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="ml-auto flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleReset}
-            className="px-1.5 py-0.5 rounded text-[11px] font-medium text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
-          >
-            Reset
-          </button>
-        </div>
-      </div>
+      )}
     </div>
   );
 };

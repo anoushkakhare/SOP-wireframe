@@ -680,7 +680,7 @@ export class ChartRepository {
   }
 
   async getBuildup(params: DataQueryParams = {}): Promise<BuildupResponse> {
-    const { activePeriods } = getPeriodsForGrain(
+    const { activePeriods, currentPeriodIndex } = getPeriodsForGrain(
       params.timeGrain as string,
       params.from,
       params.to
@@ -719,6 +719,7 @@ export class ChartRepository {
       x,
       bars,
       lines: this.buildForecastLineSeries(x, groups, priorCycleGroups, mrfGroups, dynamicLabels),
+      currentPeriodIndex,
     };
   }
 }

@@ -158,6 +158,7 @@ export interface BuildupResponse {
   x: string[];
   bars: BuildupBarItem[];
   lines: ForecastLineSeriesItem[];
+  currentPeriodIndex?: number;
 }
 
 export interface StackedBarItem {
