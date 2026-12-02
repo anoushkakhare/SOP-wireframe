@@ -71,7 +71,7 @@ export const FilterSelect: React.FC<FilterSelectProps> = ({
         onClick={() => setIsOpen(!isOpen)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className="w-full flex items-center justify-between px-3 py-2 bg-surface border border-border rounded-card text-left text-xs hover:border-border-strong transition-colors focus-visible:ring-2 focus-visible:ring-primary-500"
+        className="w-full flex items-center justify-between px-3 py-2 bg-surface border border-border rounded-card text-left text-xs font-medium text-text-primary hover:border-border-strong transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus:border-primary-700 cursor-pointer"
       >
         <span className="truncate font-medium text-text-primary pr-2">{summaryText}</span>
         <ChevronDown

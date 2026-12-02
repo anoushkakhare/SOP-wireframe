@@ -86,6 +86,7 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.stopPropagation();
         if (openKebabId) {
           setOpenKebabId(null);
         } else {
@@ -206,13 +207,12 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
             aria-haspopup="menu"
             aria-expanded={isOpen}
             aria-label={effectivePreset ? `Preset: ${effectivePreset.name}` : 'Preset: All data (no preset)'}
-            className="w-full text-xs font-medium text-text-primary bg-surface border border-border rounded-input px-3 py-2 flex items-center justify-between gap-2 focus:outline-none focus:border-primary-700 cursor-pointer shadow-sm hover:border-primary-300"
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-surface border border-border rounded-card text-left text-xs font-medium text-text-primary hover:border-border-strong transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus:border-primary-700 cursor-pointer"
           >
             <span className="flex items-center gap-1.5 min-w-0">
               <Bookmark
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  effectivePreset ? 'text-primary-700 fill-primary-700/15' : 'text-text-secondary'
-                }`}
+                className={`w-3.5 h-3.5 shrink-0 ${effectivePreset ? 'text-primary-700 fill-primary-700/15' : 'text-text-secondary'
+                  }`}
               />
               <span className="truncate">
                 {effectivePreset ? effectivePreset.name : 'All data (no preset)'}
@@ -224,9 +224,8 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
               )}
             </span>
             <ChevronDown
-              className={`w-4 h-4 text-text-secondary transition-transform shrink-0 ${
-                isOpen ? 'rotate-180' : ''
-              }`}
+              className={`w-3.5 h-3.5 text-text-secondary transition-transform shrink-0 ${isOpen ? 'rotate-180' : ''
+                }`}
             />
           </button>
         </div>
@@ -239,16 +238,14 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
           aria-expanded={isOpen}
           aria-label={effectivePreset ? `Filter preset: ${effectivePreset.name}` : 'Filter presets'}
           title={effectivePreset ? effectivePreset.name : 'Filter presets'}
-          className={`h-14 md:h-16 md:max-w-[160px] px-2.5 md:px-3 bg-surface border rounded-card shadow-card hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer ${
-            effectivePreset
+          className={`h-14 md:h-16 md:max-w-[160px] px-2.5 md:px-3 bg-surface border rounded-card shadow-card hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer ${effectivePreset
               ? 'border-primary-300 bg-primary-50/40 text-primary-900 hover:border-primary-700'
               : 'border-border-strong text-text-secondary hover:text-text-primary hover:border-primary-300'
-          }`}
+            }`}
         >
           <Bookmark
-            className={`w-4 h-4 shrink-0 ${
-              effectivePreset ? 'text-primary-700 fill-primary-700/15' : 'text-text-secondary'
-            }`}
+            className={`w-4 h-4 shrink-0 ${effectivePreset ? 'text-primary-700 fill-primary-700/15' : 'text-text-secondary'
+              }`}
           />
           <span className="hidden md:inline truncate text-xs font-semibold">
             {effectivePreset ? effectivePreset.name : 'Presets'}
@@ -259,9 +256,8 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
             </span>
           )}
           <ChevronDown
-            className={`hidden md:block w-3.5 h-3.5 text-text-secondary transition-transform shrink-0 ${
-              isOpen ? 'rotate-180' : ''
-            }`}
+            className={`hidden md:block w-3.5 h-3.5 text-text-secondary transition-transform shrink-0 ${isOpen ? 'rotate-180' : ''
+              }`}
           />
         </button>
       )}
@@ -272,9 +268,11 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
           role="menu"
           aria-label="Filter presets"
           onKeyDown={handleMenuKeyDown}
-          className={`absolute left-0 top-full mt-1.5 bg-surface border border-border-strong rounded-card shadow-xl z-40 py-1.5 ${
-            variant === 'select' ? 'w-full' : 'w-72 sm:w-80'
-          }`}
+          className={
+            variant === 'select'
+              ? 'absolute left-0 right-0 top-full mt-1 bg-surface border border-border rounded-card shadow-lg overflow-hidden z-[60]'
+              : 'absolute left-0 top-full mt-1.5 bg-surface border border-border-strong rounded-card shadow-xl z-40 py-1.5 w-72 sm:w-80'
+          }
         >
           {/* All data (no preset) */}
           <button
@@ -322,136 +320,134 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
                       }}
                       className="flex-1 min-w-0 flex items-center gap-2 text-left px-1 py-0.5 cursor-pointer"
                     >
-                        <span className="w-4 flex items-center justify-center shrink-0">
-                          {isActive ? (
-                            <Check className="w-3.5 h-3.5 text-primary-700" />
-                          ) : preset.isDefault ? (
-                            <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-                          ) : null}
-                        </span>
-                        <span
-                          className={`text-xs truncate ${
-                            isActive ? 'font-semibold text-primary-900' : 'text-text-primary'
+                      <span className="w-4 flex items-center justify-center shrink-0">
+                        {isActive ? (
+                          <Check className="w-3.5 h-3.5 text-primary-700" />
+                        ) : preset.isDefault ? (
+                          <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                        ) : null}
+                      </span>
+                      <span
+                        className={`text-xs truncate ${isActive ? 'font-semibold text-primary-900' : 'text-text-primary'
                           }`}
-                          title={preset.name}
-                        >
-                          {preset.name}
-                        </span>
-                        {isActive && preset.isDefault && (
-                          <Star
-                            className="w-3 h-3 text-amber-500 fill-amber-400 shrink-0"
-                            aria-label="Default preset"
-                          />
-                        )}
-                      </button>
+                        title={preset.name}
+                      >
+                        {preset.name}
+                      </span>
+                      {isActive && preset.isDefault && (
+                        <Star
+                          className="w-3 h-3 text-amber-500 fill-amber-400 shrink-0"
+                          aria-label="Default preset"
+                        />
+                      )}
+                    </button>
 
+                    <button
+                      type="button"
+                      aria-haspopup="menu"
+                      aria-expanded={isKebabOpen}
+                      aria-label={`Actions for ${preset.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenKebabId((prev) => (prev === preset.id ? null : preset.id));
+                      }}
+                      className="p-1 rounded hover:bg-border/50 text-text-secondary hover:text-text-primary cursor-pointer shrink-0"
+                    >
+                      <MoreVertical className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {isActive && modified && (
+                    <div className="flex items-center gap-2 px-8 pb-1.5 text-[11px]">
                       <button
                         type="button"
-                        aria-haspopup="menu"
-                        aria-expanded={isKebabOpen}
-                        aria-label={`Actions for ${preset.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenKebabId((prev) => (prev === preset.id ? null : preset.id));
-                        }}
-                        className="p-1 rounded hover:bg-border/50 text-text-secondary hover:text-text-primary cursor-pointer shrink-0"
+                        onClick={() => handleUpdateWithCurrent(preset)}
+                        disabled={isUpdating}
+                        className="text-primary-700 hover:text-primary-900 font-semibold flex items-center gap-1 cursor-pointer"
                       >
-                        <MoreVertical className="w-3.5 h-3.5" />
+                        <RefreshCw className="w-3 h-3" />
+                        Update preset
+                      </button>
+                      <span className="text-border">·</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onSelectPreset) {
+                            onSelectPreset(preset);
+                          } else {
+                            applyPreset(preset);
+                          }
+                          setIsOpen(false);
+                        }}
+                        className="text-text-secondary hover:text-text-primary font-medium flex items-center gap-1 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Revert
                       </button>
                     </div>
+                  )}
 
-                    {isActive && modified && (
-                      <div className="flex items-center gap-2 px-8 pb-1.5 text-[11px]">
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateWithCurrent(preset)}
-                          disabled={isUpdating}
-                          className="text-primary-700 hover:text-primary-900 font-semibold flex items-center gap-1 cursor-pointer"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                          Update preset
-                        </button>
-                        <span className="text-border">·</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (onSelectPreset) {
-                              onSelectPreset(preset);
-                            } else {
-                              applyPreset(preset);
-                            }
-                            setIsOpen(false);
-                          }}
-                          className="text-text-secondary hover:text-text-primary font-medium flex items-center gap-1 cursor-pointer"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          Revert
-                        </button>
-                      </div>
-                    )}
-
-                    {isKebabOpen && (
-                      <div
-                        role="menu"
-                        aria-label={`Actions for ${preset.name}`}
-                        className="absolute right-2 top-8 w-48 bg-surface border border-border-strong rounded-card shadow-lg z-50 py-1"
+                  {isKebabOpen && (
+                    <div
+                      role="menu"
+                      aria-label={`Actions for ${preset.name}`}
+                      className="absolute right-2 top-8 w-48 bg-surface border border-border-strong rounded-card shadow-lg z-50 py-1"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenKebabId(null);
+                          setIsOpen(false);
+                          setRenameTarget(preset);
+                        }}
+                        className="w-full px-3 py-1.5 text-left text-xs text-text-primary hover:bg-primary-50 flex items-center gap-2 cursor-pointer"
                       >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setOpenKebabId(null);
-                            setIsOpen(false);
-                            setRenameTarget(preset);
-                          }}
-                          className="w-full px-3 py-1.5 text-left text-xs text-text-primary hover:bg-primary-50 flex items-center gap-2 cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5 text-text-secondary" />
-                          Rename
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => handleUpdateWithCurrent(preset)}
-                          className="w-full px-3 py-1.5 text-left text-xs text-text-primary hover:bg-primary-50 flex items-center gap-2 cursor-pointer"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5 text-text-secondary" />
-                          Update with current filters
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => handleToggleDefault(preset)}
-                          className="w-full px-3 py-1.5 text-left text-xs text-text-primary hover:bg-primary-50 flex items-center gap-2 cursor-pointer"
-                        >
-                          <Star
-                            className={`w-3.5 h-3.5 ${
-                              preset.isDefault
-                                ? 'text-amber-500 fill-amber-400'
-                                : 'text-text-secondary'
+                        <Pencil className="w-3.5 h-3.5 text-text-secondary" />
+                        Rename
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleUpdateWithCurrent(preset)}
+                        className="w-full px-3 py-1.5 text-left text-xs text-text-primary hover:bg-primary-50 flex items-center gap-2 cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 text-text-secondary" />
+                        Update with current filters
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleToggleDefault(preset)}
+                        className="w-full px-3 py-1.5 text-left text-xs text-text-primary hover:bg-primary-50 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Star
+                          className={`w-3.5 h-3.5 ${preset.isDefault
+                              ? 'text-amber-500 fill-amber-400'
+                              : 'text-text-secondary'
                             }`}
-                          />
-                          {preset.isDefault ? 'Remove default' : 'Set as default'}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setOpenKebabId(null);
-                            setIsOpen(false);
-                            setDeleteTarget(preset);
-                          }}
-                          className="w-full px-3 py-1.5 text-left text-xs text-negative hover:bg-negative-bg flex items-center gap-2 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                        />
+                        {preset.isDefault ? 'Remove default' : 'Set as default'}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenKebabId(null);
+                          setIsOpen(false);
+                          setDeleteTarget(preset);
+                        }}
+                        className="w-full px-3 py-1.5 text-left text-xs text-negative hover:bg-negative-bg flex items-center gap-2 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
 
           <div className="my-1 border-t border-border" />
 

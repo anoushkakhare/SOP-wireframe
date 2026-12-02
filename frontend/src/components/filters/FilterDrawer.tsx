@@ -286,13 +286,13 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
               <select
                 value={draftPlanningCycle}
                 onChange={(e) => setDraftPlanningCycle(e.target.value)}
-                className="w-full text-xs font-medium text-text-primary bg-surface border border-border rounded-input px-3 py-2 pr-8 appearance-none focus:outline-none focus:border-primary-700 cursor-pointer shadow-sm hover:border-primary-300"
+                className="w-full text-xs font-medium text-text-primary bg-surface border border-border rounded-card px-3 py-2 pr-8 appearance-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus:border-primary-700 cursor-pointer hover:border-border-strong transition-colors"
               >
                 <option value="Current cycle">Current cycle</option>
                 <option value="MRF">MRF</option>
                 <option value="Prior cycle snapshot">Prior cycle snapshot</option>
               </select>
-              <ChevronDown className="w-4 h-4 text-text-secondary absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
 
@@ -305,12 +305,12 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
               <select
                 value={draftActivity}
                 onChange={(e) => setDraftActivity(e.target.value)}
-                className="w-full text-xs font-medium text-text-primary bg-surface border border-border rounded-input px-3 py-2 pr-8 appearance-none focus:outline-none focus:border-primary-700 cursor-pointer shadow-sm hover:border-primary-300"
+                className="w-full text-xs font-medium text-text-primary bg-surface border border-border rounded-card px-3 py-2 pr-8 appearance-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus:border-primary-700 cursor-pointer hover:border-border-strong transition-colors"
               >
                 <option value="Demand driver">Demand driver</option>
                 <option value="Business activity">Business activity</option>
               </select>
-              <ChevronDown className="w-4 h-4 text-text-secondary absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
 

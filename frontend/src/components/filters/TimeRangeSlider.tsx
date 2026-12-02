@@ -339,7 +339,7 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
     (isEndHovered || isEndFocused) && !isDraggingStart && !isDraggingEnd;
 
   return (
-    <div className="space-y-3 p-3 bg-surface border border-border rounded-card">
+    <div className="relative isolate z-0 space-y-3 p-3 bg-surface border border-border rounded-card">
       <div className="flex items-center justify-between">
         <label className="text-xs font-semibold text-text-primary">
           {fields.timeRange}
