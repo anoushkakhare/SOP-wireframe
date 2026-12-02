@@ -230,6 +230,12 @@ export const labels = {
       saveChanges:     'Save changes',
       closeTable:      'Close table',
     },
+    disabledReasons: {
+      reviewMode:  'Table editing disabled in review mode',
+      cycleFrozen: 'Table editing disabled while cycle is frozen or locked',
+      compareMode: 'Table editing disabled in compare mode',
+      timeGrain:   'Switch to Month or Week to edit',
+    },
     drillDownBanner:  'Showing disaggregated values at product level.',
     noData:           'No planning records for the current selection.',
     loading:          'Loading table…',

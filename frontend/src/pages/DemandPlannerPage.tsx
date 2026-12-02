@@ -18,6 +18,7 @@ import { DrillToolbar } from '../components/charts/DrillToolbar';
 import { WaterfallChart } from '../components/charts/WaterfallChart';
 import { TreemapChart } from '../components/charts/TreemapChart';
 import { BottomDock } from '../components/table/BottomDock';
+import { BottomDockInline } from '../components/table/BottomDockInline';
 
 import { useAuthStore } from '../store/authStore';
 import { useViewStore } from '../store/viewStore';
@@ -35,12 +36,14 @@ import { DEFAULT_APPLIED_SESSION_KEY } from '../store/presetStore';
 import { SavePresetModal } from '../components/presets/SavePresetModal';
 import { ActivityDetailsModal } from '../components/activities/ActivityDetailsModal';
 import { useFullscreen } from '../hooks/useFullscreen';
+import { useCycle } from '../hooks/useCycle';
 import { metaService } from '../services/metaService';
 import { leadershipService } from '../services/leadershipService';
 import { labels } from '../constants/labels';
 import { allowedLevels } from '../utils/allowedLevels';
 import { setDataRange, formatAppliedRange } from '../utils/dateRange';
 import { LEVELS, LEVEL_MAP } from '../constants/hierarchy';
+import { ROW_DEFS } from '../constants/tableRows';
 import { ProductLevelNum } from '../types';
 
 export const DemandPlannerPage: React.FC = () => {
@@ -90,6 +93,10 @@ export const DemandPlannerPage: React.FC = () => {
     openDock,
     setDesegregated,
     discardEdits,
+    mode,
+    setMode,
+    hiddenRows,
+    hasUnsavedEdits,
   } = useTableStore();
 
   const {
@@ -105,10 +112,58 @@ export const DemandPlannerPage: React.FC = () => {
     setDiscardConfirmModalOpen,
     deleteScenarioTarget,
     setDeleteScenarioTarget,
+    setFullscreenChartId,
     addToast,
   } = useUiStore();
 
-  const { fullscreenChartId, openFullscreen, closeFullscreen } = useFullscreen();
+  const { cycle } = useCycle();
+  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
+  const canEditTable = !isReviewMode && !isCycleFrozen && !compare.on && (timeGrain === 'month' || timeGrain === 'week');
+
+  const chartsSectionRef = React.useRef<HTMLElement>(null);
+  const prevScrollYRef = React.useRef<number>(0);
+  const prevFullscreenIdRef = React.useRef<string | null>(null);
+  const pendingCloseFullscreenRef = React.useRef<boolean>(false);
+
+  const handleRequestCloseFullscreen = React.useCallback(() => {
+    if (hasUnsavedEdits()) {
+      pendingCloseFullscreenRef.current = true;
+      setDiscardConfirmModalOpen(true);
+      return;
+    }
+    setFullscreenChartId(null);
+  }, [hasUnsavedEdits, setDiscardConfirmModalOpen, setFullscreenChartId]);
+
+  const { fullscreenChartId, openFullscreen } = useFullscreen(handleRequestCloseFullscreen);
+
+  React.useEffect(() => {
+    const prev = prevFullscreenIdRef.current;
+    prevFullscreenIdRef.current = fullscreenChartId;
+
+    if (!prev && fullscreenChartId) {
+      prevScrollYRef.current = window.scrollY;
+      if (canEditTable) {
+        setMode('edit');
+      } else if (mode === 'edit') {
+        setMode('view');
+      }
+      requestAnimationFrame(() => {
+        const sectionEl = chartsSectionRef.current;
+        if (!sectionEl) return;
+        const headerH = document.querySelector('header')?.getBoundingClientRect().height ?? 96;
+        const targetY = Math.max(0, sectionEl.getBoundingClientRect().top + window.scrollY - headerH - 8);
+        window.scrollTo({ top: targetY, behavior: 'smooth' });
+      });
+    } else if (prev && !fullscreenChartId) {
+      if (mode === 'edit' && !hasUnsavedEdits()) {
+        setMode('view');
+      }
+      const savedY = prevScrollYRef.current;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: savedY, behavior: 'smooth' });
+      });
+    }
+  }, [fullscreenChartId, canEditTable, mode, setMode, hasUnsavedEdits]);
 
   // Data fetching
   const metaQuery = useQuery({
@@ -261,7 +316,14 @@ export const DemandPlannerPage: React.FC = () => {
     }
   };
 
-  const handleConfirmDiscard = () => { discardEdits(); setDiscardConfirmModalOpen(false); };
+  const handleConfirmDiscard = () => {
+    discardEdits();
+    setDiscardConfirmModalOpen(false);
+    if (pendingCloseFullscreenRef.current) {
+      pendingCloseFullscreenRef.current = false;
+      setFullscreenChartId(null);
+    }
+  };
 
   // Filter badge = scope nodes count + apg filters + non-default planning cycle / activity
   const isPlanningCycleActive = appliedFilters.planningCycle && appliedFilters.planningCycle !== 'Current cycle';
@@ -403,7 +465,10 @@ export const DemandPlannerPage: React.FC = () => {
       onCloseDeleteModal={() => setDeleteScenarioTarget(null)}
       onConfirmDelete={handleDeleteScenario}
       isDiscardModalOpen={isDiscardConfirmModalOpen}
-      onCloseDiscardModal={() => setDiscardConfirmModalOpen(false)}
+      onCloseDiscardModal={() => {
+        pendingCloseFullscreenRef.current = false;
+        setDiscardConfirmModalOpen(false);
+      }}
       onConfirmDiscard={handleConfirmDiscard}
       selectionRow={<SelectionKpiRow hierarchyNodes={hierarchyNodes} />}
     >
@@ -446,11 +511,31 @@ export const DemandPlannerPage: React.FC = () => {
       </section>
 
       {/* 2. Charts */}
-      <section aria-label="Forecast visualisations">
+      <section ref={chartsSectionRef} aria-label="Forecast visualisations">
         {fullscreenChartId ? (
+          (() => {
+            const visibleRowCount = Math.max(1, ROW_DEFS.length - hiddenRows.length);
+            const fullscreenTableSlot = (
+              <BottomDockInline
+                tableData={tableData}
+                level={legacyLevel}
+                productLevelNum={productLevel}
+                isLoading={isTableLoading}
+                isReviewMode={isReviewMode}
+                isFullscreen={true}
+                onClose={handleRequestCloseFullscreen}
+              />
+            );
+            return (
           <div className="w-full">
             {fullscreenChartId === 'chart-line' && (
-              <FullscreenChartFrame title={cl.forecastTrend} onClose={closeFullscreen}>
+              <FullscreenChartFrame
+                title={cl.forecastTrend}
+                onClose={handleRequestCloseFullscreen}
+                headerAction={lineHeaderAction}
+                tableSlot={fullscreenTableSlot}
+                visibleRowCount={visibleRowCount}
+              >
                 <ForecastLineChart
                   data={chartData.forecastLine.data?.points}
                   forecastLines={chartData.forecastLines.data}
@@ -466,7 +551,14 @@ export const DemandPlannerPage: React.FC = () => {
               </FullscreenChartFrame>
             )}
             {fullscreenChartId === 'chart-stacked' && (
-              <FullscreenChartFrame title={stackedBarTitle} subtitle={stackedBarSubtitle} onClose={closeFullscreen} headerAction={renderBarHeaderAction(false)}>
+              <FullscreenChartFrame
+                title={stackedBarTitle}
+                subtitle={stackedBarSubtitle}
+                onClose={handleRequestCloseFullscreen}
+                headerAction={renderBarHeaderAction(false)}
+                tableSlot={fullscreenTableSlot}
+                visibleRowCount={visibleRowCount}
+              >
                 {barChartMode === 'buildup' ? (
                   <BuildupChart
                     data={chartData.buildup.data}
@@ -491,7 +583,13 @@ export const DemandPlannerPage: React.FC = () => {
               </FullscreenChartFrame>
             )}
             {fullscreenChartId === 'chart-waterfall' && (
-              <FullscreenChartFrame title={cl.forecastBridge} subtitle={totalRangeText} onClose={closeFullscreen}>
+              <FullscreenChartFrame
+                title={cl.forecastBridge}
+                subtitle={totalRangeText}
+                onClose={handleRequestCloseFullscreen}
+                tableSlot={fullscreenTableSlot}
+                visibleRowCount={visibleRowCount}
+              >
                 <WaterfallChart
                   data={chartData.waterfall.data?.steps}
                   isLoading={chartData.waterfall.isLoading}
@@ -501,7 +599,14 @@ export const DemandPlannerPage: React.FC = () => {
               </FullscreenChartFrame>
             )}
             {fullscreenChartId === 'chart-treemap' && (
-              <FullscreenChartFrame title={cl.productMix} subtitle={totalRangeText} onClose={closeFullscreen} headerAction={treemapDrillToolbar}>
+              <FullscreenChartFrame
+                title={cl.productMix}
+                subtitle={totalRangeText}
+                onClose={handleRequestCloseFullscreen}
+                headerAction={treemapDrillToolbar}
+                tableSlot={fullscreenTableSlot}
+                visibleRowCount={visibleRowCount}
+              >
                 <TreemapChart
                   data={chartData.treemap.data?.data}
                   level={legacyLevel}
@@ -516,6 +621,8 @@ export const DemandPlannerPage: React.FC = () => {
               </FullscreenChartFrame>
             )}
           </div>
+            );
+          })()
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <ChartCard
@@ -589,13 +696,15 @@ export const DemandPlannerPage: React.FC = () => {
       </section>
 
       {/* 3. Bottom table dock */}
-      <BottomDock
-        tableData={tableData}
-        level={legacyLevel}
-        productLevelNum={productLevel}
-        isLoading={isTableLoading}
-        isReviewMode={isReviewMode}
-      />
+      {!fullscreenChartId && (
+        <BottomDock
+          tableData={tableData}
+          level={legacyLevel}
+          productLevelNum={productLevel}
+          isLoading={isTableLoading}
+          isReviewMode={isReviewMode}
+        />
+      )}
 
       {!isReviewMode && <SavePresetModal hierarchyNodes={hierarchyNodes} />}
       {!isReviewMode && (

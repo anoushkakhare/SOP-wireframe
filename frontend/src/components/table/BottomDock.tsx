@@ -9,6 +9,7 @@ import { DEFAULT_DOCK_HEIGHT, useTableStore } from '../../store/tableStore';
 import { DockResizeHandle } from './DockResizeHandle';
 import { useUiStore } from '../../store/uiStore';
 import { useViewStore } from '../../store/viewStore';
+import { useCycle } from '../../hooks/useCycle';
 import { labels } from '../../constants/labels';
 import { useActivities } from '../../hooks/useActivities';
 import { useActivityPreview } from '../../hooks/useActivityPreview';
@@ -77,12 +78,17 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const effectiveHeight = Math.min(maxDockHeight, Math.max(140, dockHeight));
 
   const { timeGrain, compare, productLevel, measure, activityMode, activityDraft, updateActivityDraft, resetActivity } = useViewStore();
-  const canEdit = !isReviewMode && !compare.on && (timeGrain === 'month' || timeGrain === 'week');
+  const { cycle } = useCycle();
+  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
+  const canEdit = !isReviewMode && !isCycleFrozen && !compare.on && (timeGrain === 'month' || timeGrain === 'week');
+  const { disabledReasons } = labels.table;
   const disabledReason = isReviewMode
-    ? 'Table editing disabled in review mode'
-    : compare.on
-      ? 'Table editing disabled in compare mode'
-      : 'Switch to Month or Week to edit';
+    ? disabledReasons.reviewMode
+    : isCycleFrozen
+      ? disabledReasons.cycleFrozen
+      : compare.on
+        ? disabledReasons.compareMode
+        : disabledReasons.timeGrain;
 
   const { setDiscardConfirmModalOpen, addToast } = useUiStore();
   const { createActivity, isCreating, updateActivity, isUpdating } = useActivities();

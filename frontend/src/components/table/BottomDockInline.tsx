@@ -13,6 +13,7 @@ import { TableResponse, ProductLevel, ProductLevelNum } from '../../types';
 import { useTableStore } from '../../store/tableStore';
 import { useUiStore } from '../../store/uiStore';
 import { useViewStore } from '../../store/viewStore';
+import { useCycle } from '../../hooks/useCycle';
 import { labels } from '../../constants/labels';
 
 interface BottomDockInlineProps {
@@ -20,6 +21,9 @@ interface BottomDockInlineProps {
   level: ProductLevel;
   productLevelNum?: ProductLevelNum;
   isLoading?: boolean;
+  isReviewMode?: boolean;
+  isFullscreen?: boolean;
+  onClose?: () => void;
 }
 
 export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
@@ -27,6 +31,9 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
   level,
   productLevelNum,
   isLoading = false,
+  isReviewMode = false,
+  isFullscreen = false,
+  onClose,
 }) => {
   const {
     mode,
@@ -42,10 +49,17 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
   } = useTableStore();
 
   const { timeGrain, compare } = useViewStore();
-  const canEdit = !compare.on && (timeGrain === 'month' || timeGrain === 'week');
-  const disabledReason = compare.on
-    ? 'Table editing disabled in compare mode'
-    : 'Switch to Month or Week to edit';
+  const { cycle } = useCycle();
+  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
+  const canEdit = !isReviewMode && !isCycleFrozen && !compare.on && (timeGrain === 'month' || timeGrain === 'week');
+  const { disabledReasons } = labels.table;
+  const disabledReason = isReviewMode
+    ? disabledReasons.reviewMode
+    : isCycleFrozen
+      ? disabledReasons.cycleFrozen
+      : compare.on
+        ? disabledReasons.compareMode
+        : disabledReasons.timeGrain;
 
   const { setDiscardConfirmModalOpen, addToast } = useUiStore();
   const hasDraft = Object.keys(draftEdits).length > 0;
@@ -77,7 +91,8 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
       addToast(labels.toasts.editSaved, 'success');
     } else {
       if (hasDraft) discardEdits();
-      closeDock();
+      if (onClose) onClose();
+      else closeDock();
     }
   };
 
@@ -148,6 +163,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
             revertCellEdit({ forecastUnit: fu, apg, period: month, defType });
           }}
           isLoading={isLoading}
+          isFullscreen={isFullscreen}
         />
       </div>
     </div>

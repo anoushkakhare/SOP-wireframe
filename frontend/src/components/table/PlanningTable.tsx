@@ -23,6 +23,7 @@ interface PlanningTableProps {
   onCellEdit: (row: PlanningTableRow, defType: 'opportunity' | 'actualFcst' | 'risk', month: string, deltaBase: number) => void;
   onCellRevert?: (row: PlanningTableRow, defType: 'opportunity' | 'actualFcst' | 'risk', month: string) => void;
   isLoading?: boolean;
+  isFullscreen?: boolean;
 }
 
 function getLevelValue(row: PlanningTableRow, levelId: number): string {
@@ -77,6 +78,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
   onCellEdit,
   onCellRevert,
   isLoading = false,
+  isFullscreen = false,
 }) => {
   const { measure, timeGrain, compare } = useViewStore();
   const {
@@ -483,8 +485,20 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     );
   }
 
-  const rowH = rowDensity === 'compact' ? 'h-[24px]' : rowDensity === 'comfortable' ? 'h-[36px]' : 'h-[28px]';
-  const cellPy = rowDensity === 'compact' ? 'py-0.5' : rowDensity === 'comfortable' ? 'py-1.5' : 'py-1';
+  const rowH = isFullscreen
+    ? 'h-[28px]'
+    : rowDensity === 'compact'
+      ? 'h-[24px]'
+      : rowDensity === 'comfortable'
+        ? 'h-[36px]'
+        : 'h-[28px]';
+  const cellPy = isFullscreen
+    ? 'py-0.5'
+    : rowDensity === 'compact'
+      ? 'py-0.5'
+      : rowDensity === 'comfortable'
+        ? 'py-1.5'
+        : 'py-1';
 
   const { levelWidths, levelLefts, apgWidth, apgLeft, defWidth, defLeft, totalWidth: stickyTotalWidth } = stickyLayout;
   const tableTotalWidth = stickyTotalWidth + periodWidths.reduce((acc, w) => acc + w, 0);
@@ -946,7 +960,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
                   {visibleRowDefs.map((def, defIdx) => (
                     <tr
                       key={`${row.id}_${def.id}`}
-                      className={`group ${wrapText ? '' : rowH} hover:bg-[#F7F7FD] transition-colors`}
+                      className={`group ${isFullscreen || !wrapText ? rowH : ''} hover:bg-[#F7F7FD] transition-colors`}
                     >
                       {defIdx === 0 && (
                         <>

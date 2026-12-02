@@ -38,7 +38,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       }`}
     >
       {/* Chart header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border bg-surface select-none">
+      <div className={`flex items-center justify-between px-3.5 ${isFullscreen ? 'py-2' : 'py-2.5'} border-b border-border bg-surface select-none shrink-0`}>
         <div className="flex flex-col min-w-0">
           <h3 className="text-sm font-semibold text-text-primary tracking-tight truncate">
             {title}
@@ -71,7 +71,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       </div>
 
       {/* Chart canvas */}
-      <div className="flex-1 p-2 sm:p-3 relative min-h-0 w-full">
+      <div className={`flex-1 ${isFullscreen ? 'p-2' : 'p-2 sm:p-3'} relative min-h-0 w-full`}>
         {children}
       </div>
     </div>

@@ -1,19 +1,23 @@
 import { useEffect } from 'react';
 import { useUiStore } from '../store/uiStore';
 
-export function useFullscreen() {
+export function useFullscreen(onRequestClose?: () => void) {
   const { fullscreenChartId, setFullscreenChartId } = useUiStore();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && fullscreenChartId) {
-        setFullscreenChartId(null);
+        if (onRequestClose) {
+          onRequestClose();
+        } else {
+          setFullscreenChartId(null);
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [fullscreenChartId, setFullscreenChartId]);
+  }, [fullscreenChartId, setFullscreenChartId, onRequestClose]);
 
   return {
     fullscreenChartId,

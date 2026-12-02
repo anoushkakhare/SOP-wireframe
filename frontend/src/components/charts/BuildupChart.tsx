@@ -465,7 +465,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={chartData}
-                margin={{ top: 16, right: 15, left: 0, bottom: xAxisLayout.bottomMargin }}
+                margin={{ top: isFullscreen ? 8 : 16, right: 15, left: 0, bottom: xAxisLayout.bottomMargin }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
                 <XAxis
@@ -745,7 +745,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
 
       {/* Toggleable legend chips in fullscreen only */}
       {isFullscreen && (
-        <div className="shrink-0 pt-1.5 mt-1 border-t border-border/40 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px]">
+        <div className="shrink-0 pt-1 mt-0.5 border-t border-border/40 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px]">
           <BuildupChipsList
             orderedBars={orderedBars}
             lineSeries={lineSeries}

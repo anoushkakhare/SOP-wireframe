@@ -550,7 +550,10 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
         {/* Main chart area */}
         <div className="flex-1 h-full min-h-0">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData} margin={{ top: 12, right: 18, left: 0, bottom: 5 }}>
+            <ComposedChart
+              data={chartData}
+              margin={isFullscreen ? { top: 8, right: 16, left: 0, bottom: 0 } : { top: 12, right: 18, left: 0, bottom: 5 }}
+            >
               <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} vertical={false} />
               <XAxis
                 dataKey="time"
@@ -910,7 +913,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
 
       {/* Toggleable legend chips below the chart (fullscreen only) */}
       {isFullscreen && !isComparing && (
-        <div className="shrink-0 pt-1.5 mt-1 border-t border-border/40 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <div className="shrink-0 pt-1 mt-0.5 border-t border-border/40 flex flex-wrap items-center gap-1 text-[10px]">
           <SeriesChipsList
             apiSeries={apiSeries}
             hasBandData={hasBandData}
