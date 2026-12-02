@@ -18,6 +18,7 @@ import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
 import { getSeriesColor, renderSeriesMarker } from './ForecastLineChart';
+import { computeXAxisLayout, XAxisLayout } from '../../utils/xAxisLabels';
 
 const BAR_COLORS: Record<string, string> = {
   selected: '#2E9E5B',
@@ -269,27 +270,55 @@ export const BuildupSeriesPopover: React.FC<BuildupSeriesPopoverProps> = ({
 };
 
 const CustomBuildupXAxisTick = (props: any) => {
-  const { x, y, payload, rotate } = props;
+  const { x, y, payload, layout } = props as {
+    x: number;
+    y: number;
+    payload?: { value?: string };
+    layout: XAxisLayout;
+  };
   const fullText = String(payload?.value || '');
   const splitTooltip = getStraddlingTooltip(fullText);
-  const maxChars = 12;
-  const displayText = rotate && fullText.length > maxChars ? `${fullText.slice(0, maxChars)}…` : fullText;
+  const fill = splitTooltip ? '#B7791F' : AXIS_COLOR;
+  const fontWeight = splitTooltip ? 600 : 500;
 
+  if (layout.rotate) {
+    return (
+      <g transform={`translate(${x},${y})`}>
+        <title>{splitTooltip || fullText}</title>
+        <text
+          x={0}
+          y={0}
+          dy={10}
+          dx={-4}
+          textAnchor="end"
+          transform="rotate(-35)"
+          fill={fill}
+          fontSize={11}
+          fontWeight={fontWeight}
+        >
+          {fullText}
+        </text>
+      </g>
+    );
+  }
+
+  const lines = layout.wrappedMap.get(fullText) ?? [fullText];
   return (
     <g transform={`translate(${x},${y})`}>
       <title>{splitTooltip || fullText}</title>
       <text
         x={0}
         y={0}
-        dy={12}
-        dx={rotate ? -4 : 0}
-        textAnchor={rotate ? 'end' : 'middle'}
-        transform={rotate ? 'rotate(-35)' : undefined}
-        fill={splitTooltip ? '#B7791F' : AXIS_COLOR}
+        textAnchor="middle"
+        fill={fill}
         fontSize={11}
-        fontWeight={splitTooltip ? 600 : 500}
+        fontWeight={fontWeight}
       >
-        {displayText}
+        {lines.map((line, idx) => (
+          <tspan key={idx} x={0} dy={idx === 0 ? 11 : 13}>
+            {line}
+          </tspan>
+        ))}
       </text>
     </g>
   );
@@ -406,10 +435,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
   const yMin = Math.round((maxTotal * zoomRange[0]) / 100);
   const yMax = Math.max(yMin + 1, Math.round((maxTotal * zoomRange[1]) / 100));
 
-  const minPlotWidth = data.x.length * 56;
-  const effectivePlotWidth = Math.max(plotContainerWidth || minPlotWidth, minPlotWidth);
-  const slotWidth = Math.max(1, effectivePlotWidth - 65) / Math.max(1, data.x.length);
-  const rotateXLabels = data.x.some((lbl) => lbl.length * 6.8 + 10 > slotWidth);
+  const xAxisLayout = computeXAxisLayout(data.x, plotContainerWidth, 64);
 
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
@@ -432,21 +458,21 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
           <div
             style={{
               minWidth: '100%',
-              width: minPlotWidth > 0 ? `${Math.max(minPlotWidth, 100)}px` : '100%',
+              width: xAxisLayout.needsScroll ? `${xAxisLayout.minPlotWidth}px` : '100%',
               height: '100%',
             }}
           >
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={chartData}
-                margin={{ top: 16, right: 15, left: 0, bottom: rotateXLabels ? 25 : 8 }}
+                margin={{ top: 16, right: 15, left: 0, bottom: xAxisLayout.bottomMargin }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
                 <XAxis
                   dataKey="time"
                   interval={0}
-                  tick={<CustomBuildupXAxisTick rotate={rotateXLabels} />}
-                  height={rotateXLabels ? 60 : 28}
+                  tick={<CustomBuildupXAxisTick layout={xAxisLayout} />}
+                  height={xAxisLayout.xAxisHeight}
                   tickLine={false}
                   axisLine={{ stroke: GRID_COLOR }}
                 />

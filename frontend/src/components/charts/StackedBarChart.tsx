@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -13,35 +13,20 @@ import {
 import { StackedBarItem, ProductLevel } from '../../types';
 import { formatCompactNumber } from '../../utils/formatters';
 import { labels } from '../../constants/labels';
+import {
+  APG_COLORS,
+  APG_COLOR_FALLBACK,
+  APG_DISPLAY_ORDER,
+  APG_NORM_MAP,
+} from '../../constants/hierarchy';
 import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
+import { computeXAxisLayout, XAxisLayout } from '../../utils/xAxisLabels';
 
-// ── Design-system colour constants for Recharts (needs hex)
-// APG series colours – indigo tints only, in order
-const CG_COLORS: Record<string, string> = {
-  'Modern trade':    '#0F0E9A',  // primary-700
-  'General trade':   '#4F4EC6',  // primary-500
-  'E-commerce':      '#A3A2E2',  // primary-300
-  'Quick commerce':  '#D6D6F1',  // lighter indigo
-};
-const CG_FALLBACK = '#8A8FA8';  // neutral grey for unexpected group
 const AXIS_COLOR  = '#5A6078';  // text-secondary
 const GRID_COLOR  = '#E8EAF1';  // chart-grid
-
-/** All known customer groups in display order */
-const CUSTOMER_GROUPS = ['Modern trade', 'General trade', 'E-commerce', 'Quick commerce'];
-
-const APG_NORM_MAP: Record<string, string> = {
-  'Modern Trade': 'Modern trade',
-  'General Trade': 'General trade',
-  'E-commerce': 'E-commerce',
-  'Quick Commerce': 'Quick commerce',
-  'Modern trade': 'Modern trade',
-  'General trade': 'General trade',
-  'Quick commerce': 'Quick commerce',
-};
 
 interface StackedBarChartProps {
   data?: StackedBarItem[];
@@ -58,27 +43,55 @@ interface StackedBarChartProps {
 }
 
 const CustomXAxisTick = (props: any) => {
-  const { x, y, payload } = props;
+  const { x, y, payload, layout } = props as {
+    x: number;
+    y: number;
+    payload?: { value?: string };
+    layout: XAxisLayout;
+  };
   const fullText = String(payload?.value || '');
   const splitTooltip = getStraddlingTooltip(fullText);
-  const maxChars = 12; // ~90px at 11px font
-  const displayText = fullText.length > maxChars ? `${fullText.slice(0, maxChars)}…` : fullText;
+  const fill = splitTooltip ? '#B7791F' : AXIS_COLOR;
+  const fontWeight = splitTooltip ? 600 : 500;
 
+  if (layout.rotate) {
+    return (
+      <g transform={`translate(${x},${y})`}>
+        <title>{splitTooltip || fullText}</title>
+        <text
+          x={0}
+          y={0}
+          dy={10}
+          dx={-4}
+          textAnchor="end"
+          transform="rotate(-35)"
+          fill={fill}
+          fontSize={11}
+          fontWeight={fontWeight}
+        >
+          {fullText}
+        </text>
+      </g>
+    );
+  }
+
+  const lines = layout.wrappedMap.get(fullText) ?? [fullText];
   return (
     <g transform={`translate(${x},${y})`}>
       <title>{splitTooltip || fullText}</title>
       <text
         x={0}
         y={0}
-        dy={12}
-        dx={-4}
-        textAnchor="end"
-        transform="rotate(-35)"
-        fill={splitTooltip ? '#B7791F' : AXIS_COLOR}
+        textAnchor="middle"
+        fill={fill}
         fontSize={11}
-        fontWeight={splitTooltip ? 600 : 500}
+        fontWeight={fontWeight}
       >
-        {displayText}
+        {lines.map((line, idx) => (
+          <tspan key={idx} x={0} dy={idx === 0 ? 11 : 13}>
+            {line}
+          </tspan>
+        ))}
       </text>
     </g>
   );
@@ -99,6 +112,27 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
   const measureLabel = measure === 'value' ? 'Value (₹)' : measure === 'cases' ? 'Cases' : 'Units';
 
   const [zoomRange, setZoomRange] = useState<[number, number]>([0, 100]);
+  const plotContainerRef = useRef<HTMLDivElement>(null);
+  const [plotContainerWidth, setPlotContainerWidth] = useState(0);
+
+  useEffect(() => {
+    const el = plotContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setPlotContainerWidth(entry.contentRect.width);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const isComparing = compare.on && Boolean(compare.b);
+  const categories = useMemo(() => data.map((d) => d.category), [data]);
+  const xAxisLayout = useMemo(
+    () => computeXAxisLayout(categories, plotContainerWidth, isComparing ? 80 : 64),
+    [categories, plotContainerWidth, isComparing]
+  );
 
   // Reset zoom on level/filter/measure change
   useEffect(() => {
@@ -143,7 +177,6 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
     );
   }
 
-  const isComparing = compare.on && Boolean(compare.b);
   const nameA = 'Current cycle';
   const nameB = compare.b;
 
@@ -192,8 +225,6 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
   const yMin = Math.round((maxTotal * zoomRange[0]) / 100);
   const yMax = Math.max(yMin + 1, Math.round((maxTotal * zoomRange[1]) / 100));
 
-  const minPlotWidth = data.length * (isComparing ? 80 : 56);
-
   return (
     <div className="w-full h-full flex flex-row relative min-h-0">
       {/* Zoomed chip */}
@@ -211,25 +242,25 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
       )}
 
       {/* Horizontal scrollable plot area */}
-      <div className="flex-1 h-full min-h-0 overflow-x-auto overflow-y-hidden">
+      <div ref={plotContainerRef} className="flex-1 h-full min-h-0 overflow-x-auto overflow-y-hidden">
         <div
           style={{
             minWidth: '100%',
-            width: minPlotWidth > 0 ? `${Math.max(minPlotWidth, 100)}px` : '100%',
+            width: xAxisLayout.needsScroll ? `${xAxisLayout.minPlotWidth}px` : '100%',
             height: '100%',
           }}
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={chartData}
-              margin={{ top: 16, right: 15, left: 0, bottom: 25 }}
+              margin={{ top: 16, right: 15, left: 0, bottom: xAxisLayout.bottomMargin }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
               <XAxis
                 dataKey="category"
                 interval={0}
-                tick={<CustomXAxisTick />}
-                height={60}
+                tick={<CustomXAxisTick layout={xAxisLayout} />}
+                height={xAxisLayout.xAxisHeight}
                 tickLine={false}
                 axisLine={{ stroke: GRID_COLOR }}
               />
@@ -278,11 +309,17 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                               <span>{formatCompactNumber(totA, { isNeutral: true, measure })}</span>
                             </div>
                             <div className="space-y-0.5 text-[11px] text-text-secondary">
-                              {CUSTOMER_GROUPS.map((cg) => {
+                              {APG_DISPLAY_ORDER.map((cg) => {
                                 const val = item.segmentsA?.[cg] ?? 0;
                                 return (
-                                  <div key={cg} className="flex justify-between">
-                                    <span>{cg}:</span>
+                                  <div key={cg} className="flex justify-between items-center gap-2">
+                                    <span className="flex items-center gap-1.5">
+                                      <span
+                                        className="w-2 h-2 rounded-full inline-block shrink-0"
+                                        style={{ backgroundColor: APG_COLORS[cg] || APG_COLOR_FALLBACK }}
+                                      />
+                                      <span>{cg}:</span>
+                                    </span>
                                     <span className="tabular-nums font-medium text-text-primary">{formatCompactNumber(val, { isNeutral: true, measure })}</span>
                                   </div>
                                 );
@@ -300,11 +337,17 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                               <span>{formatCompactNumber(totB, { isNeutral: true, measure })}</span>
                             </div>
                             <div className="space-y-0.5 text-[11px] text-text-secondary">
-                              {CUSTOMER_GROUPS.map((cg) => {
+                              {APG_DISPLAY_ORDER.map((cg) => {
                                 const val = item.segmentsB?.[cg] ?? 0;
                                 return (
-                                  <div key={cg} className="flex justify-between">
-                                    <span>{cg}:</span>
+                                  <div key={cg} className="flex justify-between items-center gap-2">
+                                    <span className="flex items-center gap-1.5">
+                                      <span
+                                        className="w-2 h-2 rounded-full inline-block shrink-0"
+                                        style={{ backgroundColor: APG_COLORS[cg] || APG_COLOR_FALLBACK }}
+                                      />
+                                      <span>{cg}:</span>
+                                    </span>
                                     <span className="tabular-nums font-medium text-text-primary">{formatCompactNumber(val, { isNeutral: true, measure })}</span>
                                   </div>
                                 );
@@ -318,13 +361,22 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                     const total = payload.reduce((acc, p) => acc + (Number(p.value) || 0), 0);
                     return (
                       <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
-                        <div className="font-semibold text-text-primary border-b border-border pb-1">{label}</div>
-                        {payload.map((p: any) => (
-                          <div key={p.name} className="flex justify-between gap-4">
-                            <span style={{ color: p.color }} className="font-medium">{p.name}:</span>
-                            <span className="font-semibold tabular-nums">{formatCompactNumber(p.value, { isNeutral: true, measure })}</span>
-                          </div>
-                        ))}
+                        <div className="font-semibold text-text-primary border-b border-border pb-1">{item.category || label}</div>
+                        {payload.map((p: any) => {
+                          const dotColor = p.color || APG_COLORS[p.name] || APG_COLOR_FALLBACK;
+                          return (
+                            <div key={p.name} className="flex justify-between items-center gap-4">
+                              <span className="flex items-center gap-1.5 font-medium text-text-primary">
+                                <span
+                                  className="w-2 h-2 rounded-full inline-block shrink-0"
+                                  style={{ backgroundColor: dotColor }}
+                                />
+                                <span>{p.name}:</span>
+                              </span>
+                              <span className="font-semibold tabular-nums">{formatCompactNumber(p.value, { isNeutral: true, measure })}</span>
+                            </div>
+                          );
+                        })}
                         <div className="pt-1 border-t border-border flex justify-between gap-4 font-bold text-text-primary">
                           <span>{charts.tooltip.total}:</span>
                           <span className="tabular-nums">{formatCompactNumber(total, { isNeutral: true, measure })}</span>
@@ -383,13 +435,13 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                   </Bar>
                 </>
               ) : (
-                CUSTOMER_GROUPS.map((cg) => (
+                APG_DISPLAY_ORDER.map((cg) => (
                   <Bar
                     key={cg}
                     dataKey={cg}
                     name={cg}
                     stackId="cg-stack"
-                    fill={CG_COLORS[cg] || CG_FALLBACK}
+                    fill={APG_COLORS[cg] || APG_COLOR_FALLBACK}
                     stroke="none"
                     maxBarSize={48}
                     cursor={drillOn ? 'pointer' : 'default'}
