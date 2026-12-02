@@ -31,7 +31,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
 
   return (
     <div
-      className={`bg-surface border border-border rounded-card shadow-card flex flex-col overflow-hidden transition-all duration-200 ${
+      className={`bg-surface border border-border rounded-card shadow-card flex flex-col min-h-0 overflow-hidden transition-all duration-200 ${
         isFullscreen ? fullscreenHeight : height
       }`}
     >
@@ -64,7 +64,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       </div>
 
       {/* Chart canvas */}
-      <div className="flex-1 p-2 sm:p-3 relative min-h-0 w-full">
+      <div className="flex-1 p-2 sm:p-3 relative min-h-0 w-full flex flex-col">
         {children}
       </div>
     </div>

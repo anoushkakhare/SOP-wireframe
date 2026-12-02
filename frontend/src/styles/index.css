@@ -178,3 +178,24 @@
   scroll-margin-top: 96px;
 }
 
+/* ── Expanded Forecast trend (Summary Dashboard only) ─── */
+.forecast-trend-expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+}
+
+.forecast-trend-expanded__chart {
+  flex: 0 0 45%;
+  min-height: 0;
+}
+
+.forecast-trend-expanded__table {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+

@@ -5,6 +5,7 @@ import { SelectionKpiRow, KpiNumbersRow } from '../components/kpi/KpiCardRow';
 import { ChartCard } from '../components/charts/ChartCard';
 import { FullscreenChartFrame } from '../components/charts/FullscreenChartFrame';
 import { ForecastLineChart } from '../components/charts/ForecastLineChart';
+import { ForecastTrendTable } from '../components/charts/ForecastTrendTable';
 import { StackedBarChart } from '../components/charts/StackedBarChart';
 import { DrillToolbar } from '../components/charts/DrillToolbar';
 import { WaterfallChart } from '../components/charts/WaterfallChart';
@@ -273,12 +274,22 @@ export const DemandPlannerPage: React.FC = () => {
           <div className="w-full">
             {fullscreenChartId === 'chart-line' && (
               <FullscreenChartFrame title={cl.forecastTrend} onClose={closeFullscreen}>
-                <ForecastLineChart
-                  data={chartData.forecastLine.data?.points}
-                  isLoading={chartData.forecastLine.isLoading}
-                  isError={chartData.forecastLine.isError}
-                  onRetry={chartData.forecastLine.refetch}
-                />
+                <div className="forecast-trend-expanded">
+                  <div className="forecast-trend-expanded__chart">
+                    <ForecastLineChart
+                      data={chartData.forecastLine.data?.points}
+                      isLoading={chartData.forecastLine.isLoading}
+                      isError={chartData.forecastLine.isError}
+                      onRetry={chartData.forecastLine.refetch}
+                    />
+                  </div>
+                  <div className="forecast-trend-expanded__table border border-border rounded-card bg-surface">
+                    <ForecastTrendTable
+                      points={chartData.forecastLine.data?.points}
+                      isLoading={chartData.forecastLine.isLoading}
+                    />
+                  </div>
+                </div>
               </FullscreenChartFrame>
             )}
             {fullscreenChartId === 'chart-stacked' && (
