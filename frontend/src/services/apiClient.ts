@@ -2,10 +2,12 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export class ApiError extends Error {
   statusCode: number;
-  constructor(message: string, statusCode: number) {
+  data?: any;
+  constructor(message: string, statusCode: number, data?: any) {
     super(message);
     this.name = 'ApiError';
     this.statusCode = statusCode;
+    this.data = data;
   }
 }
 
@@ -33,9 +35,10 @@ export async function request<T>(
 
   if (!response.ok) {
     let errorMsg = `HTTP Error ${response.status}`;
+    let errData: any;
     try {
-      const errJson = await response.json();
-      errorMsg = errJson.error || errorMsg;
+      errData = await response.json();
+      errorMsg = errData.error || errorMsg;
     } catch {
       // Non-json error
     }
@@ -50,7 +53,7 @@ export async function request<T>(
       window.location.href = '/login';
     }
 
-    throw new ApiError(errorMsg, response.status);
+    throw new ApiError(errorMsg, response.status, errData);
   }
 
   return response.json() as Promise<T>;

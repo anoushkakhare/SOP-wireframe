@@ -1,8 +1,13 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { activityService } from '../services/activityService';
+import { DEMAND_DRIVERS } from '../types';
 
 export class ActivityController {
+  async drivers(_req: AuthenticatedRequest, res: Response): Promise<void> {
+    res.json(DEMAND_DRIVERS);
+  }
+
   async preview(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const result = await activityService.previewActivity(req.body || {});
@@ -43,6 +48,53 @@ export class ActivityController {
     }
   }
 
+  async update(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+      const { id } = req.params;
+      const updated = await activityService.updateActivity(id, req.user, req.body || {});
+      res.json(updated);
+    } catch (err: any) {
+      res.status(err.statusCode || 400).json({
+        error: err.message || 'Error updating activity',
+        errors: err.errors,
+        warnings: err.warnings,
+        requiresAcknowledgement: err.requiresAcknowledgement,
+      });
+    }
+  }
+
+  async versions(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+      const { id } = req.params;
+      const list = await activityService.getVersions(id, req.user.id);
+      res.json(list);
+    } catch (err: any) {
+      res.status(err.statusCode || 400).json({ error: err.message || 'Error fetching activity versions' });
+    }
+  }
+
+  async duplicate(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      if (!req.user) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+      const { id } = req.params;
+      const created = await activityService.duplicateActivity(id, req.user);
+      res.status(201).json(created);
+    } catch (err: any) {
+      res.status(err.statusCode || 400).json({ error: err.message || 'Error duplicating activity' });
+    }
+  }
+
   async patch(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       if (!req.user) {
@@ -77,3 +129,4 @@ export class ActivityController {
 }
 
 export const activityController = new ActivityController();
+

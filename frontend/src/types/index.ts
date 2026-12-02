@@ -319,6 +319,7 @@ export interface PlanningTableRow {
   pastActualsB?: Record<string, number>;
   lines?: {
     selected: Record<string, number>;
+    activityUplift?: Record<string, number>;
     totalAssumptions: Record<string, number>;
     totalAhead: Record<string, number>;
     specialPack: Record<string, number>;
@@ -543,5 +544,166 @@ export interface ComboPack {
   code: string;
   components: ComboPackComponent[];
 }
+
+export type DemandDriverId =
+  | 'festive_seasonal'
+  | 'promotion_discount'
+  | 'price_change'
+  | 'trade_scheme'
+  | 'marketing_campaign'
+  | 'launch_distribution'
+  | 'competitor_activity'
+  | 'other';
+
+export interface DemandDriver {
+  id: DemandDriverId;
+  label: string;
+}
+
+export interface ActivityScope {
+  productLevel: ProductLevelNum;
+  nodeIds: string[];
+  apgs: string[];
+  monthRange: {
+    from: string;
+    to: string;
+  };
+}
+
+export interface ActivityUplift {
+  mode: 'pct' | 'abs';
+  byPeriod: Record<string, number>;
+}
+
+export interface ActivityOverride {
+  level: ProductLevelNum;
+  nodeId: string;
+  period: string;
+  value: number;
+}
+
+export interface ActivityVersionSnapshot {
+  version: number;
+  savedAt: string;
+  savedBy: string;
+  note: string;
+  name: string;
+  driverIds: DemandDriverId[];
+  notes: string;
+  scope: ActivityScope;
+  inputLevel: ProductLevelNum;
+  uplift: ActivityUplift;
+  overrides: ActivityOverride[];
+}
+
+export interface Activity {
+  id: string;
+  name: string;
+  driverIds: DemandDriverId[];
+  notes: string;
+  ownerUserId: string;
+  scope: ActivityScope;
+  inputLevel: ProductLevelNum;
+  uplift: ActivityUplift;
+  overrides: ActivityOverride[];
+  enabled: boolean;
+  status: string;
+  version: number;
+  versions: ActivityVersionSnapshot[];
+  totalUpliftUnits?: number;
+  totalUpliftPct?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ActivityFuLine {
+  fuId: string;
+  forecastUnit: string;
+  fgId: string;
+  forecastGroup: string;
+  brandId: string;
+  brand: string;
+  sopId: string;
+  sop: string;
+  categoryId: string;
+  category: string;
+  apg: string;
+  period: string;
+  share: number;
+  base: number;
+  delta: number;
+  result: number;
+}
+
+export interface ActivityFlag {
+  type: string;
+  level?: number;
+  nodeId?: string;
+  parentId?: string;
+  period?: string;
+  message: string;
+}
+
+export interface ActivityValidationIssue {
+  code: string;
+  message: string;
+  severity: 'error' | 'warning';
+  period?: string;
+  fuId?: string;
+}
+
+export interface ActivityPreviewRequest {
+  scope: ActivityScope;
+  inputLevel?: ProductLevelNum;
+  uplift: ActivityUplift;
+  overrides?: ActivityOverride[];
+  measure?: Measure | string;
+  planningCycle?: string;
+}
+
+export interface ActivityPreviewResponse {
+  fuLines: ActivityFuLine[];
+  rollupsByLevel: Record<number, any[]>;
+  delta: {
+    total: number;
+    byPeriod: Record<string, number>;
+  };
+  flags: ActivityFlag[];
+  errors?: ActivityValidationIssue[];
+  warnings?: ActivityValidationIssue[];
+}
+
+export interface CreateActivityDto {
+  name: string;
+  driverIds?: DemandDriverId[];
+  notes?: string;
+  scope: ActivityScope;
+  inputLevel?: ProductLevelNum;
+  uplift: ActivityUplift;
+  overrides?: ActivityOverride[];
+  enabled?: boolean;
+  status?: string;
+  acknowledgeWarnings?: boolean;
+  measure?: Measure | string;
+  note?: string;
+}
+
+export type UpdateActivityDto = CreateActivityDto;
+
+export type ActivityMode = 'none' | 'scope' | 'edit';
+
+export interface ActivityDraft {
+  editingActivityId?: string;
+  editingVersion?: number;
+  baseVersion?: number;
+  name: string;
+  driverIds: DemandDriverId[];
+  notes: string;
+  scope: ActivityScope | null;
+  inputLevel: ProductLevelNum | null;
+  uplift: ActivityUplift;
+  overrides: ActivityOverride[];
+}
+
 
 

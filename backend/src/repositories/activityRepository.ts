@@ -42,6 +42,14 @@ export class ActivityRepository {
     return rest;
   }
 
+  async replace(id: string, userId: string, next: StoredActivity): Promise<Activity | undefined> {
+    const index = this.activities.findIndex((a) => a.id === id && a.ownerUserId === userId);
+    if (index === -1) return undefined;
+    this.activities[index] = next;
+    const { fuDeltas: _fuDeltas, ...rest } = next;
+    return rest;
+  }
+
   async delete(id: string, userId: string): Promise<boolean> {
     const index = this.activities.findIndex((a) => a.id === id && a.ownerUserId === userId);
     if (index === -1) return false;
@@ -57,3 +65,4 @@ export class ActivityRepository {
 }
 
 export const activityRepository = new ActivityRepository();
+

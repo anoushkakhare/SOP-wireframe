@@ -1,0 +1,78 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { activityService } from '../services/activityService';
+import { ActivityPreviewRequest, CreateActivityDto, UpdateActivityDto } from '../types';
+
+export function useActivities() {
+  const queryClient = useQueryClient();
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['activities'] });
+    queryClient.invalidateQueries({ queryKey: ['table'] });
+    queryClient.invalidateQueries({ queryKey: ['kpis'] });
+    queryClient.invalidateQueries({ queryKey: ['charts'] });
+  };
+
+  const driversQuery = useQuery({
+    queryKey: ['activity-drivers'],
+    queryFn: () => activityService.getDrivers(),
+    staleTime: Infinity,
+  });
+
+  const activitiesQuery = useQuery({
+    queryKey: ['activities'],
+    queryFn: () => activityService.list(),
+  });
+
+  const previewMutation = useMutation({
+    mutationFn: (payload: ActivityPreviewRequest) => activityService.preview(payload),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (payload: CreateActivityDto) => activityService.create(payload),
+    onSuccess: invalidateAll,
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateActivityDto }) =>
+      activityService.update(id, payload),
+    onSuccess: (_data, vars) => {
+      invalidateAll();
+      queryClient.invalidateQueries({ queryKey: ['activity-versions', vars.id] });
+    },
+  });
+
+  const duplicateMutation = useMutation({
+    mutationFn: (id: string) => activityService.duplicate(id),
+    onSuccess: invalidateAll,
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      activityService.toggleEnabled(id, enabled),
+    onSuccess: invalidateAll,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => activityService.delete(id),
+    onSuccess: invalidateAll,
+  });
+
+  return {
+    drivers: driversQuery.data || [],
+    isLoadingDrivers: driversQuery.isLoading,
+    activities: activitiesQuery.data || [],
+    isLoadingActivities: activitiesQuery.isLoading,
+    previewActivity: previewMutation.mutateAsync,
+    isPreviewing: previewMutation.isPending,
+    createActivity: createMutation.mutateAsync,
+    isCreating: createMutation.isPending,
+    updateActivity: updateMutation.mutateAsync,
+    isUpdating: updateMutation.isPending,
+    duplicateActivity: duplicateMutation.mutateAsync,
+    isDuplicating: duplicateMutation.isPending,
+    toggleActivity: toggleMutation.mutateAsync,
+    deleteActivity: deleteMutation.mutateAsync,
+    isDeleting: deleteMutation.isPending,
+    getActivityVersions: (id: string) => activityService.getVersions(id),
+  };
+}

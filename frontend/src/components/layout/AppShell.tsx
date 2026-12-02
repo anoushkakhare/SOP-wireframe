@@ -63,6 +63,10 @@ interface AppShellProps {
   isDiscardModalOpen?: boolean;
   onCloseDiscardModal?: () => void;
   onConfirmDiscard?: () => void;
+
+  onCreateActivity?: () => void;
+  onConfirmActivityScope?: () => void;
+  onCancelActivity?: () => void;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -105,6 +109,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   isDiscardModalOpen = false,
   onCloseDiscardModal = () => {},
   onConfirmDiscard = () => {},
+  onCreateActivity,
+  onConfirmActivityScope,
+  onCancelActivity,
 }) => {
   const { dialogs: d } = labels;
 
@@ -133,6 +140,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           onToggleTable={onToggleTable}
           onOpenFilter={() => onCloseFilter()}
           onOpenScenarios={() => onCloseScenario()}
+          onCreateActivity={onCreateActivity}
+          onConfirmActivityScope={onConfirmActivityScope}
+          onCancelActivity={onCancelActivity}
           isTableActive={isTableActive}
           activeFilterCount={activeFilterCount}
           selectionRow={selectionRow}

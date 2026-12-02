@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { ProductLevelNum, Uom, TimeGrain, HierarchyNode } from '../types';
+import { ProductLevelNum, Uom, TimeGrain, HierarchyNode, ActivityMode, ActivityDraft, ActivityScope } from '../types';
 import { APG_OPTIONS } from '../constants/hierarchy';
 
 export type CustomerViewOption = 'apg';
@@ -28,6 +28,8 @@ interface ViewState {
   apg: string[];            // selected APG values (empty = all)
   drillHistory: DrillState[];
   compare: CompareState;
+  activityMode: ActivityMode;
+  activityDraft: ActivityDraft | null;
 
   setProductLevel: (level: ProductLevelNum) => void;
   setScope: (ids: string[]) => void;
@@ -39,6 +41,11 @@ interface ViewState {
   drillDown: (nodeId: string, childLevel?: ProductLevelNum) => void;
   drillUp: (parentScopeOrNodes?: string[] | HierarchyNode[], parentLevel?: ProductLevelNum) => void;
   resetHeaderOnly: () => void;
+  setActivityMode: (mode: ActivityMode) => void;
+  setActivityDraft: (draft: ActivityDraft | null) => void;
+  updateActivityDraft: (partial: Partial<ActivityDraft>) => void;
+  confirmActivityScope: (scope: ActivityScope, inputLevel: ProductLevelNum) => void;
+  resetActivity: () => void;
 }
 
 const DEFAULT: Pick<ViewState, 'productLevel' | 'customerView' | 'measure' | 'timeGrain'> = {
@@ -59,6 +66,8 @@ export const useViewStore = create<ViewState>()(
       apg: [],
       drillHistory: [],
       compare: { on: false, b: '' },
+      activityMode: 'none',
+      activityDraft: null,
 
       setProductLevel: (level) => set({ productLevel: level }),
       setScope: (ids) => set({ scope: ids }),
@@ -113,10 +122,35 @@ export const useViewStore = create<ViewState>()(
           timeGrain: DEFAULT.timeGrain,
           // scope and apg intentionally NOT reset
         }),
+
+      setActivityMode: (mode) => set({ activityMode: mode }),
+      setActivityDraft: (draft) => set({ activityDraft: draft }),
+      updateActivityDraft: (partial) =>
+        set((state) => ({
+          activityDraft: state.activityDraft ? { ...state.activityDraft, ...partial } : null,
+        })),
+      confirmActivityScope: (scope, inputLevel) =>
+        set((state) => ({
+          activityMode: 'edit',
+          activityDraft: state.activityDraft
+            ? { ...state.activityDraft, scope, inputLevel }
+            : null,
+        })),
+      resetActivity: () => set({ activityMode: 'none', activityDraft: null }),
     }),
     {
       name: 'view-store-v4',
       version: 4,
+      partialize: (state) => ({
+        productLevel: state.productLevel,
+        scope: state.scope,
+        customerView: state.customerView,
+        measure: state.measure,
+        timeGrain: state.timeGrain,
+        apg: state.apg,
+        drillHistory: state.drillHistory,
+        compare: state.compare,
+      }),
     }
   )
 );

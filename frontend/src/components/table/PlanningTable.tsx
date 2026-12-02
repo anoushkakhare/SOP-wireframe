@@ -19,6 +19,7 @@ interface PlanningTableProps {
   rowLabels?: Record<string, string>;
   mode: TableMode;
   draftEdits: Record<string, DraftCellEdit>;
+  overriddenCells?: Set<string>;
   onCellEdit: (row: PlanningTableRow, defType: 'opportunity' | 'actualFcst' | 'risk', month: string, deltaBase: number) => void;
   onCellRevert?: (row: PlanningTableRow, defType: 'opportunity' | 'actualFcst' | 'risk', month: string) => void;
   isLoading?: boolean;
@@ -72,6 +73,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
   rowLabels,
   mode,
   draftEdits,
+  overriddenCells,
   onCellEdit,
   onCellRevert,
   isLoading = false,
@@ -567,9 +569,10 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
       const baseVal = row.definitions[defKey][m] ?? 0;
       const deltaField = def.id === 'selected' ? 'forecast' : def.id;
       const deltaBase = cellDelta?.[deltaField];
-      const hasEdit = deltaBase !== undefined && deltaBase !== 0;
+      const isOverridden = Boolean(defKey === 'actualFcst' && overriddenCells?.has(`${row.id}:${m}`));
+      const hasEdit = (deltaBase !== undefined && deltaBase !== 0) || isOverridden;
       const currentVal = deltaBase !== undefined ? baseVal + toMeasure(deltaBase, upc, prc) : baseVal;
-      const diffVal = hasEdit ? toMeasure(deltaBase, upc, prc) : (row.diffs?.[defKey]?.[m] ?? 0);
+      const diffVal = (deltaBase !== undefined && deltaBase !== 0) ? toMeasure(deltaBase, upc, prc) : (row.diffs?.[defKey]?.[m] ?? 0);
 
       if (mode === 'delta') {
         return (
@@ -591,12 +594,12 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           key={m}
           style={wStyle}
           className={`${cellPy} px-2 text-center tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${textCls} ${hasEdit
-              ? diffVal > 0
-                ? 'bg-[#F0FAF5]'
-                : 'bg-[#FDF3F2]'
-              : mode === 'edit'
-                ? 'bg-surface border-primary-300'
-                : ''
+            ? diffVal > 0
+              ? 'bg-[#F0FAF5]'
+              : 'bg-[#FDF3F2]'
+            : mode === 'edit'
+              ? 'bg-surface border-primary-300'
+              : ''
             }`}
         >
           <EditableCell

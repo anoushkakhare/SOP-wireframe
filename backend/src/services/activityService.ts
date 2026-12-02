@@ -7,11 +7,19 @@ import {
   ActivityPreviewRequest,
   ActivityPreviewResponse,
   ActivityValidationIssue,
+  ActivityVersionSnapshot,
   CreateActivityDto,
-  DemandDriverId,
   ProductLevelNum,
+  UpdateActivityDto,
   User,
 } from '../types';
+import {
+  ActivityUpliftSummary,
+  applyActivityVersion,
+  createVersionedActivity,
+  duplicateActivity as duplicateVersionedActivity,
+  getActivityVersions,
+} from '../utils/activityVersioning';
 import {
   aggregate,
   descendantFuIds,
@@ -75,6 +83,7 @@ export class ActivityService {
   private computePreviewInternal(req: ActivityPreviewRequest): {
     preview: ActivityPreviewResponse;
     fuDeltas: ActivityFuDeltaEntry[];
+    summary: ActivityUpliftSummary;
     errors: ActivityValidationIssue[];
     warnings: ActivityValidationIssue[];
   } {
@@ -175,6 +184,7 @@ export class ActivityService {
           warnings,
         },
         fuDeltas: [],
+        summary: { totalUpliftUnits: 0, totalUpliftPct: 0 },
         errors,
         warnings,
       };
@@ -471,6 +481,9 @@ export class ActivityService {
       });
     }
 
+    const totalUpliftUnits = fuDeltas.reduce((sum, d) => sum + d.deltaUnits, 0);
+    const totalUpliftPct = totalBase > 0 ? (totalDelta / totalBase) * 100 : 0;
+
     return {
       preview: {
         fuLines,
@@ -484,21 +497,17 @@ export class ActivityService {
         warnings,
       },
       fuDeltas,
+      summary: { totalUpliftUnits, totalUpliftPct },
       errors,
       warnings,
     };
   }
 
-  async previewActivity(req: ActivityPreviewRequest): Promise<ActivityPreviewResponse> {
-    const { preview } = this.computePreviewInternal(req);
-    return preview;
-  }
-
-  async listActivities(userId: string): Promise<Activity[]> {
-    return activityRepository.listByUser(userId);
-  }
-
-  async createActivity(user: User, dto: CreateActivityDto): Promise<Activity> {
+  private validateAndComputeDeltas(dto: CreateActivityDto | UpdateActivityDto): {
+    trimmedName: string;
+    fuDeltas: ActivityFuDeltaEntry[];
+    summary: ActivityUpliftSummary;
+  } {
     const trimmedName = (dto.name || '').trim();
     if (!trimmedName) {
       const err: any = new Error('Activity name cannot be empty');
@@ -506,7 +515,7 @@ export class ActivityService {
       throw err;
     }
 
-    const { fuDeltas, errors, warnings } = this.computePreviewInternal({
+    const { fuDeltas, summary, errors, warnings } = this.computePreviewInternal({
       scope: dto.scope,
       inputLevel: dto.inputLevel,
       uplift: dto.uplift,
@@ -530,25 +539,88 @@ export class ActivityService {
       throw err;
     }
 
-    const now = new Date().toISOString();
-    const activity: StoredActivity = {
-      id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: trimmedName,
-      driverIds: (dto.driverIds || []) as DemandDriverId[],
-      notes: dto.notes || '',
-      ownerUserId: user.id,
-      scope: dto.scope,
-      inputLevel: dto.inputLevel || dto.scope.productLevel || 3,
-      uplift: dto.uplift,
-      overrides: dto.overrides || [],
-      enabled: dto.enabled !== undefined ? Boolean(dto.enabled) : true,
-      status: dto.status || 'saved',
-      createdAt: now,
-      updatedAt: now,
-      fuDeltas,
-    };
+    return { trimmedName, fuDeltas, summary };
+  }
 
-    return activityRepository.create(activity);
+  async previewActivity(req: ActivityPreviewRequest): Promise<ActivityPreviewResponse> {
+    const { preview } = this.computePreviewInternal(req);
+    return preview;
+  }
+
+  async listActivities(userId: string): Promise<Activity[]> {
+    return activityRepository.listByUser(userId);
+  }
+
+  async createActivity(user: User, dto: CreateActivityDto): Promise<Activity> {
+    const { trimmedName, fuDeltas, summary } = this.validateAndComputeDeltas(dto);
+    const now = new Date().toISOString();
+    const id = `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const base = createVersionedActivity<StoredActivity>(
+      id,
+      { ...dto, name: trimmedName },
+      user.id,
+      user.name || user.id,
+      now,
+      summary
+    );
+    return activityRepository.create({ ...base, fuDeltas });
+  }
+
+  async updateActivity(id: string, user: User, dto: UpdateActivityDto): Promise<Activity> {
+    const existing = await activityRepository.findById(id);
+    if (!existing || existing.ownerUserId !== user.id) {
+      const err: any = new Error('Activity not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const { trimmedName, fuDeltas, summary } = this.validateAndComputeDeltas(dto);
+    const now = new Date().toISOString();
+    const next = applyActivityVersion<StoredActivity>(
+      existing,
+      { ...dto, name: trimmedName },
+      user.name || user.id,
+      now,
+      summary
+    );
+    const updated = await activityRepository.replace(id, user.id, { ...next, fuDeltas });
+    if (!updated) {
+      const err: any = new Error('Activity not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    return updated;
+  }
+
+  async getVersions(id: string, userId: string): Promise<ActivityVersionSnapshot[]> {
+    const existing = await activityRepository.findById(id);
+    if (!existing || existing.ownerUserId !== userId) {
+      const err: any = new Error('Activity not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    return getActivityVersions(existing) as ActivityVersionSnapshot[];
+  }
+
+  async duplicateActivity(id: string, user: User): Promise<Activity> {
+    const existing = await activityRepository.findById(id);
+    if (!existing || existing.ownerUserId !== user.id) {
+      const err: any = new Error('Activity not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    const now = new Date().toISOString();
+    const newId = `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const copy = duplicateVersionedActivity<StoredActivity>(
+      existing,
+      newId,
+      user.name || user.id,
+      now
+    );
+    return activityRepository.create({
+      ...copy,
+      fuDeltas: existing.fuDeltas ? existing.fuDeltas.map((d) => ({ ...d })) : [],
+    });
   }
 
   async updateEnabled(id: string, userId: string, enabled: boolean): Promise<Activity> {
@@ -573,3 +645,4 @@ export class ActivityService {
 }
 
 export const activityService = new ActivityService();
+

@@ -8,8 +8,8 @@ import { CalendarPopover } from '../header/CalendarPopover';
 import { ComparePopover } from '../header/ComparePopover';
 import { DataReviewNav } from '../header/DataReviewNav';
 import { Uom, ProductLevelNum, TimeGrain } from '../../types';
-import { CustomerViewOption } from '../../store/viewStore';
-import { SlidersHorizontal, X, RotateCcw } from 'lucide-react';
+import { CustomerViewOption, useViewStore } from '../../store/viewStore';
+import { SlidersHorizontal, X, RotateCcw, Megaphone } from 'lucide-react';
 import { labels } from '../../constants/labels';
 import { LEVEL_MAP } from '../../constants/hierarchy';
 
@@ -33,6 +33,9 @@ interface StickyHeaderProps {
   onToggleTable?: () => void;
   onOpenFilter?: () => void;
   onOpenScenarios?: () => void;
+  onCreateActivity?: () => void;
+  onConfirmActivityScope?: () => void;
+  onCancelActivity?: () => void;
   isTableActive?: boolean;
   activeFilterCount?: number;
   selectionRow?: React.ReactNode;
@@ -58,6 +61,9 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   onToggleTable,
   onOpenFilter,
   onOpenScenarios,
+  onCreateActivity,
+  onConfirmActivityScope,
+  onCancelActivity,
   isTableActive = false,
   activeFilterCount = 0,
   selectionRow,
@@ -66,6 +72,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   const location = useLocation();
   const isDataReview = location.pathname.startsWith('/data-review');
   const { selects } = labels.header;
+  const { activityMode, activityDraft } = useViewStore();
 
   // Build product level options showing only allowed levels with colour dots
   const productLevelOptions = allowedLevels.map(id => {
@@ -188,6 +195,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                   onToggleTable={onToggleTable}
                   onOpenFilter={onOpenFilter}
                   onOpenScenarios={onOpenScenarios}
+                  onCreateActivity={onCreateActivity}
                   isTableActive={isTableActive}
                   activeFilterCount={activeFilterCount}
                 />
@@ -245,6 +253,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                   onToggleTable={onToggleTable}
                   onOpenFilter={onOpenFilter}
                   onOpenScenarios={onOpenScenarios}
+                  onCreateActivity={onCreateActivity}
                   isTableActive={isTableActive}
                   activeFilterCount={activeFilterCount}
                 />
@@ -254,7 +263,35 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
         )}
       </div>
 
-      {/* 2. Selection row (Summary dashboard only) */}
+      {/* 2. Activity scope banner */}
+      {!isDataReview && activityMode === 'scope' && activityDraft && (
+        <div className="w-full bg-primary-50 border-b border-primary-200 px-4 md:px-6 py-2">
+          <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-medium text-primary-900">
+              <Megaphone className="w-4 h-4 text-primary-700 shrink-0" />
+              <span>{labels.activity.scopeBanner.creating(activityDraft.name)}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onCancelActivity}
+                className="px-3 py-1 text-xs font-medium text-text-secondary bg-surface border border-border rounded-card hover:bg-bg-subtle"
+              >
+                {labels.activity.scopeBanner.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={onConfirmActivityScope}
+                className="px-3.5 py-1 text-xs font-semibold text-white bg-primary-700 rounded-card hover:bg-primary-900"
+              >
+                {labels.activity.scopeBanner.confirmScope}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Selection row (Summary dashboard only) */}
       {selectionRow && (
         <div className="w-full bg-bg-page border-b border-border shadow-xs px-4 md:px-6 py-2 select-none">
           <div className="max-w-[1600px] mx-auto">

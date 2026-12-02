@@ -30,6 +30,7 @@ import { useScenarios } from '../hooks/useScenarios';
 import { usePresets, useApplyPreset } from '../hooks/usePresets';
 import { DEFAULT_APPLIED_SESSION_KEY } from '../store/presetStore';
 import { SavePresetModal } from '../components/presets/SavePresetModal';
+import { ActivityDetailsModal } from '../components/activities/ActivityDetailsModal';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { metaService } from '../services/metaService';
 import { labels } from '../constants/labels';
@@ -62,7 +63,11 @@ export const DemandPlannerPage: React.FC = () => {
     drillUp,
     drillHistory,
     resetHeaderOnly,
+    confirmActivityScope,
+    resetActivity,
   } = useViewStore();
+
+  const [isActivityDetailsOpen, setIsActivityDetailsOpen] = React.useState(false);
 
   const [barDrillOn, setBarDrillOn] = React.useState(false);
   const [treemapDrillOn, setTreemapDrillOn] = React.useState(false);
@@ -176,6 +181,30 @@ export const DemandPlannerPage: React.FC = () => {
   const handleResetHeader = () => {
     resetHeaderOnly();
     syncWithGrain('month');
+  };
+
+  const handleConfirmActivityScope = () => {
+    const nodeIds =
+      scope.length > 0
+        ? scope
+        : hierarchyNodes.filter((n) => n.level === productLevel).map((n) => n.id);
+    confirmActivityScope(
+      {
+        productLevel,
+        nodeIds,
+        apgs: apg,
+        monthRange: {
+          from: appliedFilters.startDate,
+          to: appliedFilters.endDate,
+        },
+      },
+      productLevel
+    );
+    openDock();
+  };
+
+  const handleCancelActivity = () => {
+    resetActivity();
   };
 
   // Scenario operations
@@ -307,6 +336,9 @@ export const DemandPlannerPage: React.FC = () => {
       hierarchyNodes={hierarchyNodes}
       productLevel={productLevel}
       allowedLevels={allowed}
+      onCreateActivity={() => setIsActivityDetailsOpen(true)}
+      onConfirmActivityScope={handleConfirmActivityScope}
+      onCancelActivity={handleCancelActivity}
       customerView={customerView}
       measure={measure}
       timeGrain={timeGrain}
@@ -498,6 +530,10 @@ export const DemandPlannerPage: React.FC = () => {
       <BottomDock tableData={tableData} level={legacyLevel} productLevelNum={productLevel} isLoading={isTableLoading} />
 
       <SavePresetModal hierarchyNodes={hierarchyNodes} />
+      <ActivityDetailsModal
+        isOpen={isActivityDetailsOpen}
+        onClose={() => setIsActivityDetailsOpen(false)}
+      />
     </AppShell>
   );
 };

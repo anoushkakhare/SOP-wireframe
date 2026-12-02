@@ -1,0 +1,90 @@
+import { Activity, ActivityVersionSnapshot } from '../types';
+import { useViewStore } from '../store/viewStore';
+import { useFilterStore } from '../store/filterStore';
+import { useTableStore } from '../store/tableStore';
+import { getGrainPeriods, MONTHS } from './dateRange';
+
+function toMonthPeriodLabel(raw: string): string {
+  const s = (raw || '').trim();
+  const ym = s.match(/^(\d{4})-(\d{2})$/);
+  if (ym) {
+    const mo = parseInt(ym[2], 10);
+    if (mo >= 1 && mo <= 12) return `${MONTHS[mo - 1]} ${ym[1]}`;
+  }
+  const short = s.match(/^([A-Za-z]{3})\s+(\d{2})$/);
+  if (short) {
+    return `${short[1]} 20${short[2]}`;
+  }
+  return s;
+}
+
+export function loadActivityIntoEditor(
+  activity: Activity,
+  snapshot?: ActivityVersionSnapshot,
+  onDone?: () => void
+): void {
+  const target: ActivityVersionSnapshot = snapshot || {
+    version: activity.version || 1,
+    savedAt: activity.updatedAt,
+    savedBy: activity.ownerUserId,
+    note: '',
+    name: activity.name,
+    driverIds: activity.driverIds,
+    notes: activity.notes,
+    scope: activity.scope,
+    inputLevel: activity.inputLevel,
+    uplift: activity.uplift,
+    overrides: activity.overrides,
+  };
+
+  const view = useViewStore.getState();
+  const filter = useFilterStore.getState();
+  const table = useTableStore.getState();
+
+  view.setTimeGrain('month');
+  view.setProductLevel(target.scope.productLevel);
+  view.setScope([...(target.scope.nodeIds || [])]);
+  view.setApg([...(target.scope.apgs || [])]);
+
+  const periods = getGrainPeriods('month');
+  const fromLabel = toMonthPeriodLabel(target.scope.monthRange.from);
+  const toLabel = toMonthPeriodLabel(target.scope.monthRange.to);
+  const startIdx = periods.indexOf(fromLabel);
+  const endIdx = periods.indexOf(toLabel);
+
+  if (startIdx !== -1 && endIdx !== -1 && endIdx >= startIdx) {
+    filter.replaceAppliedFilters(
+      {
+        ...filter.appliedFilters,
+        timeRange: [startIdx, endIdx],
+        startDate: periods[startIdx],
+        endDate: periods[endIdx],
+      },
+      'month'
+    );
+  }
+
+  view.setActivityDraft({
+    editingActivityId: activity.id,
+    editingVersion: activity.version || 1,
+    baseVersion: target.version,
+    name: target.name,
+    driverIds: [...(target.driverIds || [])],
+    notes: target.notes || '',
+    scope: {
+      productLevel: target.scope.productLevel,
+      nodeIds: [...(target.scope.nodeIds || [])],
+      apgs: [...(target.scope.apgs || [])],
+      monthRange: { ...target.scope.monthRange },
+    },
+    inputLevel: target.inputLevel || target.scope.productLevel,
+    uplift: {
+      mode: target.uplift.mode,
+      byPeriod: { ...(target.uplift.byPeriod || {}) },
+    },
+    overrides: (target.overrides || []).map((o) => ({ ...o })),
+  });
+  view.setActivityMode('edit');
+  table.openDock();
+  onDone?.();
+}

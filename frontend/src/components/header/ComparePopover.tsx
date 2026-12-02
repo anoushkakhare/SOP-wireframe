@@ -6,7 +6,8 @@ import { useFilterStore } from '../../store/filterStore';
 export const ComparePopover: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const { compare, setCompare } = useViewStore();
+  const { compare, setCompare, activityMode } = useViewStore();
+  const isActivityActive = activityMode !== 'none';
   const { appliedFilters } = useFilterStore();
 
   const cycleA = appliedFilters.planningCycle || 'Current cycle';
@@ -57,14 +58,16 @@ export const ComparePopover: React.FC = () => {
       <div className="relative group">
         <button
           type="button"
-          onClick={() => setIsOpen(!isOpen)}
+          onClick={() => !isActivityActive && setIsOpen(!isOpen)}
+          disabled={isActivityActive}
           aria-label="Compare planning cycles"
           title={compare.on ? `Comparing ${cycleA} vs ${compare.b}` : 'Compare'}
-          className={`h-9 px-2.5 flex items-center gap-1.5 rounded-full border transition-all shadow-sm ${
-            compare.on
-              ? 'bg-amber-500 text-white border-amber-400 font-semibold shadow-amber-900/20'
-              : 'bg-white/15 text-white border-white/30 hover:bg-white/25 hover:border-white/50'
-          }`}
+          className={`h-9 px-2.5 flex items-center gap-1.5 rounded-full border transition-all shadow-sm ${isActivityActive
+              ? 'opacity-40 cursor-not-allowed bg-white/10 text-white border-white/20'
+              : compare.on
+                ? 'bg-amber-500 text-white border-amber-400 font-semibold shadow-amber-900/20'
+                : 'bg-white/15 text-white border-white/30 hover:bg-white/25 hover:border-white/50'
+            }`}
         >
           <GitCompare className="w-4 h-4" />
           <span className="text-xs hidden md:inline">Compare</span>
@@ -116,11 +119,10 @@ export const ComparePopover: React.FC = () => {
                   key={opt.value}
                   type="button"
                   onClick={() => handleSelect(opt.value)}
-                  className={`w-full text-left px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center justify-between ${
-                    isSelected
+                  className={`w-full text-left px-3 py-2 rounded-md text-xs font-medium transition-colors flex items-center justify-between ${isSelected
                       ? 'bg-primary-50 text-primary-700 font-bold border border-primary-200'
                       : 'text-text-primary hover:bg-background-hover hover:text-primary-700'
-                  }`}
+                    }`}
                 >
                   <span>{opt.label}</span>
                   {isSelected && <Check className="w-3.5 h-3.5 text-primary-700" />}

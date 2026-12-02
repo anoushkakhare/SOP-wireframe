@@ -593,6 +593,20 @@ export interface ActivityOverride {
   value: number;
 }
 
+export interface ActivityVersionSnapshot {
+  version: number;
+  savedAt: string;
+  savedBy: string;
+  note: string;
+  name: string;
+  driverIds: DemandDriverId[];
+  notes: string;
+  scope: ActivityScope;
+  inputLevel: ProductLevelNum;
+  uplift: ActivityUplift;
+  overrides: ActivityOverride[];
+}
+
 export interface Activity {
   id: string;
   name: string;
@@ -605,6 +619,10 @@ export interface Activity {
   overrides: ActivityOverride[];
   enabled: boolean;
   status: string;
+  version: number;
+  versions: ActivityVersionSnapshot[];
+  totalUpliftUnits?: number;
+  totalUpliftPct?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -678,7 +696,10 @@ export interface CreateActivityDto {
   status?: string;
   acknowledgeWarnings?: boolean;
   measure?: Measure | string;
+  note?: string;
 }
+
+export type UpdateActivityDto = CreateActivityDto;
 
 
 

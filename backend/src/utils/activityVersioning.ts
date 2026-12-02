@@ -1,0 +1,256 @@
+export interface SharedActivityScope {
+  productLevel: 1 | 2 | 3 | 4 | 5;
+  nodeIds: string[];
+  apgs: string[];
+  monthRange: {
+    from: string;
+    to: string;
+  };
+}
+
+export interface SharedActivityUplift {
+  mode: 'pct' | 'abs';
+  byPeriod: Record<string, number>;
+}
+
+export interface SharedActivityOverride {
+  level: 1 | 2 | 3 | 4 | 5;
+  nodeId: string;
+  period: string;
+  value: number;
+}
+
+export interface SharedActivityVersionSnapshot {
+  version: number;
+  savedAt: string;
+  savedBy: string;
+  note: string;
+  name: string;
+  driverIds: string[];
+  notes: string;
+  scope: SharedActivityScope;
+  inputLevel: 1 | 2 | 3 | 4 | 5;
+  uplift: SharedActivityUplift;
+  overrides: SharedActivityOverride[];
+}
+
+export interface SharedActivityRecord {
+  id: string;
+  name: string;
+  driverIds: string[];
+  notes: string;
+  ownerUserId: string;
+  scope: SharedActivityScope;
+  inputLevel: 1 | 2 | 3 | 4 | 5;
+  uplift: SharedActivityUplift;
+  overrides: SharedActivityOverride[];
+  enabled: boolean;
+  status: string;
+  version: number;
+  versions: SharedActivityVersionSnapshot[];
+  totalUpliftUnits?: number;
+  totalUpliftPct?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ActivityPayloadInput {
+  name: string;
+  driverIds?: string[];
+  notes?: string;
+  scope: SharedActivityScope;
+  inputLevel?: 1 | 2 | 3 | 4 | 5;
+  uplift: SharedActivityUplift;
+  overrides?: SharedActivityOverride[];
+  enabled?: boolean;
+  status?: string;
+  note?: string;
+}
+
+export interface ActivityUpliftSummary {
+  totalUpliftUnits: number;
+  totalUpliftPct: number;
+}
+
+function cloneScope(scope: SharedActivityScope): SharedActivityScope {
+  return {
+    productLevel: scope.productLevel,
+    nodeIds: [...(scope.nodeIds || [])],
+    apgs: [...(scope.apgs || [])],
+    monthRange: {
+      from: scope.monthRange.from,
+      to: scope.monthRange.to,
+    },
+  };
+}
+
+function cloneUplift(uplift: SharedActivityUplift): SharedActivityUplift {
+  return {
+    mode: uplift.mode,
+    byPeriod: { ...(uplift.byPeriod || {}) },
+  };
+}
+
+function cloneOverrides(overrides?: SharedActivityOverride[]): SharedActivityOverride[] {
+  return (overrides || []).map((o) => ({ ...o }));
+}
+
+export function createVersionedActivity<T extends SharedActivityRecord>(
+  id: string,
+  input: ActivityPayloadInput,
+  ownerUserId: string,
+  savedBy: string,
+  now: string,
+  summary?: ActivityUpliftSummary
+): T {
+  const trimmedName = input.name.trim();
+  const driverIds = [...(input.driverIds || [])];
+  const notes = input.notes || '';
+  const scope = cloneScope(input.scope);
+  const inputLevel = input.inputLevel || scope.productLevel || 3;
+  const uplift = cloneUplift(input.uplift);
+  const overrides = cloneOverrides(input.overrides);
+
+  const snapshot: SharedActivityVersionSnapshot = {
+    version: 1,
+    savedAt: now,
+    savedBy,
+    note: (input.note || '').trim(),
+    name: trimmedName,
+    driverIds: [...driverIds],
+    notes,
+    scope: cloneScope(scope),
+    inputLevel,
+    uplift: cloneUplift(uplift),
+    overrides: cloneOverrides(overrides),
+  };
+
+  return {
+    id,
+    name: trimmedName,
+    driverIds,
+    notes,
+    ownerUserId,
+    scope,
+    inputLevel,
+    uplift,
+    overrides,
+    enabled: input.enabled !== undefined ? Boolean(input.enabled) : true,
+    status: input.status || 'saved',
+    version: 1,
+    versions: [snapshot],
+    totalUpliftUnits: summary?.totalUpliftUnits ?? 0,
+    totalUpliftPct: summary?.totalUpliftPct ?? 0,
+    createdAt: now,
+    updatedAt: now,
+  } as T;
+}
+
+export function applyActivityVersion<T extends SharedActivityRecord>(
+  existing: T,
+  input: ActivityPayloadInput,
+  savedBy: string,
+  now: string,
+  summary?: ActivityUpliftSummary
+): T {
+  const existingVersions = Array.isArray(existing.versions) ? existing.versions : [];
+  const nextVersion = (existing.version || existingVersions.length || 1) + 1;
+  const trimmedName = input.name.trim();
+  const driverIds = [...(input.driverIds || [])];
+  const notes = input.notes || '';
+  const scope = cloneScope(input.scope);
+  const inputLevel = input.inputLevel || scope.productLevel || 3;
+  const uplift = cloneUplift(input.uplift);
+  const overrides = cloneOverrides(input.overrides);
+
+  const snapshot: SharedActivityVersionSnapshot = {
+    version: nextVersion,
+    savedAt: now,
+    savedBy,
+    note: (input.note || '').trim(),
+    name: trimmedName,
+    driverIds: [...driverIds],
+    notes,
+    scope: cloneScope(scope),
+    inputLevel,
+    uplift: cloneUplift(uplift),
+    overrides: cloneOverrides(overrides),
+  };
+
+  return {
+    ...existing,
+    name: trimmedName,
+    driverIds,
+    notes,
+    scope,
+    inputLevel,
+    uplift,
+    overrides,
+    version: nextVersion,
+    versions: [...existingVersions, snapshot],
+    totalUpliftUnits: summary?.totalUpliftUnits ?? existing.totalUpliftUnits ?? 0,
+    totalUpliftPct: summary?.totalUpliftPct ?? existing.totalUpliftPct ?? 0,
+    updatedAt: now,
+  };
+}
+
+export function duplicateActivity<T extends SharedActivityRecord>(
+  existing: T,
+  newId: string,
+  savedBy: string,
+  now: string
+): T {
+  const copyName = `${existing.name} (copy)`;
+  const scope = cloneScope(existing.scope);
+  const uplift = cloneUplift(existing.uplift);
+  const overrides = cloneOverrides(existing.overrides);
+  const driverIds = [...(existing.driverIds || [])];
+
+  const snapshot: SharedActivityVersionSnapshot = {
+    version: 1,
+    savedAt: now,
+    savedBy,
+    note: `Duplicated from ${existing.name} v${existing.version || 1}`,
+    name: copyName,
+    driverIds: [...driverIds],
+    notes: existing.notes || '',
+    scope: cloneScope(scope),
+    inputLevel: existing.inputLevel || scope.productLevel || 3,
+    uplift: cloneUplift(uplift),
+    overrides: cloneOverrides(overrides),
+  };
+
+  return {
+    ...existing,
+    id: newId,
+    name: copyName,
+    driverIds,
+    scope,
+    uplift,
+    overrides,
+    version: 1,
+    versions: [snapshot],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function getActivityVersions(
+  activity: Pick<SharedActivityRecord, 'versions'>
+): SharedActivityVersionSnapshot[] {
+  return [...(activity.versions || [])].sort((a, b) => b.version - a.version);
+}
+
+export function estimateDemoActivityUplift(
+  uplift: SharedActivityUplift,
+  overrides?: SharedActivityOverride[]
+): ActivityUpliftSummary {
+  const vals = Object.values(uplift?.byPeriod || {});
+  const overrideSum = (overrides || []).reduce((s, o) => s + (Number(o.value) || 0), 0);
+  if (uplift?.mode === 'abs') {
+    const sum = vals.reduce((s, v) => s + (Number(v) || 0), 0) + overrideSum;
+    return { totalUpliftUnits: sum, totalUpliftPct: 0 };
+  }
+  const avgPct = vals.length > 0 ? vals.reduce((s, v) => s + (Number(v) || 0), 0) / vals.length : 0;
+  return { totalUpliftUnits: overrideSum, totalUpliftPct: avgPct };
+}

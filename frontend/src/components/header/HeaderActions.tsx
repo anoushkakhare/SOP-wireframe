@@ -1,5 +1,5 @@
 import React from 'react';
-import { Save, CloudUpload, Table, Filter, Menu } from 'lucide-react';
+import { Save, CloudUpload, Table, Filter, Menu, Megaphone } from 'lucide-react';
 import { HeaderIconButton } from './HeaderIconButton';
 import { labels } from '../../constants/labels';
 import { useTableStore } from '../../store/tableStore';
@@ -11,6 +11,7 @@ interface HeaderActionsProps {
   onToggleTable: () => void;
   onOpenFilter: () => void;
   onOpenScenarios: () => void;
+  onCreateActivity?: () => void;
   isTableActive?: boolean;
   hasActiveFilters?: boolean;
   activeFilterCount?: number;
@@ -22,14 +23,16 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
   onToggleTable,
   onOpenFilter,
   onOpenScenarios,
+  onCreateActivity,
   isTableActive = false,
   hasActiveFilters = false,
   activeFilterCount = 0,
 }) => {
   const { actions } = labels.header;
   const { draftEdits } = useTableStore();
-  const { compare } = useViewStore();
+  const { compare, activityMode } = useViewStore();
   const isComparing = compare.on;
+  const isActivityActive = activityMode !== 'none';
   const hasDraft = Object.keys(draftEdits).length > 0;
 
   return (
@@ -38,7 +41,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
       <HeaderIconButton
         icon={<Save className="w-4 h-4" />}
         tooltip={isComparing ? 'Scenario save disabled in compare mode' : actions.saveScenario}
-        onClick={isComparing ? () => {} : onSaveScenario}
+        onClick={isComparing ? () => { } : onSaveScenario}
         disabled={isComparing}
         ariaLabel={actions.saveScenario}
       />
@@ -46,9 +49,9 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
       {/* Commit scenario */}
       <HeaderIconButton
         icon={<CloudUpload className="w-4 h-4" />}
-        tooltip={isComparing ? 'Scenario commit disabled in compare mode' : actions.commitScenario}
-        onClick={isComparing ? () => {} : onCommitScenario}
-        disabled={isComparing}
+        tooltip={isComparing || isActivityActive ? 'Scenario commit disabled' : actions.commitScenario}
+        onClick={isComparing || isActivityActive ? () => { } : onCommitScenario}
+        disabled={isComparing || isActivityActive}
         ariaLabel={actions.commitScenario}
       />
 
@@ -89,9 +92,22 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
       <HeaderIconButton
         icon={<Menu className="w-4 h-4" />}
         tooltip={actions.scenarios}
-        onClick={onOpenScenarios}
+        onClick={isActivityActive ? () => { } : onOpenScenarios}
+        disabled={isActivityActive}
         ariaLabel={actions.scenarios}
       />
+
+      {/* Create activity */}
+      {onCreateActivity && (
+        <HeaderIconButton
+          icon={<Megaphone className="w-4 h-4" />}
+          tooltip={actions.createActivity}
+          onClick={isActivityActive ? () => { } : onCreateActivity}
+          disabled={isActivityActive}
+          active={isActivityActive}
+          ariaLabel={actions.createActivity}
+        />
+      )}
     </div>
   );
 };

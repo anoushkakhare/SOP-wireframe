@@ -1,0 +1,206 @@
+import { ApiError, request } from './apiClient';
+import {
+  Activity,
+  ActivityPreviewRequest,
+  ActivityPreviewResponse,
+  ActivityVersionSnapshot,
+  CreateActivityDto,
+  DemandDriver,
+  UpdateActivityDto,
+} from '../types';
+import {
+  applyActivityVersion,
+  createVersionedActivity,
+  duplicateActivity as duplicateVersionedActivity,
+  estimateDemoActivityUplift,
+  getActivityVersions,
+  SharedActivityRecord,
+} from '../../../backend/src/utils/activityVersioning';
+
+const isDemoMode = (): boolean =>
+  Boolean(import.meta.env.VITE_DEMO_MODE && import.meta.env.VITE_DEMO_MODE !== 'false');
+
+const DEMO_DRIVERS: DemandDriver[] = [
+  { id: 'promotion_discount', label: 'Promotion / Discount' },
+  { id: 'price_change', label: 'Price change' },
+  { id: 'trade_scheme', label: 'Trade scheme' },
+  { id: 'marketing_campaign', label: 'Marketing campaign' },
+  { id: 'launch_distribution', label: 'Launch / Distribution' },
+  { id: 'competitor_activity', label: 'Competitor activity' },
+  { id: 'other', label: 'Other' },
+];
+
+function getDemoUser(): { id: string; name: string } {
+  try {
+    const raw = localStorage.getItem('sop_user');
+    if (raw) {
+      const u = JSON.parse(raw);
+      return { id: u?.id || 'demo', name: u?.name || u?.email || 'Demo User' };
+    }
+  } catch {}
+  return { id: 'demo', name: 'Demo User' };
+}
+
+function getDemoStorageKey(): string {
+  return `sop_demo_activities_${getDemoUser().id}`;
+}
+
+function readDemoActivities(): Activity[] {
+  try {
+    const raw = localStorage.getItem(getDemoStorageKey());
+    return raw ? (JSON.parse(raw) as Activity[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeDemoActivities(list: Activity[]): void {
+  try {
+    localStorage.setItem(getDemoStorageKey(), JSON.stringify(list));
+  } catch {}
+}
+
+export const activityService = {
+  async getDrivers(): Promise<DemandDriver[]> {
+    if (isDemoMode()) return DEMO_DRIVERS;
+    return request<DemandDriver[]>('/activities/drivers');
+  },
+
+  async list(): Promise<Activity[]> {
+    if (isDemoMode()) return readDemoActivities();
+    return request<Activity[]>('/activities');
+  },
+
+  async preview(payload: ActivityPreviewRequest): Promise<ActivityPreviewResponse> {
+    if (isDemoMode()) {
+      const summary = estimateDemoActivityUplift(payload.uplift, payload.overrides);
+      return {
+        fuLines: [],
+        rollupsByLevel: {},
+        delta: { total: summary.totalUpliftUnits, byPeriod: payload.uplift?.byPeriod || {} },
+        flags: [],
+        errors: [],
+        warnings: [],
+      };
+    }
+    return request<ActivityPreviewResponse>('/activities/preview', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async create(payload: CreateActivityDto): Promise<Activity> {
+    if (isDemoMode()) {
+      const name = (payload.name || '').trim();
+      if (!name) throw new ApiError('Activity name cannot be empty', 400);
+      const user = getDemoUser();
+      const now = new Date().toISOString();
+      const id = `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const summary = estimateDemoActivityUplift(payload.uplift, payload.overrides);
+      const created = createVersionedActivity<Activity & SharedActivityRecord>(
+        id,
+        { ...payload, name },
+        user.id,
+        user.name,
+        now,
+        summary
+      );
+      const list = readDemoActivities();
+      writeDemoActivities([created, ...list]);
+      return created;
+    }
+    return request<Activity>('/activities', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async update(id: string, payload: UpdateActivityDto): Promise<Activity> {
+    if (isDemoMode()) {
+      const name = (payload.name || '').trim();
+      if (!name) throw new ApiError('Activity name cannot be empty', 400);
+      const list = readDemoActivities();
+      const idx = list.findIndex((a) => a.id === id);
+      if (idx === -1) throw new ApiError('Activity not found', 404);
+      const user = getDemoUser();
+      const now = new Date().toISOString();
+      const summary = estimateDemoActivityUplift(payload.uplift, payload.overrides);
+      const updated = applyActivityVersion<Activity & SharedActivityRecord>(
+        list[idx] as Activity & SharedActivityRecord,
+        { ...payload, name },
+        user.name,
+        now,
+        summary
+      );
+      const next = [...list];
+      next[idx] = updated;
+      writeDemoActivities(next);
+      return updated;
+    }
+    return request<Activity>(`/activities/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getVersions(id: string): Promise<ActivityVersionSnapshot[]> {
+    if (isDemoMode()) {
+      const found = readDemoActivities().find((a) => a.id === id);
+      if (!found) throw new ApiError('Activity not found', 404);
+      return getActivityVersions(found as SharedActivityRecord) as ActivityVersionSnapshot[];
+    }
+    return request<ActivityVersionSnapshot[]>(`/activities/${id}/versions`);
+  },
+
+  async duplicate(id: string): Promise<Activity> {
+    if (isDemoMode()) {
+      const list = readDemoActivities();
+      const found = list.find((a) => a.id === id);
+      if (!found) throw new ApiError('Activity not found', 404);
+      const user = getDemoUser();
+      const now = new Date().toISOString();
+      const newId = `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const copy = duplicateVersionedActivity<Activity & SharedActivityRecord>(
+        found as Activity & SharedActivityRecord,
+        newId,
+        user.name,
+        now
+      );
+      writeDemoActivities([copy, ...list]);
+      return copy;
+    }
+    return request<Activity>(`/activities/${id}/duplicate`, {
+      method: 'POST',
+    });
+  },
+
+  async toggleEnabled(id: string, enabled: boolean): Promise<Activity> {
+    if (isDemoMode()) {
+      const list = readDemoActivities();
+      const idx = list.findIndex((a) => a.id === id);
+      if (idx === -1) throw new ApiError('Activity not found', 404);
+      const updated = { ...list[idx], enabled: Boolean(enabled), updatedAt: new Date().toISOString() };
+      const next = [...list];
+      next[idx] = updated;
+      writeDemoActivities(next);
+      return updated;
+    }
+    return request<Activity>(`/activities/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    });
+  },
+
+  async delete(id: string): Promise<{ success: boolean; message: string }> {
+    if (isDemoMode()) {
+      const list = readDemoActivities();
+      const next = list.filter((a) => a.id !== id);
+      if (next.length === list.length) throw new ApiError('Activity not found', 404);
+      writeDemoActivities(next);
+      return { success: true, message: 'Activity deleted successfully' };
+    }
+    return request<{ success: boolean; message: string }>(`/activities/${id}`, {
+      method: 'DELETE',
+    });
+  },
+};

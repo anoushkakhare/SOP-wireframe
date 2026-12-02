@@ -1,10 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Drawer } from '../layout/Drawer';
 import { ScenarioCard } from './ScenarioCard';
-import { Scenario } from '../../types';
+import { ActivityCard } from './ActivityCard';
+import { ActivityVersionsModal } from '../activities/ActivityVersionsModal';
+import { DeleteActivityModal } from '../activities/DeleteActivityModal';
+import { Activity, ActivityVersionSnapshot, Scenario } from '../../types';
 import { useScenarios } from '../../hooks/useScenarios';
+import { useActivities } from '../../hooks/useActivities';
 import { useScenarioStore } from '../../store/scenarioStore';
 import { useUiStore } from '../../store/uiStore';
+import { loadActivityIntoEditor } from '../../utils/activityEditor';
 import { labels } from '../../constants/labels';
 
 interface ScenarioSelectorDrawerProps {
@@ -17,9 +22,24 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
   onClose,
 }) => {
   const { scenarios, isLoading } = useScenarios();
+  const {
+    activities,
+    drivers,
+    isLoadingActivities,
+    toggleActivity,
+    duplicateActivity,
+    deleteActivity,
+    isDeleting,
+    getActivityVersions,
+  } = useActivities();
   const { activeScenario, setActiveScenario } = useScenarioStore();
-  const { setDeleteScenarioTarget } = useUiStore();
+  const { setDeleteScenarioTarget, addToast } = useUiStore();
+
+  const [versionsTarget, setVersionsTarget] = useState<Activity | null>(null);
+  const [deleteActivityTarget, setDeleteActivityTarget] = useState<{ id: string; name: string } | null>(null);
+
   const { scenarioDrawer: l } = labels;
+  const { drawerSection: actL, toasts: actToasts } = labels.activity;
 
   const handleSelect = (scenario: Scenario) => {
     setActiveScenario(scenario);
@@ -30,34 +50,135 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
     setDeleteScenarioTarget({ id: scenario.id, name: scenario.name });
   };
 
+  const handleEditActivity = (activity: Activity) => {
+    loadActivityIntoEditor(activity, undefined, onClose);
+  };
+
+  const handleOpenVersion = (activity: Activity, snapshot: ActivityVersionSnapshot) => {
+    setVersionsTarget(null);
+    loadActivityIntoEditor(activity, snapshot, onClose);
+  };
+
+  const handleToggleActivity = async (activity: Activity) => {
+    try {
+      await toggleActivity({ id: activity.id, enabled: !activity.enabled });
+    } catch {
+      addToast(actToasts.createError, 'error');
+    }
+  };
+
+  const handleDuplicateActivity = async (activity: Activity) => {
+    try {
+      await duplicateActivity(activity.id);
+      addToast(actToasts.duplicated, 'success');
+    } catch {
+      addToast(actToasts.duplicateError, 'error');
+    }
+  };
+
+  const handleConfirmDeleteActivity = async () => {
+    if (!deleteActivityTarget) return;
+    try {
+      await deleteActivity(deleteActivityTarget.id);
+      addToast(actToasts.deleted, 'success');
+    } catch {
+      addToast(actToasts.deleteError, 'error');
+    } finally {
+      setDeleteActivityTarget(null);
+    }
+  };
+
   return (
-    <Drawer isOpen={isOpen} onClose={onClose} title={l.title}>
-      <div className="space-y-3">
-        {isLoading ? (
+    <>
+      <Drawer isOpen={isOpen} onClose={onClose} title={l.title}>
+        <div className="space-y-6">
+          {/* Scenarios section */}
           <div className="space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-20 bg-surface border border-border rounded-card p-3 animate-pulse"
-              />
-            ))}
+            {isLoading ? (
+              <div className="space-y-3">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-20 bg-surface border border-border rounded-card p-3 animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : scenarios.length === 0 ? (
+              <div className="p-6 text-center text-xs text-text-secondary bg-primary-50 border border-border rounded-card">
+                {l.emptyState}
+              </div>
+            ) : (
+              scenarios.map((scen) => (
+                <ScenarioCard
+                  key={scen.id}
+                  scenario={scen}
+                  isActive={activeScenario?.id === scen.id}
+                  onSelect={handleSelect}
+                  onDelete={handleDelete}
+                />
+              ))
+            )}
           </div>
-        ) : scenarios.length === 0 ? (
-          <div className="p-6 text-center text-xs text-text-secondary bg-primary-50 border border-border rounded-card">
-            {l.emptyState}
+
+          {/* Activities section */}
+          <div className="pt-4 border-t border-border space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                {actL.title}
+              </h3>
+              {activities.length > 0 && (
+                <span className="text-[11px] font-medium text-text-secondary">
+                  {activities.length}
+                </span>
+              )}
+            </div>
+
+            {isLoadingActivities ? (
+              <div className="space-y-2.5">
+                {Array.from({ length: 2 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="h-20 bg-surface border border-border rounded-card p-3 animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : activities.length === 0 ? (
+              <div className="p-4 text-center text-xs text-text-secondary bg-bg-subtle border border-border rounded-card">
+                {actL.emptyState}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {activities.map((act) => (
+                  <ActivityCard
+                    key={act.id}
+                    activity={act}
+                    drivers={drivers}
+                    onToggleEnabled={handleToggleActivity}
+                    onEdit={handleEditActivity}
+                    onVersions={setVersionsTarget}
+                    onDuplicate={handleDuplicateActivity}
+                    onDelete={(a) => setDeleteActivityTarget({ id: a.id, name: a.name })}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        ) : (
-          scenarios.map((scen) => (
-            <ScenarioCard
-              key={scen.id}
-              scenario={scen}
-              isActive={activeScenario?.id === scen.id}
-              onSelect={handleSelect}
-              onDelete={handleDelete}
-            />
-          ))
-        )}
-      </div>
-    </Drawer>
+        </div>
+      </Drawer>
+
+      <ActivityVersionsModal
+        activity={versionsTarget}
+        onClose={() => setVersionsTarget(null)}
+        fetchVersions={getActivityVersions}
+        onOpenVersion={handleOpenVersion}
+      />
+
+      <DeleteActivityModal
+        target={deleteActivityTarget}
+        isDeleting={isDeleting}
+        onCancel={() => setDeleteActivityTarget(null)}
+        onConfirm={handleConfirmDeleteActivity}
+      />
+    </>
   );
 };
