@@ -108,8 +108,8 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
         </div>
       </div>
 
-      {/* Table body — overflow: auto for both axes */}
-      <div className="flex-1 overflow-auto bg-surface">
+      {/* Table body — PlanningTable owns the single scroll container */}
+      <div className="flex-1 min-h-0 overflow-hidden bg-surface flex flex-col">
         <PlanningTable
           rows={tableData?.rows || []}
           period={tableData?.period || []}

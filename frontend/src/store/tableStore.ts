@@ -42,6 +42,7 @@ interface TableState {
   wrapText: boolean;
   rowDensity: RowDensity;
   fitColumnsNonce: number;
+  dockHeight: number;
 
   toggleDock: () => void;
   openDock: () => void;
@@ -61,11 +62,14 @@ interface TableState {
   toggleWrapText: () => void;
   setRowDensity: (density: RowDensity) => void;
   requestFitColumns: () => void;
+  setDockHeight: (height: number) => void;
 }
 
 const LEGACY_HIDDEN_ROWS_KEY = 'planning_table_hidden_rows';
 const HIDDEN_ROWS_STORAGE_KEY = 'planning_table_hidden_rows_v2';
 const VIEW_SETTINGS_STORAGE_KEY = 'planning_table_view_v1';
+const DOCK_HEIGHT_STORAGE_KEY = 'planning_table_dock_height_v1';
+export const DEFAULT_DOCK_HEIGHT = typeof window !== 'undefined' ? Math.max(140, Math.round(window.innerHeight * 0.4)) : 360;
 
 interface PersistedViewSettings {
   version: 1;
@@ -134,6 +138,26 @@ function saveViewSettings(s: { columnWidths: Record<string, number>; wrapText: b
   } catch {}
 }
 
+function loadDockHeight(): number {
+  try {
+    const raw = localStorage.getItem(DOCK_HEIGHT_STORAGE_KEY);
+    if (!raw) return DEFAULT_DOCK_HEIGHT;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.version === 1 && typeof parsed.height === 'number' && Number.isFinite(parsed.height)) {
+      return Math.max(140, Math.round(parsed.height));
+    }
+    return DEFAULT_DOCK_HEIGHT;
+  } catch {
+    return DEFAULT_DOCK_HEIGHT;
+  }
+}
+
+function saveDockHeight(height: number) {
+  try {
+    localStorage.setItem(DOCK_HEIGHT_STORAGE_KEY, JSON.stringify({ version: 1, height }));
+  } catch {}
+}
+
 export function makeDraftKey(forecastUnit: string, apg: string, period: string): string {
   return `${forecastUnit}__${apg}__${period}`;
 }
@@ -153,6 +177,7 @@ export const useTableStore = create<TableState>((set, get) => {
     wrapText: initialView.wrapText,
     rowDensity: initialView.rowDensity,
     fitColumnsNonce: 0,
+    dockHeight: loadDockHeight(),
 
     toggleDock: () => set((s) => ({ isDockOpen: !s.isDockOpen })),
     openDock: () => set({ isDockOpen: true }),
@@ -336,6 +361,12 @@ export const useTableStore = create<TableState>((set, get) => {
 
     requestFitColumns: () => {
       set((s) => ({ fitColumnsNonce: s.fitColumnsNonce + 1 }));
+    },
+
+    setDockHeight: (height) => {
+      const next = Math.max(140, Math.round(height));
+      saveDockHeight(next);
+      set({ dockHeight: next });
     },
   };
 });

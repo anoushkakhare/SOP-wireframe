@@ -5,7 +5,8 @@ import { TableFloatingButtons } from './TableFloatingButtons';
 import { TableRowsMenu } from './TableRowsMenu';
 import { TableViewMenu } from './TableViewMenu';
 import { TableResponse, ProductLevel, ProductLevelNum } from '../../types';
-import { useTableStore } from '../../store/tableStore';
+import { DEFAULT_DOCK_HEIGHT, useTableStore } from '../../store/tableStore';
+import { DockResizeHandle } from './DockResizeHandle';
 import { useUiStore } from '../../store/uiStore';
 import { useViewStore } from '../../store/viewStore';
 import { labels } from '../../constants/labels';
@@ -39,7 +40,35 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     discardEdits,
     closeDock,
     hasUnsavedEdits,
+    dockHeight,
+    setDockHeight,
   } = useTableStore();
+
+  const computeMaxDockHeight = React.useCallback(() => {
+    const headerH = document.querySelector('header')?.getBoundingClientRect().height ?? 56;
+    return Math.max(140, Math.floor((window.innerHeight - headerH) * 0.85));
+  }, []);
+
+  const [maxDockHeight, setMaxDockHeight] = React.useState<number>(() =>
+    typeof window !== 'undefined' ? computeMaxDockHeight() : 600
+  );
+
+  React.useEffect(() => {
+    const onResize = () => {
+      const nextMax = computeMaxDockHeight();
+      setMaxDockHeight(nextMax);
+      if (dockHeight > nextMax) {
+        setDockHeight(nextMax);
+      } else if (dockHeight < 140) {
+        setDockHeight(140);
+      }
+    };
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [computeMaxDockHeight, dockHeight, setDockHeight]);
+
+  const effectiveHeight = Math.min(maxDockHeight, Math.max(140, dockHeight));
 
   const { timeGrain, compare } = useViewStore();
   const canEdit = !compare.on && (timeGrain === 'month' || timeGrain === 'week');
@@ -89,9 +118,19 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   };
 
   return (
-    <div className="fixed bottom-14 md:bottom-0 left-0 md:left-[72px] right-0 z-30 bg-surface border-t border-border-strong shadow-dock flex flex-col h-[380px] max-h-[50vh] transition-all animate-in slide-in-from-bottom duration-200">
+    <div
+      style={{ height: `${effectiveHeight}px` }}
+      className="fixed bottom-14 md:bottom-0 left-0 md:left-[72px] right-0 z-30 bg-surface border-t border-border-strong shadow-dock flex flex-col animate-in slide-in-from-bottom duration-200"
+    >
+      <DockResizeHandle
+        height={effectiveHeight}
+        minHeight={140}
+        maxHeight={maxDockHeight}
+        defaultHeight={DEFAULT_DOCK_HEIGHT}
+        onChange={setDockHeight}
+      />
       {/* Top control bar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-primary-50 border-b border-border">
+      <div className="flex items-center justify-between px-4 py-2 bg-primary-50 border-b border-border shrink-0">
         <div className="flex-1 mr-4">
           <ModeHint mode={mode} isDesegregated={isDesegregated} />
         </div>
@@ -115,7 +154,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       </div>
 
       {/* Table body */}
-      <div className="flex-1 overflow-auto bg-surface">
+      <div className="flex-1 min-h-0 overflow-hidden bg-surface flex flex-col">
         <PlanningTable
           rows={tableData?.rows || []}
           period={tableData?.period || []}

@@ -8,8 +8,10 @@
  *     <MyChart />
  *   </FullscreenSplitLayout>
  */
-import React, { useEffect, useRef, useCallback } from 'react';
-import { X, ChevronDown, ChevronUp } from 'lucide-react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
+import { X } from 'lucide-react';
+import { DEFAULT_DOCK_HEIGHT, useTableStore } from '../../store/tableStore';
+import { DockResizeHandle } from '../table/DockResizeHandle';
 
 interface FullscreenSplitLayoutProps {
   title: string;
@@ -32,8 +34,37 @@ export const FullscreenSplitLayout: React.FC<FullscreenSplitLayoutProps> = ({
   tableSlot,
   defaultTableCollapsed = false,
 }) => {
-  const [tableCollapsed, setTableCollapsed] = React.useState(defaultTableCollapsed);
+  const [tableCollapsed] = useState(defaultTableCollapsed);
+  const { dockHeight, setDockHeight } = useTableStore();
   const chartRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+
+  const computeMaxTableHeight = useCallback(() => {
+    const headerH = headerRef.current?.getBoundingClientRect().height ?? 45;
+    // Min chart height is 220px, handle is 6px
+    return Math.max(140, window.innerHeight - headerH - 6 - 220);
+  }, []);
+
+  const [maxTableHeight, setMaxTableHeight] = useState<number>(() =>
+    typeof window !== 'undefined' ? computeMaxTableHeight() : 500
+  );
+
+  useEffect(() => {
+    const onResize = () => {
+      const nextMax = computeMaxTableHeight();
+      setMaxTableHeight(nextMax);
+      if (dockHeight > nextMax) {
+        setDockHeight(nextMax);
+      } else if (dockHeight < 140) {
+        setDockHeight(140);
+      }
+    };
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [computeMaxTableHeight, dockHeight, setDockHeight]);
+
+  const effectiveTableHeight = Math.min(maxTableHeight, Math.max(140, dockHeight));
 
   // ESC → close
   useEffect(() => {
@@ -72,7 +103,7 @@ export const FullscreenSplitLayout: React.FC<FullscreenSplitLayoutProps> = ({
       style={{ display: 'flex', flexDirection: 'column' }}
     >
       {/* ── Chart header ─────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-surface shrink-0 select-none">
+      <div ref={headerRef} className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-surface shrink-0 select-none">
         <div className="flex items-center gap-3 min-w-0">
           <h2 className="text-sm font-semibold text-text-primary tracking-tight truncate">
             {title}
@@ -95,8 +126,7 @@ export const FullscreenSplitLayout: React.FC<FullscreenSplitLayoutProps> = ({
       {/* ── Chart area ───────────────────────────────────────────────── */}
       <div
         ref={chartRef}
-        className="bg-surface relative min-h-0"
-        style={{ flex: tableCollapsed ? '1 1 auto' : '1 1 60%', minHeight: '220px' }}
+        className="bg-surface relative flex-1 min-h-[220px]"
       >
         {/* Inner wrapper fills the area */}
         <div className="absolute inset-0 p-3">
@@ -104,38 +134,23 @@ export const FullscreenSplitLayout: React.FC<FullscreenSplitLayoutProps> = ({
         </div>
       </div>
 
-      {/* ── Divider with collapse chevron ────────────────────────────── */}
-      <div
-        className="shrink-0 flex items-center justify-center h-5 bg-surface border-t border-b border-border cursor-pointer hover:bg-primary-50 transition-colors select-none"
-        onClick={() => setTableCollapsed((c) => !c)}
-        title={tableCollapsed ? 'Expand table' : 'Collapse table'}
-        role="button"
-        aria-label={tableCollapsed ? 'Expand table' : 'Collapse table'}
-      >
-        {tableCollapsed
-          ? <ChevronUp className="w-3.5 h-3.5 text-text-secondary" />
-          : <ChevronDown className="w-3.5 h-3.5 text-text-secondary" />
-        }
-      </div>
-
-      {/* ── Table dock ───────────────────────────────────────────────── */}
+      {/* ── Shared resize handle & Table dock ────────────────────────── */}
       {!tableCollapsed && (
-        <div
-          className="shrink-0 flex flex-col overflow-hidden border-t border-border bg-surface"
-          style={{
-            height: 'clamp(180px, 40vh, 50vh)',
-            // Mobile: 45% of viewport
-          }}
-        >
-          <style>{`
-            @media (max-width: 767px) {
-              .fs-table-dock { height: 45vh !important; }
-            }
-          `}</style>
-          <div className="fs-table-dock flex flex-col h-full overflow-hidden">
+        <>
+          <DockResizeHandle
+            height={effectiveTableHeight}
+            minHeight={140}
+            maxHeight={maxTableHeight}
+            defaultHeight={DEFAULT_DOCK_HEIGHT}
+            onChange={setDockHeight}
+          />
+          <div
+            className="shrink-0 flex flex-col overflow-hidden bg-surface"
+            style={{ height: `${effectiveTableHeight}px` }}
+          >
             {tableSlot}
           </div>
-        </div>
+        </>
       )}
     </div>
   );
