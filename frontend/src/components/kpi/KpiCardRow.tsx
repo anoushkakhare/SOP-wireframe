@@ -116,17 +116,11 @@ export const SelectionKpiRow: React.FC<SelectionKpiRowProps> = ({
 
   let rangeText = '';
   if (!start && !end) {
-    rangeText = 'Jan–Dec 2026';
+    rangeText = 'Jan 2026 – Dec 2026';
   } else if (start === end) {
     rangeText = expandYear(start);
   } else {
-    const mFrom = start.match(/^(.*?)\s*(\d{2})$/);
-    const mTo = end.match(/^(.*?)\s*(\d{2})$/);
-    if (mFrom && mTo && mFrom[2] === mTo[2]) {
-      rangeText = `${mFrom[1]}–${mTo[1]} 20${mFrom[2]}`;
-    } else {
-      rangeText = `${expandYear(start)}–${expandYear(end)}`;
-    }
+    rangeText = `${expandYear(start)} – ${expandYear(end)}`;
   }
   const timeText = `${rangeText} · ${grainLabel}`;
 

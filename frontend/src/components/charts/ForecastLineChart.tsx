@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -9,10 +9,10 @@ import {
   Tooltip,
   CartesianGrid,
   Legend,
-  ReferenceLine,
   ReferenceArea,
 } from 'recharts';
-import { ForecastLinePoint, ForecastLinesResponse } from '../../types';
+import { SlidersHorizontal } from 'lucide-react';
+import { ForecastLinePoint, ForecastLinesResponse, ForecastLineSeriesItem } from '../../types';
 import { formatCompactNumber } from '../../utils/formatters';
 import { labels } from '../../constants/labels';
 import { ChartEmptyState } from './ChartEmptyState';
@@ -22,29 +22,29 @@ import { getStraddlingTooltip } from '../../utils/weekSplit';
 
 // ── Design-system colour constants (kept here for Recharts which needs hex values)
 const COLORS = {
-  forecast: '#0F0E9A',  // --color-primary-700 / --color-chart-forecast
-  bandFill: '#E2E2F6',  // --color-primary-100  (60% opacity applied via fillOpacity)
+  forecast: '#E4572E',  // hero af colour
+  bandFill: '#E2E2F6',  // --color-primary-100
   bandEdge: '#A3A2E2',  // --color-primary-300
-  grid: '#E8EAF1',  // --color-chart-grid
-  axis: '#5A6078',  // --color-text-secondary
+  grid: '#E8EAF1',      // --color-chart-grid
+  axis: '#5A6078',      // --color-text-secondary
   positive: '#1B7F55',  // --color-positive
   negative: '#C0392B',  // --color-negative
 };
 
 const SERIES_COLORS: Record<string, string> = {
-  af: '#0F0E9A',
-  actualsPY1: '#D35400',
-  selected: '#0E8F7E',
+  af: '#E4572E',
+  actualsPY1: '#1D3557',
+  selected: '#2A9D8F',
   priorCycle: '#C2185B',
-  baseline: '#475569',
+  baseline: '#6B7280',
   totalAhead: '#0284C7',
-  cd: '#8A5A00',
+  cd: '#B7791F',
   actualsPY2: '#7C3AED',
 };
 
-export const getSeriesColor = (id: string): string => SERIES_COLORS[id] ?? '#475569';
+export const getSeriesColor = (id: string): string => SERIES_COLORS[id] ?? '#6B7280';
 
-const VISIBILITY_STORAGE_KEY = 'forecast-line-visibility:v2';
+const VISIBILITY_STORAGE_KEY = 'forecast-line-visibility:v3';
 
 function loadVisibility(): Record<string, boolean> {
   try {
@@ -65,6 +65,60 @@ function saveVisibility(map: Record<string, boolean>): void {
   }
 }
 
+export function useForecastLineVisibility(apiSeries: ForecastLineSeriesItem[] = []) {
+  const [visibilityMap, setVisibilityMap] = useState<Record<string, boolean>>(() => loadVisibility());
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  const isSeriesVisible = (id: string, defaultVisible = true): boolean =>
+    visibilityMap[id] ?? defaultVisible;
+
+  const toggleSeries = (id: string, defaultVisible = true) => {
+    setVisibilityMap((prev) => {
+      const next = { ...prev, [id]: !(prev[id] ?? defaultVisible) };
+      saveVisibility(next);
+      return next;
+    });
+  };
+
+  const resetVisibility = () => {
+    const next: Record<string, boolean> = { band: true };
+    for (const s of apiSeries) {
+      next[s.id] = s.defaultVisible;
+    }
+    setVisibilityMap(next);
+    saveVisibility(next);
+  };
+
+  const showAll = () => {
+    const next: Record<string, boolean> = { band: true };
+    for (const s of apiSeries) {
+      next[s.id] = true;
+    }
+    setVisibilityMap(next);
+    saveVisibility(next);
+  };
+
+  const hideAll = () => {
+    const next: Record<string, boolean> = { band: false };
+    for (const s of apiSeries) {
+      next[s.id] = false;
+    }
+    setVisibilityMap(next);
+    saveVisibility(next);
+  };
+
+  return {
+    visibilityMap,
+    hoveredId,
+    setHoveredId,
+    isSeriesVisible,
+    toggleSeries,
+    resetVisibility,
+    showAll,
+    hideAll,
+  };
+}
+
 export function renderSeriesMarker(
   id: string,
   cx: number,
@@ -72,8 +126,13 @@ export function renderSeriesMarker(
   color: string,
   opacity: number,
   r = 3,
-  key?: string | number
+  key?: string | number,
+  hollow = false
 ) {
+  const fill = hollow ? '#fff' : color;
+  const stroke = hollow ? color : '#fff';
+  const strokeWidth = hollow ? 1.5 : 0.9;
+
   switch (id) {
     case 'af':
       return (
@@ -83,10 +142,11 @@ export function renderSeriesMarker(
           y={cy - r}
           width={r * 2}
           height={r * 2}
-          fill={color}
+          fill={fill}
           fillOpacity={opacity}
-          stroke="#fff"
-          strokeWidth={0.8}
+          stroke={stroke}
+          strokeOpacity={opacity}
+          strokeWidth={strokeWidth}
         />
       );
     case 'totalAhead':
@@ -94,10 +154,11 @@ export function renderSeriesMarker(
         <polygon
           key={key}
           points={`${cx},${cy - r - 0.5} ${cx + r + 0.5},${cy} ${cx},${cy + r + 0.5} ${cx - r - 0.5},${cy}`}
-          fill={color}
+          fill={fill}
           fillOpacity={opacity}
-          stroke="#fff"
-          strokeWidth={0.8}
+          stroke={stroke}
+          strokeOpacity={opacity}
+          strokeWidth={strokeWidth}
         />
       );
     case 'cd':
@@ -105,24 +166,11 @@ export function renderSeriesMarker(
         <polygon
           key={key}
           points={`${cx},${cy - r - 0.5} ${cx + r + 0.5},${cy + r} ${cx - r - 0.5},${cy + r}`}
-          fill={color}
+          fill={fill}
           fillOpacity={opacity}
-          stroke="#fff"
-          strokeWidth={0.8}
-        />
-      );
-    case 'actualsPY1':
-      return (
-        <circle
-          key={key}
-          cx={cx}
-          cy={cy}
-          r={r}
-          fill="#fff"
-          fillOpacity={opacity}
-          stroke={color}
+          stroke={stroke}
           strokeOpacity={opacity}
-          strokeWidth={1.5}
+          strokeWidth={strokeWidth}
         />
       );
     case 'actualsPY2':
@@ -130,10 +178,11 @@ export function renderSeriesMarker(
         <polygon
           key={key}
           points={`${cx - r - 0.5},${cy - r} ${cx + r + 0.5},${cy - r} ${cx},${cy + r + 0.5}`}
-          fill={color}
+          fill={fill}
           fillOpacity={opacity}
-          stroke="#fff"
-          strokeWidth={0.8}
+          stroke={stroke}
+          strokeOpacity={opacity}
+          strokeWidth={strokeWidth}
         />
       );
     case 'priorCycle':
@@ -142,20 +191,15 @@ export function renderSeriesMarker(
           key={key}
           points={`${cx - r},${cy - r * 0.6} ${cx + r},${cy - r * 0.6} ${cx + r},${cy + r * 0.6} ${cx - r},${cy + r * 0.6}`}
           transform={`rotate(45 ${cx} ${cy})`}
-          fill="#fff"
+          fill={fill}
           fillOpacity={opacity}
-          stroke={color}
+          stroke={stroke}
           strokeOpacity={opacity}
-          strokeWidth={1.5}
+          strokeWidth={strokeWidth}
         />
       );
     case 'baseline':
-      return (
-        <g key={key} opacity={opacity}>
-          <line x1={cx - r} y1={cy} x2={cx + r} y2={cy} stroke={color} strokeWidth={1.8} />
-          <line x1={cx} y1={cy - r} x2={cx} y2={cy + r} stroke={color} strokeWidth={1.8} />
-        </g>
-      );
+    case 'actualsPY1':
     case 'selected':
     default:
       return (
@@ -164,14 +208,174 @@ export function renderSeriesMarker(
           cx={cx}
           cy={cy}
           r={r}
-          fill={color}
+          fill={fill}
           fillOpacity={opacity}
-          stroke="#fff"
-          strokeWidth={1}
+          stroke={stroke}
+          strokeOpacity={opacity}
+          strokeWidth={strokeWidth}
         />
       );
   }
 }
+
+export type ForecastLineVisibilityState = ReturnType<typeof useForecastLineVisibility>;
+
+interface SeriesChipsListProps {
+  apiSeries: ForecastLineSeriesItem[];
+  hasBandData: boolean;
+  visibility: ForecastLineVisibilityState;
+}
+
+const SeriesChipsList: React.FC<SeriesChipsListProps> = ({
+  apiSeries,
+  hasBandData,
+  visibility,
+}) => {
+  const { charts } = labels;
+  const {
+    isSeriesVisible,
+    toggleSeries,
+    resetVisibility,
+    showAll,
+    hideAll,
+    setHoveredId,
+  } = visibility;
+  const bandVisible = isSeriesVisible('band', true);
+
+  return (
+    <>
+      {hasBandData && (
+        <button
+          type="button"
+          onClick={() => toggleSeries('band', true)}
+          onMouseEnter={() => setHoveredId('band')}
+          onMouseLeave={() => setHoveredId(null)}
+          aria-pressed={bandVisible}
+          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${bandVisible
+              ? 'bg-surface border-border text-text-primary hover:border-primary-400'
+              : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
+            }`}
+        >
+          <span
+            className="w-3 h-2 rounded-[2px] border inline-block shrink-0"
+            style={{ backgroundColor: COLORS.bandFill, borderColor: COLORS.bandEdge }}
+          />
+          <span className={bandVisible ? '' : 'line-through'}>{charts.series.band}</span>
+        </button>
+      )}
+
+      {apiSeries.map((s) => {
+        const visible = isSeriesVisible(s.id, s.defaultVisible);
+        const color = getSeriesColor(s.id);
+        return (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => toggleSeries(s.id, s.defaultVisible)}
+            onMouseEnter={() => setHoveredId(s.id)}
+            onMouseLeave={() => setHoveredId(null)}
+            aria-pressed={visible}
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${visible
+                ? 'bg-surface border-border text-text-primary hover:border-primary-400'
+                : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
+              }`}
+          >
+            <span className="inline-flex items-center shrink-0">
+              <span
+                className="w-3 h-0 inline-block border-t-2"
+                style={{
+                  borderColor: color,
+                  borderStyle: s.kind === 'forecast' ? 'dashed' : 'solid',
+                }}
+              />
+            </span>
+            <span className={visible ? '' : 'line-through'}>{s.label}</span>
+          </button>
+        );
+      })}
+
+      {apiSeries.length > 0 && (
+        <div className="ml-auto flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={resetVisibility}
+            className="px-1.5 py-0.5 rounded text-[11px] font-medium text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
+          >
+            Reset
+          </button>
+          <button
+            type="button"
+            onClick={showAll}
+            className="px-1.5 py-0.5 rounded text-[11px] font-medium text-text-secondary hover:text-text-primary hover:bg-primary-50 transition-colors cursor-pointer"
+          >
+            Show all
+          </button>
+          <button
+            type="button"
+            onClick={hideAll}
+            className="px-1.5 py-0.5 rounded text-[11px] font-medium text-text-secondary hover:text-text-primary hover:bg-primary-50 transition-colors cursor-pointer"
+          >
+            Hide all
+          </button>
+        </div>
+      )}
+    </>
+  );
+};
+
+interface ForecastLineSeriesPopoverProps {
+  apiSeries: ForecastLineSeriesItem[];
+  hasBandData: boolean;
+  visibility: ForecastLineVisibilityState;
+}
+
+export const ForecastLineSeriesPopover: React.FC<ForecastLineSeriesPopoverProps> = ({
+  apiSeries,
+  hasBandData,
+  visibility,
+}) => {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [open]);
+
+  if (apiSeries.length === 0 && !hasBandData) return null;
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={`h-7 px-2 inline-flex items-center gap-1 rounded-card text-xs font-medium border transition-colors cursor-pointer ${open
+            ? 'bg-primary-50 border-primary-300 text-primary-700'
+            : 'bg-surface border-border text-text-secondary hover:text-text-primary hover:bg-primary-50'
+          }`}
+      >
+        <SlidersHorizontal className="w-3 h-3" />
+        <span>Series</span>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-1 z-30 w-80 max-h-[240px] overflow-y-auto bg-surface border border-border rounded-card shadow-lg p-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <SeriesChipsList
+            apiSeries={apiSeries}
+            hasBandData={hasBandData}
+            visibility={visibility}
+          />
+        </div>
+      )}
+    </div>
+  );
+};
 
 interface ForecastLineChartProps {
   data?: ForecastLinePoint[];
@@ -180,6 +384,8 @@ interface ForecastLineChartProps {
   isError?: boolean;
   statusCode?: number;
   onRetry?: () => void;
+  isFullscreen?: boolean;
+  visibility?: ForecastLineVisibilityState;
 }
 
 const CustomLineXAxisTick = (props: any) => {
@@ -212,14 +418,18 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
   isError = false,
   statusCode,
   onRetry,
+  isFullscreen = false,
+  visibility,
 }) => {
   const { charts } = labels;
   const { productLevel, scope, apg, measure, timeGrain, compare } = useViewStore();
   const measureLabel = measure === 'value' ? 'Value (₹)' : measure === 'cases' ? 'Cases' : 'Units';
 
   const [zoomRange, setZoomRange] = useState<[number, number]>([0, 100]);
-  const [visibilityMap, setVisibilityMap] = useState<Record<string, boolean>>(() => loadVisibility());
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const apiSeries = forecastLines?.series ?? [];
+  const internalVisibility = useForecastLineVisibility(apiSeries);
+  const activeVisibility = visibility ?? internalVisibility;
+  const { hoveredId, setHoveredId, isSeriesVisible } = activeVisibility;
 
   // Reset zoom on level/filter/measure change
   useEffect(() => {
@@ -239,50 +449,11 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
   }
 
   const isComparing = compare.on && Boolean(compare.b);
-  const apiSeries = forecastLines?.series ?? [];
   const hasApiSeries = !isComparing && apiSeries.length > 0 && (forecastLines?.x.length ?? 0) > 0;
 
   if (!hasApiSeries && (!data || data.length === 0)) {
     return <ChartEmptyState />;
   }
-
-  const isSeriesVisible = (id: string, defaultVisible = true): boolean =>
-    visibilityMap[id] ?? defaultVisible;
-
-  const toggleSeries = (id: string, defaultVisible = true) => {
-    setVisibilityMap((prev) => {
-      const next = { ...prev, [id]: !(prev[id] ?? defaultVisible) };
-      saveVisibility(next);
-      return next;
-    });
-  };
-
-  const handleResetVisibility = () => {
-    const next: Record<string, boolean> = { band: true };
-    for (const s of apiSeries) {
-      next[s.id] = s.defaultVisible;
-    }
-    setVisibilityMap(next);
-    saveVisibility(next);
-  };
-
-  const handleShowAll = () => {
-    const next: Record<string, boolean> = { band: true };
-    for (const s of apiSeries) {
-      next[s.id] = true;
-    }
-    setVisibilityMap(next);
-    saveVisibility(next);
-  };
-
-  const handleHideAll = () => {
-    const next: Record<string, boolean> = { band: false };
-    for (const s of apiSeries) {
-      next[s.id] = false;
-    }
-    setVisibilityMap(next);
-    saveVisibility(next);
-  };
 
   const nameA = data[0]?.aName || 'Current cycle';
   const nameB = data[0]?.bName || compare.b;
@@ -293,23 +464,34 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
   const lastActualIndex = currentPeriodIndex > 0 ? currentPeriodIndex - 1 : currentPeriodIndex === 0 ? -1 : (forecastLines?.x.length ?? 0) - 1;
 
   const bandByTime = new Map(data.map((d) => [d.time, d]));
+  const afSeries = apiSeries.find((s) => s.id === 'af');
 
   const chartData: Record<string, any>[] = hasApiSeries
     ? forecastLines!.x.map((time, idx) => {
       const pt = bandByTime.get(time);
       const row: Record<string, any> = { time };
       const isForecastPeriod = currentPeriodIndex >= 0 ? idx >= currentPeriodIndex : true;
+      row.isForecastPeriod = isForecastPeriod;
+
       if (pt) {
-        row.band = isForecastPeriod ? [pt.worstCase, pt.bestCase] : null;
+        if (isForecastPeriod) {
+          row.band = [pt.worstCase, pt.bestCase];
+        } else if (idx === lastActualIndex && currentPeriodIndex >= 0) {
+          const afVal = afSeries?.values[idx] ?? pt.forecast;
+          row.band = afVal != null ? [afVal, afVal] : null;
+        } else {
+          row.band = null;
+        }
         row.worstCase = pt.worstCase;
         row.bestCase = pt.bestCase;
       }
+
       for (const s of apiSeries) {
         const v = s.values[idx] ?? null;
         row[s.id] = v;
-        if (s.id === 'af') {
-          row.af_actual = idx <= lastActualIndex ? v : null;
-          row.af_forecast = idx >= Math.max(0, lastActualIndex) && currentPeriodIndex >= 0 ? v : null;
+        if (s.id !== 'actualsPY1' && s.id !== 'actualsPY2') {
+          row[`${s.id}_actual`] = idx <= lastActualIndex ? v : null;
+          row[`${s.id}_forecast`] = idx >= Math.max(0, lastActualIndex) && currentPeriodIndex >= 0 ? v : null;
         }
       }
       return row;
@@ -442,7 +624,17 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                       return (
                         <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
                           <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
-                            <span>{label}</span>
+                            <div className="flex items-center gap-1.5">
+                              <span>{label}</span>
+                              <span
+                                className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${item.isForecastPeriod
+                                    ? 'bg-primary-50 text-primary-700 border-primary-200'
+                                    : 'bg-slate-100 text-slate-700 border-slate-200'
+                                  }`}
+                              >
+                                {item.isForecastPeriod ? 'Forecast' : 'Actual'}
+                              </span>
+                            </div>
                             {straddlingTooltip && (
                               <span className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-medium">
                                 Split week
@@ -474,7 +666,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                               </div>
                             );
                           })}
-                          {bandVisible && item.bestCase !== undefined && item.worstCase !== undefined && (
+                          {bandVisible && item.isForecastPeriod && item.bestCase !== undefined && item.worstCase !== undefined && (
                             <div className="pt-1 border-t border-border/60 space-y-1">
                               <div className="flex justify-between gap-4">
                                 <span style={{ color: COLORS.positive }}>{charts.tooltip.bestCase}:</span>
@@ -562,48 +754,27 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                 </>
               ) : (
                 <>
-                  {/* Forecast zone light tint & Today marker */}
+                  {/* Forecast zone light tint (~4% opacity) */}
                   {hasApiSeries && currentPeriodIndex >= 0 && currentPeriodIndex < chartData.length && (
-                    <>
-                      <ReferenceArea
-                        x1={chartData[currentPeriodIndex].time}
-                        x2={chartData[chartData.length - 1].time}
-                        fill="#0F0E9A"
-                        fillOpacity={0.035}
-                        ifOverflow="extendDomain"
-                      />
-                      {lastActualIndex >= 0 && (
-                        <ReferenceLine
-                          x={chartData[0].time}
-                          stroke="none"
-                          label={{ value: 'Actuals', position: 'insideTopLeft', fill: '#475569', fontSize: 10, fontWeight: 600 }}
-                        />
-                      )}
-                      <ReferenceLine
-                        x={chartData[currentPeriodIndex].time}
-                        stroke="#64748B"
-                        strokeWidth={1}
-                        strokeDasharray="3 3"
-                        label={{ value: 'Today', position: 'top', fill: '#334155', fontSize: 10, fontWeight: 600 }}
-                      />
-                      <ReferenceLine
-                        x={chartData[currentPeriodIndex].time}
-                        stroke="none"
-                        label={{ value: 'Forecast', position: 'insideTopRight', fill: '#0F0E9A', fontSize: 10, fontWeight: 600 }}
-                      />
-                    </>
+                    <ReferenceArea
+                      x1={chartData[currentPeriodIndex].time}
+                      x2={chartData[chartData.length - 1].time}
+                      fill="#0F0E9A"
+                      fillOpacity={0.04}
+                      ifOverflow="extendDomain"
+                    />
                   )}
 
-                  {/* Shaded band between worst and best case (forecast periods only, ~0.10 opacity) */}
+                  {/* Shaded band between worst and best case (forecast periods only, ~0.18 opacity) */}
                   {bandVisible && hasBandData && (
                     <Area
                       name={charts.series.band}
                       dataKey="band"
                       stroke={COLORS.bandEdge}
-                      strokeDasharray="4 3"
-                      strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.6}
+                      strokeWidth={1}
+                      strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.7}
                       fill={COLORS.bandFill}
-                      fillOpacity={hoveredId === 'band' ? 0.22 : hoveredId ? 0.03 : 0.10}
+                      fillOpacity={hoveredId === 'band' ? 0.28 : hoveredId ? 0.05 : 0.18}
                       activeDot={false}
                       isAnimationActive={false}
                       connectNulls={false}
@@ -613,14 +784,47 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                   {hasApiSeries ? (
                     <>
                       {/* Non-af series rendered first so af draws on top */}
-                      {apiSeries
-                        .filter((s) => s.id !== 'af' && isSeriesVisible(s.id, s.defaultVisible))
-                        .map((s) => {
-                          const color = getSeriesColor(s.id);
-                          const isHovered = hoveredId === s.id;
-                          const isDimmed = hoveredId !== null && !isHovered;
-                          const opacity = isDimmed ? 0.25 : 1;
+                      {[
+                        ...apiSeries.filter((s) => s.id !== 'af' && isSeriesVisible(s.id, s.defaultVisible)),
+                        ...apiSeries.filter((s) => s.id === 'af' && isSeriesVisible(s.id, s.defaultVisible)),
+                      ].map((s) => {
+                        const color = getSeriesColor(s.id);
+                        const isHero = s.id === 'af';
+                        const isHovered = hoveredId === s.id;
+                        const isDimmed = hoveredId !== null && !isHovered;
+                        const opacity = isDimmed ? 0.25 : 1;
+                        const strokeW = isHero ? (isHovered ? 3.5 : 3) : (isHovered ? 3 : 2.5);
+                        const markerR = isHero ? (isHovered ? 3.5 : 2.8) : (isHovered ? 3.2 : 2.6);
+                        const isAlwaysActual = s.id === 'actualsPY1' || s.id === 'actualsPY2';
 
+                        const renderActualDot = (dotProps: any) => {
+                          if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
+                            return <g key={dotProps.key} />;
+                          }
+                          return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, opacity, markerR, dotProps.key, false);
+                        };
+
+                        const renderForecastDot = (dotProps: any) => {
+                          if (
+                            dotProps.cx == null ||
+                            dotProps.cy == null ||
+                            dotProps.value == null ||
+                            (lastActualIndex >= 0 && dotProps.index <= lastActualIndex)
+                          ) {
+                            return <g key={dotProps.key} />;
+                          }
+                          return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, opacity, markerR, dotProps.key, true);
+                        };
+
+                        const renderActiveDot = (dotProps: any) => {
+                          if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
+                            return <g key={dotProps.key} />;
+                          }
+                          const isHollow = !isAlwaysActual && currentPeriodIndex >= 0 && dotProps.index >= currentPeriodIndex;
+                          return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, 1, 4.5, dotProps.key, isHollow);
+                        };
+
+                        if (isAlwaysActual) {
                           return (
                             <Line
                               key={s.id}
@@ -628,96 +832,58 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                               type="monotone"
                               dataKey={s.id}
                               stroke={color}
-                              strokeWidth={isHovered ? 2.8 : 2}
+                              strokeWidth={strokeW}
                               strokeOpacity={opacity}
-                              strokeDasharray={s.kind === 'forecast' ? '5 4' : undefined}
                               connectNulls={false}
                               isAnimationActive={false}
                               onMouseEnter={() => setHoveredId(s.id)}
                               onMouseLeave={() => setHoveredId(null)}
-                              dot={
-                                isHovered
-                                  ? (dotProps: any) => {
-                                    if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
-                                      return <g key={dotProps.key} />;
-                                    }
-                                    return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, 1, 3.2, dotProps.key);
-                                  }
-                                  : false
-                              }
-                              activeDot={(dotProps: any) => {
-                                if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
-                                  return <g key={dotProps.key} />;
-                                }
-                                return renderSeriesMarker(s.id, dotProps.cx, dotProps.cy, color, 1, 4.5, dotProps.key);
-                              }}
+                              dot={renderActualDot}
+                              activeDot={renderActiveDot}
                             />
                           );
-                        })}
-
-                      {/* Hero af series drawn on top in two segments (solid actuals, dashed forecast) */}
-                      {(() => {
-                        const afSeries = apiSeries.find((s) => s.id === 'af');
-                        if (!afSeries || !isSeriesVisible('af', afSeries.defaultVisible)) return null;
-                        const color = getSeriesColor('af');
-                        const isHovered = hoveredId === 'af';
-                        const isDimmed = hoveredId !== null && !isHovered;
-                        const opacity = isDimmed ? 0.25 : 1;
-                        const strokeW = isHovered ? 3.5 : 3;
-
-                        const afDot = (dotProps: any) => {
-                          if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
-                            return <g key={dotProps.key} />;
-                          }
-                          return renderSeriesMarker('af', dotProps.cx, dotProps.cy, color, opacity, isHovered ? 3.5 : 2.8, dotProps.key);
-                        };
-                        const afActiveDot = (dotProps: any) => {
-                          if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
-                            return <g key={dotProps.key} />;
-                          }
-                          return renderSeriesMarker('af', dotProps.cx, dotProps.cy, color, 1, 4.5, dotProps.key);
-                        };
+                        }
 
                         return (
-                          <>
+                          <React.Fragment key={s.id}>
                             {lastActualIndex >= 0 && (
                               <Line
-                                key="af_actual"
-                                name={afSeries.label}
+                                key={`${s.id}_actual`}
+                                name={s.label}
                                 type="monotone"
-                                dataKey="af_actual"
+                                dataKey={`${s.id}_actual`}
                                 stroke={color}
                                 strokeWidth={strokeW}
                                 strokeOpacity={opacity}
                                 connectNulls={false}
                                 isAnimationActive={false}
-                                onMouseEnter={() => setHoveredId('af')}
+                                onMouseEnter={() => setHoveredId(s.id)}
                                 onMouseLeave={() => setHoveredId(null)}
-                                dot={afDot}
-                                activeDot={afActiveDot}
+                                dot={renderActualDot}
+                                activeDot={renderActiveDot}
                               />
                             )}
                             {currentPeriodIndex >= 0 && (
                               <Line
-                                key="af_forecast"
-                                name={afSeries.label}
+                                key={`${s.id}_forecast`}
+                                name={s.label}
                                 type="monotone"
-                                dataKey="af_forecast"
+                                dataKey={`${s.id}_forecast`}
                                 stroke={color}
                                 strokeWidth={strokeW}
                                 strokeOpacity={opacity}
                                 strokeDasharray="5 4"
                                 connectNulls={false}
                                 isAnimationActive={false}
-                                onMouseEnter={() => setHoveredId('af')}
+                                onMouseEnter={() => setHoveredId(s.id)}
                                 onMouseLeave={() => setHoveredId(null)}
-                                dot={afDot}
-                                activeDot={afActiveDot}
+                                dot={renderForecastDot}
+                                activeDot={renderActiveDot}
                               />
                             )}
-                          </>
+                          </React.Fragment>
                         );
-                      })()}
+                      })}
                     </>
                   ) : (
                     <Line
@@ -742,84 +908,14 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
         </div>
       </div>
 
-      {/* Toggleable legend chips below the chart */}
-      {!isComparing && (
+      {/* Toggleable legend chips below the chart (fullscreen only) */}
+      {isFullscreen && !isComparing && (
         <div className="shrink-0 pt-1.5 mt-1 border-t border-border/40 flex flex-wrap items-center gap-1.5 text-[11px]">
-          {hasBandData && (
-            <button
-              type="button"
-              onClick={() => toggleSeries('band', true)}
-              onMouseEnter={() => setHoveredId('band')}
-              onMouseLeave={() => setHoveredId(null)}
-              aria-pressed={bandVisible}
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${bandVisible
-                  ? 'bg-surface border-border text-text-primary hover:border-primary-400'
-                  : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
-                }`}
-            >
-              <span
-                className="w-3 h-2 rounded-[2px] border border-dashed inline-block shrink-0"
-                style={{ backgroundColor: COLORS.bandFill, borderColor: COLORS.bandEdge }}
-              />
-              <span className={bandVisible ? '' : 'line-through'}>{charts.series.band}</span>
-            </button>
-          )}
-
-          {apiSeries.map((s) => {
-            const visible = isSeriesVisible(s.id, s.defaultVisible);
-            const color = getSeriesColor(s.id);
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => toggleSeries(s.id, s.defaultVisible)}
-                onMouseEnter={() => setHoveredId(s.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                aria-pressed={visible}
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${visible
-                    ? 'bg-surface border-border text-text-primary hover:border-primary-400'
-                    : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
-                  }`}
-              >
-                <span className="inline-flex items-center shrink-0">
-                  <span
-                    className="w-3 h-0 inline-block border-t-2"
-                    style={{
-                      borderColor: color,
-                      borderStyle: s.kind === 'forecast' ? 'dashed' : 'solid',
-                    }}
-                  />
-                </span>
-                <span className={visible ? '' : 'line-through'}>{s.label}</span>
-              </button>
-            );
-          })}
-
-          {hasApiSeries && (
-            <div className="ml-auto flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleResetVisibility}
-                className="px-1.5 py-0.5 rounded text-[11px] font-medium text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                onClick={handleShowAll}
-                className="px-1.5 py-0.5 rounded text-[11px] font-medium text-text-secondary hover:text-text-primary hover:bg-primary-50 transition-colors cursor-pointer"
-              >
-                Show all
-              </button>
-              <button
-                type="button"
-                onClick={handleHideAll}
-                className="px-1.5 py-0.5 rounded text-[11px] font-medium text-text-secondary hover:text-text-primary hover:bg-primary-50 transition-colors cursor-pointer"
-              >
-                Hide all
-              </button>
-            </div>
-          )}
+          <SeriesChipsList
+            apiSeries={apiSeries}
+            hasBandData={hasBandData}
+            visibility={activeVisibility}
+          />
         </div>
       )}
     </div>

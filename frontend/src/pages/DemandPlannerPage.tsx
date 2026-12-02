@@ -4,7 +4,11 @@ import { AppShell } from '../components/layout/AppShell';
 import { SelectionKpiRow, KpiNumbersRow } from '../components/kpi/KpiCardRow';
 import { ChartCard } from '../components/charts/ChartCard';
 import { FullscreenChartFrame } from '../components/charts/FullscreenChartFrame';
-import { ForecastLineChart } from '../components/charts/ForecastLineChart';
+import {
+  ForecastLineChart,
+  ForecastLineSeriesPopover,
+  useForecastLineVisibility,
+} from '../components/charts/ForecastLineChart';
 import { StackedBarChart } from '../components/charts/StackedBarChart';
 import { BuildupChart } from '../components/charts/BuildupChart';
 import { DrillToolbar } from '../components/charts/DrillToolbar';
@@ -44,6 +48,7 @@ export const DemandPlannerPage: React.FC = () => {
     measure,
     timeGrain,
     apg,
+    compare,
     setProductLevel,
     setCustomerView,
     setMeasure,
@@ -253,6 +258,17 @@ export const DemandPlannerPage: React.FC = () => {
     />
   );
 
+  const lineSeries = chartData.forecastLines.data?.series ?? [];
+  const lineVisibility = useForecastLineVisibility(lineSeries);
+  const hasLineBandData = (chartData.forecastLine.data?.points?.length ?? 0) > 0;
+  const lineHeaderAction = !(compare.on && Boolean(compare.b)) ? (
+    <ForecastLineSeriesPopover
+      apiSeries={lineSeries}
+      hasBandData={hasLineBandData}
+      visibility={lineVisibility}
+    />
+  ) : undefined;
+
   return (
     <AppShell
       roleTitle={user?.roleTitle || labels.header.avatarRole}
@@ -316,6 +332,8 @@ export const DemandPlannerPage: React.FC = () => {
                   forecastLines={chartData.forecastLines.data}
                   isLoading={chartData.forecastLine.isLoading || chartData.forecastLines.isLoading}
                   isError={chartData.forecastLine.isError}
+                  isFullscreen
+                  visibility={lineVisibility}
                   onRetry={() => {
                     chartData.forecastLine.refetch();
                     chartData.forecastLines.refetch();
@@ -372,12 +390,17 @@ export const DemandPlannerPage: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <ChartCard title={cl.forecastTrend} onToggleFullscreen={() => openFullscreen('chart-line')}>
+            <ChartCard
+              title={cl.forecastTrend}
+              onToggleFullscreen={() => openFullscreen('chart-line')}
+              headerAction={lineHeaderAction}
+            >
               <ForecastLineChart
                 data={chartData.forecastLine.data?.points}
                 forecastLines={chartData.forecastLines.data}
                 isLoading={chartData.forecastLine.isLoading || chartData.forecastLines.isLoading}
                 isError={chartData.forecastLine.isError}
+                visibility={lineVisibility}
                 onRetry={() => {
                   chartData.forecastLine.refetch();
                   chartData.forecastLines.refetch();
