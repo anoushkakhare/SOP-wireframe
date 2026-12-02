@@ -1,40 +1,85 @@
 import { describe, it, expect } from 'vitest';
-import { getContrastRatio, pickTextColor } from './TreemapChart';
+import {
+  getContrastRatio,
+  fitTileLabel,
+  fitHeaderLabel,
+  TILE_TEXT_PRIMARY,
+  TILE_TEXT_SECONDARY,
+} from './TreemapChart';
 import {
   CATEGORY_COLOURS,
   CATEGORY_FALLBACK_COLOURS,
+  darkenHex,
+  getCategoryBaseColour,
   getCategoryHeaderColour,
-  getCategoryTileSteps,
+  getCategoryTileColour,
 } from '../../constants/colours';
 import masterData from '../../../../backend/src/data/masterData.json';
 
 describe('Treemap colours and contrast', () => {
-  it('defines all 4 top-level Category colours', () => {
-    expect(CATEGORY_COLOURS['Beauty & Wellbeing']).toBe('#8E44AD');
-    expect(CATEGORY_COLOURS['Personal Care']).toBe('#0E7C86');
-    expect(CATEGORY_COLOURS['Home Care']).toBe('#C27C0E');
-    expect(CATEGORY_COLOURS['Foods']).toBe('#4C9F38');
+  it('defines calm palette for all 4 top-level Categories', () => {
+    expect(CATEGORY_COLOURS['Beauty & Wellbeing']).toEqual({
+      tile: '#EEE9F6',
+      header: '#D4C8EA',
+      accent: '#7B5EA7',
+    });
+    expect(CATEGORY_COLOURS['Personal Care']).toEqual({
+      tile: '#E3F2F4',
+      header: '#BFE0E4',
+      accent: '#1F8A96',
+    });
+    expect(CATEGORY_COLOURS['Home Care']).toEqual({
+      tile: '#FAF0DA',
+      header: '#F0D9A8',
+      accent: '#B8791A',
+    });
+    expect(CATEGORY_COLOURS['Foods']).toEqual({
+      tile: '#EAF4E3',
+      header: '#CBE3BE',
+      accent: '#4C8C3A',
+    });
     expect(CATEGORY_FALLBACK_COLOURS.length).toBeGreaterThan(0);
   });
 
-  it('guarantees WCAG AA contrast (>= 4.5:1) for header text against darkest category step', () => {
+  it('guarantees WCAG AA contrast (>= 4.5:1) for dark text on header and tile fills', () => {
     for (const cat of [...Object.keys(CATEGORY_COLOURS), 'New Cat A', 'New Cat B']) {
       const header = getCategoryHeaderColour(cat);
-      const ratio = getContrastRatio(header, '#FFFFFF');
-      expect(ratio).toBeGreaterThanOrEqual(4.5);
+      const tile = getCategoryTileColour(cat);
+      expect(getContrastRatio(header, TILE_TEXT_PRIMARY)).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(tile, TILE_TEXT_PRIMARY)).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(tile, TILE_TEXT_SECONDARY)).toBeGreaterThanOrEqual(4.5);
     }
   });
 
-  it('guarantees WCAG AA contrast (>= 4.5:1) for all 3 sibling lightness steps', () => {
-    for (const cat of [...Object.keys(CATEGORY_COLOURS), 'New Cat A', 'New Cat B']) {
-      const steps = getCategoryTileSteps(cat);
-      expect(steps.length).toBe(3);
-      for (const tile of steps) {
-        const textColor = pickTextColor(tile);
-        const ratio = getContrastRatio(tile, textColor);
-        expect(ratio).toBeGreaterThanOrEqual(4.5);
-      }
-    }
+  it('keeps the same hue/palette regardless of fallbackIndex or drill level', () => {
+    expect(getCategoryTileColour('Personal Care', 0)).toBe(getCategoryTileColour('Personal Care', 5));
+    expect(getCategoryBaseColour('New Cat A', 0)).toBe(getCategoryBaseColour('New Cat A', 4));
+    expect(darkenHex('#EEE9F6', 6)).not.toBe('#EEE9F6');
+  });
+});
+
+describe('Treemap label fit logic', () => {
+  it('hides labels on tiles smaller than 44x24px', () => {
+    expect(fitTileLabel('Lifebuoy', '12M', 43, 30).visible).toBe(false);
+    expect(fitTileLabel('Lifebuoy', '12M', 60, 23).visible).toBe(false);
+  });
+
+  it('shows Lifebuoy and Skin Cleansing without truncation when space permits', () => {
+    const lifebuoy = fitTileLabel('Lifebuoy', '18M', 68, 40);
+    expect(lifebuoy.visible).toBe(true);
+    expect(lifebuoy.line1).toBe('Lifebuoy');
+    expect(lifebuoy.line1).not.toContain('…');
+
+    const skinCleansing = fitTileLabel('Skin Cleansing', '42M', 82, 50);
+    expect(skinCleansing.visible).toBe(true);
+    expect([skinCleansing.line1, skinCleansing.line2].filter(Boolean).join(' ')).toBe('Skin Cleansing');
+  });
+
+  it('keeps full name in header band by hiding total before ellipsizing name', () => {
+    const narrowHeader = fitHeaderLabel('Skin Cleansing', '42M', 115);
+    expect(narrowHeader.visible).toBe(true);
+    expect(narrowHeader.nameText).toBe('Skin Cleansing');
+    expect(narrowHeader.showTotal).toBe(false);
   });
 });
 

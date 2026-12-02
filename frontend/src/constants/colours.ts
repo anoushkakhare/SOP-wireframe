@@ -1,17 +1,39 @@
-export const CATEGORY_COLOURS: Record<string, string> = {
-  'Beauty & Wellbeing': '#8E44AD',
-  'Personal Care': '#0E7C86',
-  'Home Care': '#C27C0E',
-  'Foods': '#4C9F38',
+export interface CategoryPalette {
+  tile: string;
+  header: string;
+  accent: string;
+}
+
+export const CATEGORY_COLOURS: Record<string, CategoryPalette> = {
+  'Beauty & Wellbeing': {
+    tile: '#EEE9F6',
+    header: '#D4C8EA',
+    accent: '#7B5EA7',
+  },
+  'Personal Care': {
+    tile: '#E3F2F4',
+    header: '#BFE0E4',
+    accent: '#1F8A96',
+  },
+  'Home Care': {
+    tile: '#FAF0DA',
+    header: '#F0D9A8',
+    accent: '#B8791A',
+  },
+  'Foods': {
+    tile: '#EAF4E3',
+    header: '#CBE3BE',
+    accent: '#4C8C3A',
+  },
 };
 
-export const CATEGORY_FALLBACK_COLOURS: string[] = [
-  '#2563EB',
-  '#D97706',
-  '#DB2777',
-  '#059669',
-  '#7C3AED',
-  '#DC2626',
+export const CATEGORY_FALLBACK_COLOURS: CategoryPalette[] = [
+  { tile: '#E8EFFB', header: '#C9DAF6', accent: '#3B6EC4' },
+  { tile: '#FCEAEF', header: '#F5C7D4', accent: '#B84468' },
+  { tile: '#EAE8F7', header: '#CCC7EC', accent: '#6256B1' },
+  { tile: '#E4F3EC', header: '#BFE2D2', accent: '#2A7E5B' },
+  { tile: '#FBF0E6', header: '#F2D6BE', accent: '#B4652A' },
+  { tile: '#EEF1F6', header: '#D2DAE6', accent: '#4E5D78' },
 ];
 
 function hexToHsl(hex: string): { h: number; s: number; l: number } {
@@ -52,7 +74,13 @@ function hslToHex(h: number, s: number, l: number): string {
   const a = sNorm * Math.min(lNorm, 1 - lNorm);
   const f = (n: number) => lNorm - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
   const toHex = (x: number) => Math.round(x * 255).toString(16).padStart(2, '0');
-  return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`;
+  return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`.toUpperCase();
+}
+
+export function darkenHex(hex: string, amountPct = 6): string {
+  if (!hex.startsWith('#')) return hex;
+  const { h, s, l } = hexToHsl(hex);
+  return hslToHex(h, s, Math.max(0, l - amountPct));
 }
 
 function hashString(str: string): number {
@@ -63,7 +91,7 @@ function hashString(str: string): number {
   return Math.abs(hash);
 }
 
-export function getCategoryBaseColour(categoryName?: string, fallbackIndex = 0): string {
+export function getCategoryPalette(categoryName?: string, fallbackIndex = 0): CategoryPalette {
   if (categoryName && CATEGORY_COLOURS[categoryName]) {
     return CATEGORY_COLOURS[categoryName];
   }
@@ -73,18 +101,14 @@ export function getCategoryBaseColour(categoryName?: string, fallbackIndex = 0):
   return CATEGORY_FALLBACK_COLOURS[idx];
 }
 
-export function getCategoryHeaderColour(categoryName?: string, fallbackIndex = 0): string {
-  const baseHex = getCategoryBaseColour(categoryName, fallbackIndex);
-  const { h, s } = hexToHsl(baseHex);
-  return hslToHex(h, s, 20);
+export function getCategoryBaseColour(categoryName?: string, fallbackIndex = 0): string {
+  return getCategoryPalette(categoryName, fallbackIndex).accent;
 }
 
-export function getCategoryTileSteps(categoryName?: string, fallbackIndex = 0): [string, string, string] {
-  const baseHex = getCategoryBaseColour(categoryName, fallbackIndex);
-  const { h, s } = hexToHsl(baseHex);
-  return [
-    hslToHex(h, s, 26),
-    hslToHex(h, s, 74),
-    hslToHex(h, s, 86),
-  ];
+export function getCategoryHeaderColour(categoryName?: string, fallbackIndex = 0): string {
+  return getCategoryPalette(categoryName, fallbackIndex).header;
+}
+
+export function getCategoryTileColour(categoryName?: string, fallbackIndex = 0): string {
+  return getCategoryPalette(categoryName, fallbackIndex).tile;
 }
