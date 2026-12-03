@@ -34,16 +34,16 @@ export const APG_DISPLAY_ORDER = [
 ] as const;
 
 export const APG_COLORS: Record<string, string> = {
-  'Modern trade':   '#5B5BD6',
-  'General trade':  '#F28C28',
-  'E-commerce':     '#17A2B8',
-  'Quick commerce': '#D6336C',
-  'Modern Trade':   '#5B5BD6',
-  'General Trade':  '#F28C28',
-  'Quick Commerce': '#D6336C',
+  'Modern trade':   'var(--color-cg-1)',
+  'General trade':  'var(--color-cg-2)',
+  'E-commerce':     'var(--color-cg-3)',
+  'Quick commerce': 'var(--color-cg-4)',
+  'Modern Trade':   'var(--color-cg-1)',
+  'General Trade':  'var(--color-cg-2)',
+  'Quick Commerce': 'var(--color-cg-4)',
 };
 
-export const APG_COLOR_FALLBACK = '#8A8FA8';
+export const APG_COLOR_FALLBACK = 'var(--color-cg-5)';
 
 export const APG_NORM_MAP: Record<string, string> = {
   'Modern Trade':   'Modern trade',

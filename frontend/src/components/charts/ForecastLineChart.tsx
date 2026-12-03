@@ -20,29 +20,29 @@ import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
 
-// ── Design-system colour constants (kept here for Recharts which needs hex values)
+// ── Design-system colour constants (backed by CSS theme tokens in index.css)
 const COLORS = {
-  forecast: '#E4572E',  // hero af colour
-  bandFill: '#E2E2F6',  // --color-primary-100
-  bandEdge: '#A3A2E2',  // --color-primary-300
-  grid: '#E8EAF1',      // --color-chart-grid
-  axis: '#5A6078',      // --color-text-secondary
-  positive: '#1B7F55',  // --color-positive
-  negative: '#C0392B',  // --color-negative
+  forecast: 'var(--color-line-af)',
+  bandFill: 'var(--color-chart-band-fill)',
+  bandEdge: 'var(--color-chart-band-edge)',
+  grid:     'var(--color-chart-grid)',
+  axis:     'var(--color-text-secondary)',
+  positive: 'var(--color-positive)',
+  negative: 'var(--color-negative)',
 };
 
 const SERIES_COLORS: Record<string, string> = {
-  af: '#E4572E',
-  actualsPY1: '#1D3557',
-  selected: '#2A9D8F',
-  priorCycle: '#C2185B',
-  baseline: '#6B7280',
-  totalAhead: '#0284C7',
-  cd: '#B7791F',
-  actualsPY2: '#7C3AED',
+  af:         'var(--color-line-af)',
+  actualsPY1: 'var(--color-line-actuals-py1)',
+  selected:   'var(--color-line-selected)',
+  priorCycle: 'var(--color-line-prior-cycle)',
+  baseline:   'var(--color-line-baseline)',
+  totalAhead: 'var(--color-line-total-ahead)',
+  cd:         'var(--color-line-cd)',
+  actualsPY2: 'var(--color-line-actuals-py2)',
 };
 
-export const getSeriesColor = (id: string): string => SERIES_COLORS[id] ?? '#6B7280';
+export const getSeriesColor = (id: string): string => SERIES_COLORS[id] ?? 'var(--color-line-baseline)';
 
 const VISIBILITY_STORAGE_KEY = 'forecast-line-visibility:v3';
 
@@ -129,8 +129,8 @@ export function renderSeriesMarker(
   key?: string | number,
   hollow = false
 ) {
-  const fill = hollow ? '#fff' : color;
-  const stroke = hollow ? color : '#fff';
+  const fill = hollow ? 'var(--color-surface)' : color;
+  const stroke = hollow ? color : 'var(--color-surface)';
   const strokeWidth = hollow ? 1.5 : 0.9;
 
   switch (id) {
@@ -401,7 +401,7 @@ const CustomLineXAxisTick = (props: any) => {
         y={0}
         dy={12}
         textAnchor="middle"
-        fill={splitTooltip ? '#B7791F' : COLORS.axis}
+        fill={splitTooltip ? 'var(--color-warning)' : COLORS.axis}
         fontSize={11}
         fontWeight={splitTooltip ? 600 : 400}
       >
@@ -592,8 +592,11 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                             </span>
                           </div>
                           <div className="flex justify-between gap-4">
-                            <span className="font-medium text-primary-700 flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-primary-700 inline-block" />
+                            <span className="font-medium flex items-center gap-1.5" style={{ color: 'var(--color-compare-a)' }}>
+                              <span
+                                className="w-2 h-2 rounded-full inline-block"
+                                style={{ backgroundColor: 'var(--color-compare-a)' }}
+                              />
                               {nameA}:
                             </span>
                             <span className="font-bold tabular-nums">
@@ -601,8 +604,11 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                             </span>
                           </div>
                           <div className="flex justify-between gap-4">
-                            <span className="font-medium text-[#D97706] flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-[#D97706] inline-block" />
+                            <span className="font-medium flex items-center gap-1.5" style={{ color: 'var(--color-compare-b)' }}>
+                              <span
+                                className="w-2 h-2 rounded-full inline-block"
+                                style={{ backgroundColor: 'var(--color-compare-b)' }}
+                              />
                               {nameB}:
                             </span>
                             <span className="font-bold tabular-nums">
@@ -731,28 +737,28 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                 />
               )}
 
-              {/* In compare mode: A solid indigo, B dashed amber (#D97706) */}
+              {/* In compare mode: A solid, B dashed */}
               {isComparing ? (
                 <>
                   <Line
                     name={nameA}
                     type="monotone"
                     dataKey="seriesA"
-                    stroke={COLORS.forecast}
+                    stroke="var(--color-compare-a)"
                     strokeWidth={2.5}
-                    dot={{ r: 3, fill: COLORS.forecast, strokeWidth: 1 }}
-                    activeDot={{ r: 5, fill: COLORS.forecast }}
+                    dot={{ r: 3, fill: 'var(--color-compare-a)', strokeWidth: 1 }}
+                    activeDot={{ r: 5, fill: 'var(--color-compare-a)' }}
                   />
                   <Line
                     name={nameB}
                     type="monotone"
                     dataKey="seriesB"
-                    stroke="#D97706"
+                    stroke="var(--color-compare-b)"
                     strokeWidth={2.5}
                     strokeDasharray="5 5"
                     connectNulls={false}
-                    dot={{ r: 3, fill: '#D97706', strokeWidth: 1 }}
-                    activeDot={{ r: 5, fill: '#D97706' }}
+                    dot={{ r: 3, fill: 'var(--color-compare-b)', strokeWidth: 1 }}
+                    activeDot={{ r: 5, fill: 'var(--color-compare-b)' }}
                   />
                 </>
               ) : (
@@ -762,7 +768,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                     <ReferenceArea
                       x1={chartData[currentPeriodIndex].time}
                       x2={chartData[chartData.length - 1].time}
-                      fill="#0F0E9A"
+                      fill="var(--color-primary-700)"
                       fillOpacity={0.04}
                       ifOverflow="extendDomain"
                     />

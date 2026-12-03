@@ -30,8 +30,8 @@ import {
   XAxisLayout,
 } from '../../utils/xAxisLabels';
 
-const AXIS_COLOR = '#5A6078';  // text-secondary
-const GRID_COLOR = '#E8EAF1';  // chart-grid
+const AXIS_COLOR = 'var(--color-text-secondary)';
+const GRID_COLOR = 'var(--color-chart-grid)';
 
 interface StackedBarChartProps {
   data?: StackedBarItem[];
@@ -65,7 +65,7 @@ const CustomXAxisTick = (props: any) => {
   };
   const fullText = String(payload?.value || '');
   const splitTooltip = getStraddlingTooltip(fullText);
-  const fill = splitTooltip ? '#B7791F' : AXIS_COLOR;
+  const fill = splitTooltip ? 'var(--color-warning)' : AXIS_COLOR;
   const fontWeight = splitTooltip ? 600 : 500;
   const tooltipText = splitTooltip || fullText;
 
@@ -370,7 +370,10 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                           <div className="bg-primary-50/50 p-1.5 rounded border border-primary-100 space-y-1">
                             <div className="flex justify-between font-bold text-primary-900 border-b border-primary-200/50 pb-0.5">
                               <span className="flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-primary-700 inline-block" />
+                                <span
+                                  className="w-2 h-2 rounded-full inline-block"
+                                  style={{ backgroundColor: 'var(--color-compare-a)' }}
+                                />
                                 {nameA} (A):
                               </span>
                               <span>{formatCompactNumber(totA, { isNeutral: true, measure })}</span>
@@ -398,7 +401,10 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                           <div className="bg-amber-50/50 p-1.5 rounded border border-amber-200 space-y-1">
                             <div className="flex justify-between font-bold text-amber-900 border-b border-amber-200/50 pb-0.5">
                               <span className="flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-[#D97706] inline-block" />
+                                <span
+                                  className="w-2 h-2 rounded-full inline-block"
+                                  style={{ backgroundColor: 'var(--color-compare-b)' }}
+                                />
                                 {nameB} (B):
                               </span>
                               <span>{formatCompactNumber(totB, { isNeutral: true, measure })}</span>
@@ -467,14 +473,14 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                   <Bar
                     dataKey="seriesA"
                     name={nameA}
-                    fill="#0F0E9A"
+                    fill="var(--color-compare-a)"
                     stroke="none"
                     maxBarSize={36}
                   />
                   <Bar
                     dataKey="seriesB"
                     name={nameB}
-                    fill="#D97706"
+                    fill="var(--color-compare-b)"
                     stroke="none"
                     maxBarSize={36}
                   >
@@ -527,10 +533,11 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                     name={cg}
                     stackId="cg-stack"
                     fill={APG_COLORS[cg] || APG_COLOR_FALLBACK}
-                    stroke="none"
+                    stroke="var(--color-surface)"
+                    strokeWidth={1}
                     maxBarSize={48}
                     cursor={drillOn ? 'pointer' : 'default'}
-                    activeBar={drillOn ? { stroke: '#0F0E9A', strokeWidth: 1.5, fillOpacity: 0.85 } : false}
+                    activeBar={drillOn ? { stroke: 'var(--color-primary-700)', strokeWidth: 1.5, fillOpacity: 0.85 } : false}
                     onClick={(entry: any) => {
                       if (drillOn && onDrillDown) {
                         const idOrCategory = entry?.id || entry?.payload?.id || entry?.category || entry?.payload?.category;

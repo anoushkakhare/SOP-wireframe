@@ -21,10 +21,10 @@ import { getSeriesColor, renderSeriesMarker } from './ForecastLineChart';
 import { computeXAxisLayout, XAxisLayout } from '../../utils/xAxisLabels';
 
 const BAR_COLORS: Record<string, string> = {
-  selected: '#2E9E5B',
-  totalAssumptions: '#F2B84B',
-  mixedBrand: '#7FD1E8',
-  specialPack: '#2F6FDE',
+  selected: 'var(--color-bu-selected)',
+  totalAssumptions: 'var(--color-bu-assumptions)',
+  mixedBrand: 'var(--color-bu-mixed-brand)',
+  specialPack: 'var(--color-bu-special-pack)',
 };
 
 const BAR_ORDER: Array<{ id: string; defaultLabel: string }> = [
@@ -36,8 +36,8 @@ const BAR_ORDER: Array<{ id: string; defaultLabel: string }> = [
 
 const DEFAULT_BUILDUP_LINES = new Set(['af', 'actualsPY1', 'priorCycle']);
 
-const AXIS_COLOR = '#5A6078';
-const GRID_COLOR = '#E8EAF1';
+const AXIS_COLOR = 'var(--color-text-secondary)';
+const GRID_COLOR = 'var(--color-chart-grid)';
 const VISIBILITY_STORAGE_KEY = 'buildup-chart-visibility:v2';
 
 function loadVisibility(): Record<string, boolean> {
@@ -72,7 +72,7 @@ export function buildOrderedBars(data?: BuildupResponse): BuildupBarEntry[] {
     id,
     label: barMap.get(id)?.label ?? defaultLabel,
     values: barMap.get(id)?.values ?? [],
-    color: BAR_COLORS[id] ?? '#8A8FA8',
+    color: BAR_COLORS[id] ?? 'var(--color-cg-5)',
   }));
 }
 
@@ -278,7 +278,7 @@ const CustomBuildupXAxisTick = (props: any) => {
   };
   const fullText = String(payload?.value || '');
   const splitTooltip = getStraddlingTooltip(fullText);
-  const fill = splitTooltip ? '#B7791F' : AXIS_COLOR;
+  const fill = splitTooltip ? 'var(--color-warning)' : AXIS_COLOR;
   const fontWeight = splitTooltip ? 600 : 500;
 
   if (layout.rotate) {
@@ -582,7 +582,8 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                       stackId="buildup-stack"
                       fill={b.color}
                       fillOpacity={isDimmed ? 0.25 : 1}
-                      stroke="none"
+                      stroke="var(--color-surface)"
+                      strokeWidth={1}
                       maxBarSize={36}
                       isAnimationActive={false}
                       onMouseEnter={() => setHoveredKey(key)}
@@ -635,7 +636,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                           name={s.label}
                           type="monotone"
                           dataKey={`line_${s.id}`}
-                          stroke="#FFFFFF"
+                          stroke="var(--color-surface)"
                           strokeWidth={haloW}
                           strokeOpacity={opacity}
                           connectNulls={false}
@@ -670,7 +671,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                             name={s.label}
                             type="monotone"
                             dataKey={`line_${s.id}_actual`}
-                            stroke="#FFFFFF"
+                            stroke="var(--color-surface)"
                             strokeWidth={haloW}
                             strokeOpacity={opacity}
                             connectNulls={false}
@@ -702,7 +703,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                             name={s.label}
                             type="monotone"
                             dataKey={`line_${s.id}_forecast`}
-                            stroke="#FFFFFF"
+                            stroke="var(--color-surface)"
                             strokeWidth={haloW}
                             strokeOpacity={opacity}
                             strokeDasharray="5 4"

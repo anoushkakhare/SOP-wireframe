@@ -15,15 +15,15 @@ import { labels } from '../../constants/labels';
 import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
 
-// ── Design-system colour constants for Recharts
+// ── Design-system colour constants for Recharts (backed by CSS theme tokens)
 const COLORS = {
-  baseline:   '#4F4EC6',  // primary-500
-  increase:   '#1B7F55',  // positive green
-  decrease:   '#C0392B',  // negative red
-  final:      '#0F0E9A',  // primary-700 / brand
-  connector:  '#C8CCDA',  // border-strong (dotted grey)
-  grid:       '#E8EAF1',  // chart-grid
-  axis:       '#5A6078',  // text-secondary
+  baseline:   'var(--color-wf-baseline)',
+  increase:   'var(--color-wf-increase)',
+  decrease:   'var(--color-wf-decrease)',
+  final:      'var(--color-wf-final)',
+  connector:  'var(--color-wf-connector)',
+  grid:       'var(--color-chart-grid)',
+  axis:       'var(--color-text-secondary)',
 };
 
 /** Map waterfall step name → display label (from labels.ts) */
@@ -106,7 +106,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
 
     if (step.type === 'total') {
       if (isComparing && step.name.includes(compare.b)) {
-        color = '#D97706'; // Amber for Forecast B
+        color = 'var(--color-compare-b)';
       } else {
         color = COLORS.final; // Indigo for Forecast A / Final forecast
       }

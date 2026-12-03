@@ -59,22 +59,43 @@
 
     /* ── Chart palette (APG + semantic) ────────────────────── */
     /* Customer groups / APGs, in order: */
-    --color-cg-1: #5B5BD6;   /* Modern trade */
-    --color-cg-2: #F28C28;   /* General trade */
-    --color-cg-3: #17A2B8;   /* E-commerce */
-    --color-cg-4: #D6336C;   /* Quick commerce */
+    --color-cg-1: #5E6BD1;   /* Modern trade */
+    --color-cg-2: #DB9B3F;   /* General trade */
+    --color-cg-3: #4AA899;   /* E-commerce */
+    --color-cg-4: #D4718F;   /* Quick commerce */
     --color-cg-5: #8A8FA8;   /* neutral grey if 5th needed */
 
-    /* Forecast line */
+    /* Compare mode */
+    --color-compare-a: #5E6BD1;
+    --color-compare-b: #DB9B3F;
+
+    /* Forecast line & band */
     --color-chart-forecast:    #0F0E9A;
     --color-chart-band-fill:   #E2E2F6;   /* primary-100 @ 60% */
     --color-chart-band-edge:   #A3A2E2;   /* primary-300, dashed */
 
+    /* Trend & build-up overlay lines */
+    --color-line-af:           #0F0E9A;   /* Actuals + forecast */
+    --color-line-actuals-py1:  #64748B;   /* 2025 Actuals */
+    --color-line-selected:     #2E9C8A;   /* Selected forecast */
+    --color-line-prior-cycle:  #C65A7C;   /* Prior cycle */
+    --color-line-baseline:     #94A3B8;   /* Baseline */
+    --color-line-total-ahead:  #3B82C4;   /* Total header forecast */
+    --color-line-cd:           #C98A1E;   /* CD forecast */
+    --color-line-actuals-py2:  #8B7BC8;   /* 2024-style older actuals */
+
+    /* Build-up bars */
+    --color-bu-selected:       #6F7FB8;   /* Selected forecast */
+    --color-bu-assumptions:    #E0B25C;   /* Total assumptions */
+    --color-bu-mixed-brand:    #7FC1CF;   /* Mixed brand */
+    --color-bu-special-pack:   #A98BCB;   /* Special pack */
+
     /* Waterfall */
-    --color-wf-baseline:   #4F4EC6;
-    --color-wf-increase:   #1B7F55;
-    --color-wf-decrease:   #C0392B;
-    --color-wf-final:      #0F0E9A;
+    --color-wf-baseline:   #5E6BD1;
+    --color-wf-increase:   #4FA67F;
+    --color-wf-decrease:   #D9776B;
+    --color-wf-final:      #5E6BD1;
+    --color-wf-connector:  #C8CCDA;
 
     /* Treemap brand colours (darkest → lightest indigo) */
     --color-tm-1: #0F0E9A;
