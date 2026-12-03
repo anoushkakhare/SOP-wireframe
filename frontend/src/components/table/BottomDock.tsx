@@ -4,6 +4,7 @@ import { ModeHint } from './ModeHint';
 import { TableFloatingButtons } from './TableFloatingButtons';
 import { TableRowsMenu } from './TableRowsMenu';
 import { TableViewMenu } from './TableViewMenu';
+import { TableExportButton } from './TableExportButton';
 import { TableResponse, ProductLevel, ProductLevelNum, ActivityValidationIssue } from '../../types';
 import { DEFAULT_DOCK_HEIGHT, useTableStore } from '../../store/tableStore';
 import { DockResizeHandle } from './DockResizeHandle';
@@ -239,6 +240,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           )}
           <TableRowsMenu rowLabels={effectiveTableData?.rowLabels} />
           <TableViewMenu />
+          <TableExportButton tableData={effectiveTableData} />
           <TableFloatingButtons
             mode={mode}
             onToggleEdit={handleToggleEdit}

@@ -14,6 +14,7 @@ interface UiState {
   isSaveScenarioModalOpen: boolean;
   isCommitModalOpen: boolean;
   isDiscardConfirmModalOpen: boolean;
+  isExportReportModalOpen: boolean;
   deleteScenarioTarget: { id: string; name: string } | null;
   fullscreenChartId: string | null;
   toasts: ToastItem[];
@@ -24,6 +25,7 @@ interface UiState {
   setSaveScenarioModalOpen: (open: boolean) => void;
   setCommitModalOpen: (open: boolean) => void;
   setDiscardConfirmModalOpen: (open: boolean) => void;
+  setExportReportModalOpen: (open: boolean) => void;
   setDeleteScenarioTarget: (target: { id: string; name: string } | null) => void;
   setFullscreenChartId: (id: string | null) => void;
 
@@ -39,6 +41,7 @@ export const useUiStore = create<UiState>((set) => ({
   isSaveScenarioModalOpen: false,
   isCommitModalOpen: false,
   isDiscardConfirmModalOpen: false,
+  isExportReportModalOpen: false,
   deleteScenarioTarget: null,
   fullscreenChartId: null,
   toasts: [],
@@ -53,6 +56,7 @@ export const useUiStore = create<UiState>((set) => ({
   setSaveScenarioModalOpen: (open) => set({ isSaveScenarioModalOpen: open }),
   setCommitModalOpen: (open) => set({ isCommitModalOpen: open }),
   setDiscardConfirmModalOpen: (open) => set({ isDiscardConfirmModalOpen: open }),
+  setExportReportModalOpen: (open) => set({ isExportReportModalOpen: open }),
   setDeleteScenarioTarget: (target) => set({ deleteScenarioTarget: target }),
   setFullscreenChartId: (id) => set({ fullscreenChartId: id }),
 

@@ -9,6 +9,7 @@ import { ModeHint } from './ModeHint';
 import { TableFloatingButtons } from './TableFloatingButtons';
 import { TableRowsMenu } from './TableRowsMenu';
 import { TableViewMenu } from './TableViewMenu';
+import { TableExportButton } from './TableExportButton';
 import { TableResponse, ProductLevel, ProductLevelNum } from '../../types';
 import { useTableStore } from '../../store/tableStore';
 import { useUiStore } from '../../store/uiStore';
@@ -112,6 +113,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
           )}
           <TableRowsMenu rowLabels={tableData?.rowLabels} />
           <TableViewMenu />
+          <TableExportButton tableData={tableData} />
           <TableFloatingButtons
             mode={mode}
             onToggleEdit={handleToggleEdit}

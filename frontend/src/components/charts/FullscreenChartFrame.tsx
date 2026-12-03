@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChartCard } from './ChartCard';
+import { ChartExportConfig } from './ChartDownloadMenu';
 import { DockResizeHandle } from '../table/DockResizeHandle';
 
 const CHART_MIN_HEIGHT = 280;
@@ -48,6 +49,7 @@ interface FullscreenChartFrameProps {
   onClose: () => void;
   children: React.ReactNode;
   headerAction?: React.ReactNode;
+  exportConfig?: ChartExportConfig;
   tableSlot?: React.ReactNode;
   visibleRowCount?: number;
   hasContextLine?: boolean;
@@ -59,6 +61,7 @@ export const FullscreenChartFrame: React.FC<FullscreenChartFrameProps> = ({
   onClose,
   children,
   headerAction,
+  exportConfig,
   tableSlot,
   visibleRowCount = 12,
   hasContextLine = true,
@@ -113,6 +116,7 @@ export const FullscreenChartFrame: React.FC<FullscreenChartFrameProps> = ({
           isFullscreen={true}
           fullscreenHeight="w-full h-full"
           headerAction={headerAction}
+          exportConfig={exportConfig}
         >
           {children}
         </ChartCard>

@@ -35,6 +35,15 @@ import { usePresets, useApplyPreset } from '../hooks/usePresets';
 import { DEFAULT_APPLIED_SESSION_KEY } from '../store/presetStore';
 import { SavePresetModal } from '../components/presets/SavePresetModal';
 import { ActivityDetailsModal } from '../components/activities/ActivityDetailsModal';
+import { ExportReportModal } from '../components/exports/ExportReportModal';
+import { ChartExportConfig } from '../components/charts/ChartDownloadMenu';
+import {
+  buildBuildupExportData,
+  buildForecastTrendExportData,
+  buildStackedBarExportData,
+  buildTreemapExportData,
+  buildWaterfallExportData,
+} from '../exports/chartExport';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { useCycle } from '../hooks/useCycle';
 import { metaService } from '../services/metaService';
@@ -110,6 +119,8 @@ export const DemandPlannerPage: React.FC = () => {
     setCommitModalOpen,
     isDiscardConfirmModalOpen,
     setDiscardConfirmModalOpen,
+    isExportReportModalOpen,
+    setExportReportModalOpen,
     deleteScenarioTarget,
     setDeleteScenarioTarget,
     setFullscreenChartId,
@@ -451,6 +462,52 @@ export const DemandPlannerPage: React.FC = () => {
     />
   ) : undefined;
 
+  const lineExportConfig: ChartExportConfig = {
+    chartId: 'chart-line',
+    area: 'ForecastTrend',
+    title: cl.forecastTrend,
+    compareACycle: chartData.forecastLine.data?.cycleA,
+    getSheetModel: () =>
+      buildForecastTrendExportData({
+        points: chartData.forecastLine.data?.points,
+        forecastLines: chartData.forecastLines.data,
+        compare,
+        isSeriesVisible: lineVisibility.isSeriesVisible,
+      }),
+  };
+
+  const stackedExportConfig: ChartExportConfig = {
+    chartId: 'chart-stacked',
+    area: effectiveBarChartMode === 'buildup' ? 'ForecastBuildup' : 'ForecastByLevel',
+    title: stackedBarTitle,
+    compareACycle: chartData.stackedBar.data?.cycleA,
+    getSheetModel: () =>
+      effectiveBarChartMode === 'buildup'
+        ? buildBuildupExportData({
+            data: chartData.buildup.data,
+            isVisible: buildupVisibility.isVisible,
+          })
+        : buildStackedBarExportData({
+            items: chartData.stackedBar.data?.items,
+            compare,
+            cycleA: chartData.stackedBar.data?.cycleA,
+          }),
+  };
+
+  const waterfallExportConfig: ChartExportConfig = {
+    chartId: 'chart-waterfall',
+    area: 'ForecastBridge',
+    title: cl.forecastBridge,
+    getSheetModel: () => buildWaterfallExportData(chartData.waterfall.data?.steps),
+  };
+
+  const treemapExportConfig: ChartExportConfig = {
+    chartId: 'chart-treemap',
+    area: 'ProductMix',
+    title: cl.productMix,
+    getSheetModel: () => buildTreemapExportData(chartData.treemap.data?.data),
+  };
+
   return (
     <AppShell
       roleTitle={user?.roleTitle || labels.header.avatarRole}
@@ -561,6 +618,7 @@ export const DemandPlannerPage: React.FC = () => {
                 title={cl.forecastTrend}
                 onClose={handleRequestCloseFullscreen}
                 headerAction={lineHeaderAction}
+                exportConfig={lineExportConfig}
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
               >
@@ -584,6 +642,7 @@ export const DemandPlannerPage: React.FC = () => {
                 subtitle={stackedBarSubtitle}
                 onClose={handleRequestCloseFullscreen}
                 headerAction={renderBarHeaderAction(false)}
+                exportConfig={stackedExportConfig}
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
               >
@@ -615,6 +674,7 @@ export const DemandPlannerPage: React.FC = () => {
                 title={cl.forecastBridge}
                 subtitle={totalRangeText}
                 onClose={handleRequestCloseFullscreen}
+                exportConfig={waterfallExportConfig}
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
               >
@@ -632,6 +692,7 @@ export const DemandPlannerPage: React.FC = () => {
                 subtitle={totalRangeText}
                 onClose={handleRequestCloseFullscreen}
                 headerAction={treemapDrillToolbar}
+                exportConfig={treemapExportConfig}
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
               >
@@ -657,6 +718,7 @@ export const DemandPlannerPage: React.FC = () => {
               title={cl.forecastTrend}
               onToggleFullscreen={() => openFullscreen('chart-line')}
               headerAction={lineHeaderAction}
+              exportConfig={lineExportConfig}
             >
               <ForecastLineChart
                 data={chartData.forecastLine.data?.points}
@@ -671,7 +733,13 @@ export const DemandPlannerPage: React.FC = () => {
               />
             </ChartCard>
 
-            <ChartCard title={stackedBarTitle} subtitle={stackedBarSubtitle} onToggleFullscreen={() => openFullscreen('chart-stacked')} headerAction={renderBarHeaderAction(true)}>
+            <ChartCard
+              title={stackedBarTitle}
+              subtitle={stackedBarSubtitle}
+              onToggleFullscreen={() => openFullscreen('chart-stacked')}
+              headerAction={renderBarHeaderAction(true)}
+              exportConfig={stackedExportConfig}
+            >
               {effectiveBarChartMode === 'buildup' ? (
                 <BuildupChart
                   data={chartData.buildup.data}
@@ -693,7 +761,12 @@ export const DemandPlannerPage: React.FC = () => {
               )}
             </ChartCard>
 
-            <ChartCard title={cl.forecastBridge} subtitle={totalRangeText} onToggleFullscreen={() => openFullscreen('chart-waterfall')}>
+            <ChartCard
+              title={cl.forecastBridge}
+              subtitle={totalRangeText}
+              onToggleFullscreen={() => openFullscreen('chart-waterfall')}
+              exportConfig={waterfallExportConfig}
+            >
               <WaterfallChart
                 data={chartData.waterfall.data?.steps}
                 isLoading={chartData.waterfall.isLoading}
@@ -707,6 +780,7 @@ export const DemandPlannerPage: React.FC = () => {
               subtitle={totalRangeText}
               onToggleFullscreen={() => openFullscreen('chart-treemap')}
               headerAction={treemapDrillToolbar}
+              exportConfig={treemapExportConfig}
             >
               <TreemapChart
                 data={chartData.treemap.data?.data}
@@ -741,6 +815,18 @@ export const DemandPlannerPage: React.FC = () => {
           onClose={() => setIsActivityDetailsOpen(false)}
         />
       )}
+      <ExportReportModal
+        isOpen={isExportReportModalOpen}
+        onClose={() => setExportReportModalOpen(false)}
+        kpis={kpis}
+        chartTitles={{
+          forecastTrend: cl.forecastTrend,
+          buildupOrByLevel: stackedBarTitle,
+          forecastBridge: cl.forecastBridge,
+          productMix: cl.productMix,
+        }}
+        compareACycle={tableData?.cycleA}
+      />
     </AppShell>
   );
 };

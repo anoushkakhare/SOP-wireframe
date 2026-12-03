@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Maximize2, X } from 'lucide-react';
 import { labels } from '../../constants/labels';
+import { ChartDownloadMenu, ChartExportConfig } from './ChartDownloadMenu';
 
 interface ChartCardProps {
   title: string;
@@ -11,6 +12,7 @@ interface ChartCardProps {
   height?: string;
   fullscreenHeight?: string;
   headerAction?: React.ReactNode;
+  exportConfig?: ChartExportConfig;
 }
 
 /**
@@ -26,7 +28,9 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   height = 'h-[310px]',
   fullscreenHeight = 'w-full h-[540px]',
   headerAction,
+  exportConfig,
 }) => {
+  const chartContainerRef = useRef<HTMLDivElement>(null);
   const fsLabel = isFullscreen
     ? labels.charts.fullscreenExit
     : labels.charts.fullscreenExpand;
@@ -52,6 +56,9 @@ export const ChartCard: React.FC<ChartCardProps> = ({
 
         <div className="flex items-center gap-1.5 shrink-0">
           {headerAction}
+          {exportConfig && (
+            <ChartDownloadMenu config={exportConfig} chartContainerRef={chartContainerRef} />
+          )}
           {onToggleFullscreen && (
             <button
               type="button"
@@ -71,7 +78,11 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       </div>
 
       {/* Chart canvas */}
-      <div className={`flex-1 ${isFullscreen ? 'p-2' : 'p-2 sm:p-3'} relative min-h-0 w-full`}>
+      <div
+        ref={chartContainerRef}
+        data-export-chart={exportConfig?.chartId}
+        className={`flex-1 ${isFullscreen ? 'p-2' : 'p-2 sm:p-3'} relative min-h-0 w-full`}
+      >
         {children}
       </div>
     </div>

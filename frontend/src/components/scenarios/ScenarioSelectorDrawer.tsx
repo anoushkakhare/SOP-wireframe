@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FileDown } from 'lucide-react';
 import { Drawer } from '../layout/Drawer';
 import { ScenarioCard } from './ScenarioCard';
 import { ActivityCard } from './ActivityCard';
@@ -33,7 +34,7 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
     getActivityVersions,
   } = useActivities();
   const { activeScenario, setActiveScenario } = useScenarioStore();
-  const { setDeleteScenarioTarget, addToast } = useUiStore();
+  const { setDeleteScenarioTarget, setExportReportModalOpen, addToast } = useUiStore();
 
   const [versionsTarget, setVersionsTarget] = useState<Activity | null>(null);
   const [deleteActivityTarget, setDeleteActivityTarget] = useState<{ id: string; name: string } | null>(null);
@@ -92,6 +93,28 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
     <>
       <Drawer isOpen={isOpen} onClose={onClose} title={l.title}>
         <div className="space-y-6">
+          {/* Export report action */}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              setExportReportModalOpen(true);
+            }}
+            className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-card border border-primary-200 bg-primary-50/70 hover:bg-primary-100/70 text-left transition-colors"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <FileDown className="w-4 h-4 text-primary-700 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-primary-900">
+                  {labels.exports.reportMenu.button}
+                </div>
+                <div className="text-[11px] text-text-secondary truncate">
+                  {labels.exports.reportMenu.subtitle}
+                </div>
+              </div>
+            </div>
+          </button>
+
           {/* Scenarios section */}
           <div className="space-y-3">
             {isLoading ? (

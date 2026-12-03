@@ -103,16 +103,13 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
         ariaLabel={actions.filters}
       />
 
-      {/* Scenarios */}
-      {!isReviewMode && (
-        <HeaderIconButton
-          icon={<Menu className="w-4 h-4" />}
-          tooltip={actions.scenarios}
-          onClick={isActivityActive ? () => { } : onOpenScenarios}
-          disabled={isActivityActive}
-          ariaLabel={actions.scenarios}
-        />
-      )}
+      {/* Scenarios & Export menu */}
+      <HeaderIconButton
+        icon={<Menu className="w-4 h-4" />}
+        tooltip={actions.scenarios}
+        onClick={onOpenScenarios}
+        ariaLabel={actions.scenarios}
+      />
 
       {/* Create activity */}
       {!isReviewMode && onCreateActivity && (
