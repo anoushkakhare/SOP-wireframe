@@ -135,7 +135,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
     color ? <span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ background: color }} /> : null;
 
   const selects_desktop = !isDataReview ? (
-    <div className="hidden lg:flex items-center gap-3 flex-1 justify-center max-w-2xl">
+    <div className="hidden lg:flex items-center gap-1.5 min-[1500px]:gap-3 flex-1 min-w-0 justify-center">
       {/* Product view */}
       <LabeledSelect
         label={selects.productView}
@@ -151,7 +151,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
       />
       {/* Time view */}
       <LabeledSelect
-        label="Time view"
+        label={selects.timeView}
         value={timeGrain}
         options={resolvedTimeGrains}
         onChange={(v) => onTimeGrainChange?.(v as TimeGrain)}
@@ -175,9 +175,9 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
         <button
           type="button"
           onClick={onResetHeaderOnly}
-          title="Reset view"
-          className="p-1.5 rounded text-white/70 hover:text-white hover:bg-white/10 transition-colors shrink-0"
-          aria-label="Reset view"
+          title={selects.resetView}
+          className="p-1 min-[1500px]:p-1.5 rounded text-white/70 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+          aria-label={selects.resetView}
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
@@ -192,10 +192,10 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 w-full shadow-sm">
       {/* 1. Header bar */}
-      <div className="w-full bg-primary-700 px-4 md:px-6 py-2.5 min-h-[56px]">
-        <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-4">
+      <div className="w-full bg-primary-700 px-3 min-[1500px]:px-6 py-2.5 min-h-[56px]">
+        <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-2 min-[1500px]:gap-4">
           {/* 1. Left: Unilever logo + Role badge */}
-          <div className="flex items-center gap-4 shrink-0">
+          <div className="flex items-center gap-2 min-[1500px]:gap-4 shrink-0">
             <img
               src="/unilever-logo.png"
               alt="Unilever"
@@ -207,14 +207,14 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
           {selects_desktop}
 
           {/* Right side: Readiness chip, cycle status chip, calendar icon, compare popover, and actions */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 min-[1500px]:gap-2.5 shrink-0">
             <ReadinessChip />
             {isLeadership && <CycleStatusChip />}
             <CalendarPopover />
             {!isDataReview && !isLeadership && <ComparePopover />}
 
             {isLeadership && onOpenFilter && (
-              <div className="hidden sm:flex items-center gap-2 pl-1 border-l border-white/20">
+              <div className="hidden sm:flex items-center gap-1.5 min-[1500px]:gap-2 pl-1.5 min-[1500px]:pl-2 border-l border-white/20">
                 <HeaderIconButton
                   icon={<Filter className="w-4 h-4" />}
                   tooltip={labels.header.actions.filters}
@@ -233,7 +233,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
             )}
 
             {!isDataReview && !isLeadership && onSaveScenario && onCommitScenario && onToggleTable && onOpenFilter && onOpenScenarios && (
-              <div className="hidden sm:flex items-center gap-2 pl-1 border-l border-white/20">
+              <div className="hidden sm:flex items-center gap-1.5 min-[1500px]:gap-2 pl-1.5 min-[1500px]:pl-2 border-l border-white/20">
                 <HeaderActions
                   onSaveScenario={onSaveScenario}
                   onCommitScenario={onCommitScenario}

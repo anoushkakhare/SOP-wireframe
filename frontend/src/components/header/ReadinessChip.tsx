@@ -1,8 +1,9 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Clock } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useDataReviewReadiness } from '../../hooks/useDataReview';
 import { DATA_REVIEW_TOTAL_STEPS } from '../../constants/dataReviewSections';
+import { labels } from '../../constants/labels';
 
 export const ReadinessChip: React.FC = () => {
   const navigate = useNavigate();
@@ -19,37 +20,79 @@ export const ReadinessChip: React.FC = () => {
     ? totalSteps
     : Math.min(totalSteps, Math.max(0, Math.round(progressRatio * totalSteps)));
   const percentage = Math.round((completedSteps / totalSteps) * 100);
+  const isComplete = isSignedOff || completedSteps >= totalSteps;
+
+  const size = 32;
+  const radius = 13;
+  const circumference = 2 * Math.PI * radius;
+  const fraction = totalSteps > 0 ? Math.min(1, Math.max(0, completedSteps / totalSteps)) : 0;
+  const dashOffset = circumference * (1 - fraction);
+
+  const l = labels.header.readiness;
+  const tooltipText = l.tooltip(completedSteps, totalSteps);
+  const ariaLabel = l.ariaLabel(completedSteps, totalSteps, percentage, isSignedOff);
 
   const handleClick = () => {
     navigate('/data-review');
   };
 
-  if (isSignedOff) {
-    return (
+  return (
+    <div className="relative group shrink-0">
       <button
         type="button"
         onClick={handleClick}
-        title={`Data readiness signed off (100%). Click to view Data review`}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-100 border border-emerald-400/40 hover:bg-emerald-500/30 transition-colors shadow-sm cursor-pointer"
-        aria-label="Data readiness: Signed off (100%)"
+        aria-label={ariaLabel}
+        className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
+          isComplete
+            ? 'bg-positive-bg text-positive hover:bg-positive-bg/90'
+            : 'bg-warning-bg text-warning hover:bg-warning-bg/90'
+        }`}
       >
-        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-        <span>Signed off</span>
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          className="absolute inset-0 -rotate-90 pointer-events-none"
+          aria-hidden="true"
+        >
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity={0.22}
+            strokeWidth={3}
+          />
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={dashOffset}
+          />
+        </svg>
+        <span className="relative z-10 flex items-center justify-center">
+          {isComplete ? (
+            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+          ) : (
+            <span className="text-[9px] font-bold leading-none tabular-nums">
+              {percentage}%
+            </span>
+          )}
+        </span>
       </button>
-    );
-  }
 
-  return (
-    <button
-      type="button"
-      onClick={handleClick}
-      title={`Data readiness in progress (${completedSteps}/${totalSteps} steps, ${percentage}%). Click to view Data review`}
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-400/20 text-amber-100 border border-amber-300/40 hover:bg-amber-400/30 transition-colors shadow-sm cursor-pointer"
-      aria-label={`Data readiness: ${completedSteps}/${totalSteps} steps (${percentage}%)`}
-    >
-      <Clock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-      <span>{`Data readiness: ${completedSteps}/${totalSteps} steps`}</span>
-    </button>
+      <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus-within:block z-50 pointer-events-none">
+        <div className="bg-text-primary text-white text-[11px] font-medium py-1 px-2.5 rounded-card whitespace-nowrap shadow-md">
+          {tooltipText}
+        </div>
+      </div>
+    </div>
   );
 };
 

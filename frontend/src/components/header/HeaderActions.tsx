@@ -41,7 +41,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
   const hasDraft = Object.keys(draftEdits).length > 0;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5 min-[1500px]:gap-2">
       {/* Save scenario */}
       {!isReviewMode && (
         <HeaderIconButton

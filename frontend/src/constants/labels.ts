@@ -28,8 +28,10 @@ export const labels = {
 
     selects: {
       productView:  'Product view',
+      timeView:     'Time view',
       customerView: 'Customer view',
       measure:      'Measure',
+      resetView:    'Reset view',
       productViewOptions: {
         brand:   'Brand',
         product: 'Product',
@@ -43,6 +45,32 @@ export const labels = {
         units: 'Units',
         value: 'Value',
       },
+    },
+
+    readiness: {
+      tooltip: (completed: number, total: number) =>
+        `Data readiness: ${completed}/${total} steps`,
+      ariaLabel: (completed: number, total: number, percentage: number, signedOff: boolean) =>
+        signedOff
+          ? 'Data readiness: Signed off (100%)'
+          : `Data readiness: ${completed}/${total} steps (${percentage}%)`,
+    },
+
+    compare: {
+      button: 'Compare',
+      ariaLabel: 'Compare planning cycles',
+      exit: 'Exit compare mode',
+      close: 'Close compare popover',
+      popoverTitle: (cycleA: string) => `Compare ${cycleA} with:`,
+      activeTooltip: (cycleA: string, cycleB: string) =>
+        `Comparing ${cycleA} vs ${cycleB}`,
+      shortLabel: (cycleA: string, cycleB: string) => {
+        const shorten = (s: string) => s.replace(/\s*cycle(\s+snapshot)?/i, '').trim();
+        return `${shorten(cycleA)} vs ${shorten(cycleB)}`;
+      },
+      actualsOption: 'Actuals (past periods only)',
+      cycles: ['Current cycle', 'MRF', 'Prior cycle snapshot'] as const,
+      defaultCycle: 'Current cycle',
     },
 
     /** Icon-button tooltips & aria-labels */
