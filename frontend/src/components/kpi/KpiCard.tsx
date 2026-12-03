@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useRef, useLayoutEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { KpiItem } from '../../types';
 import { formatCompactNumber } from '../../utils/formatters';
 import { getSignColor } from '../../utils/signColor';
@@ -27,41 +28,36 @@ const TOOLTIP_MAP: Record<string, string> = {
 
 /*
  * ONE source of truth for card dimensions and font sizes.
- * Change CARD_H / CARD_W here to resize all cards at once.
+ * Change KPI_CARD_H here to resize all cards (and skeleton) at once.
+ * ~1.35x the 56px blue header bar height = 76px.
  */
-const CARD_H = 120;   // px — fixed height for every card (grid fills width; no fixed width)
+export const KPI_CARD_H = 76;
 
 const TOKEN = {
   // Cards get their width from the grid; only height is fixed here.
   cardStyle: {
-    height: `${CARD_H}px`,
+    height: `${KPI_CARD_H}px`,
     boxSizing: 'border-box' as const,
     overflow: 'hidden',
     minWidth: 0,        // allow grid cell to shrink below content width
   },
   cardBase:
-    'bg-surface border border-border rounded-card p-2.5 flex flex-col shadow-card select-none hover:shadow-md transition-shadow',
+    'bg-surface border border-border rounded-card px-2.5 py-1.5 flex flex-col shadow-card select-none hover:shadow-md transition-shadow',
 
   // font-size tokens
-  valSize:   'clamp(22px, 1.6vw, 28px)',
-  valSmSize: 'clamp(12px, 1.0vw, 15px)',  // stacked Opp & Risk — slightly smaller
-  lblSize:   'clamp(11px, 0.8vw, 13px)',
-  subSize:   'clamp(10px, 0.7vw, 11px)',
+  valSize:   'clamp(14px, 1.25vw, 20px)',
+  lblSize:   'clamp(10.5px, 0.78vw, 12.5px)',
+  subSize:   'clamp(9.5px, 0.68vw, 11px)',
 };
 
 // ─── Shared title block ───────────────────────────────────────────────────────
-// Fixed 2-line height so values sit at the same vertical position on every card.
+// Fixed single-line height so values align across all cards.
 const TitleBlock: React.FC<{ label: string; tooltip: React.ReactNode }> = ({ label, tooltip }) => (
-  <div className="flex items-start justify-between gap-1" style={{ height: '2.6em', flexShrink: 0 }}>
+  <div className="flex items-center justify-between gap-1 shrink-0 min-w-0" style={{ height: '1.25em' }}>
     <span
-      className="font-medium text-text-secondary leading-tight overflow-hidden"
-      style={{
-        fontSize: TOKEN.lblSize,
-        display: '-webkit-box',
-        WebkitLineClamp: 2,
-        WebkitBoxOrient: 'vertical' as const,
-        overflow: 'hidden',
-      }}
+      className="font-medium text-text-secondary leading-tight truncate min-w-0"
+      style={{ fontSize: TOKEN.lblSize }}
+      title={label}
     >
       {label}
     </span>
@@ -69,16 +65,73 @@ const TitleBlock: React.FC<{ label: string; tooltip: React.ReactNode }> = ({ lab
   </div>
 );
 
-const TooltipIcon: React.FC<{ text: string }> = ({ text }) => (
-  <div className="relative group/tooltip shrink-0 mt-0.5">
-    <Info className="w-3 h-3 text-text-disabled hover:text-text-secondary cursor-pointer" />
-    <div className="absolute top-full mt-1.5 right-0 hidden group-hover/tooltip:block z-50 pointer-events-none">
-      <div className="bg-text-primary text-white text-[11px] font-normal py-1.5 px-2.5 rounded-card shadow-lg w-48 leading-snug whitespace-pre-line">
-        {text}
-      </div>
-    </div>
-  </div>
-);
+const TooltipIcon: React.FC<{ text: string }> = ({ text }) => {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number; ready: boolean }>({
+    top: 0,
+    left: 0,
+    ready: false,
+  });
+  const iconRef = useRef<HTMLSpanElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !iconRef.current || !tipRef.current) return;
+    const anchor = iconRef.current.getBoundingClientRect();
+    const tip = tipRef.current.getBoundingClientRect();
+    const pad = 8;
+    const gap = 6;
+
+    let left = anchor.right - tip.width;
+    if (left < pad) left = pad;
+    if (left + tip.width > window.innerWidth - pad) {
+      left = Math.max(pad, window.innerWidth - tip.width - pad);
+    }
+
+    let top = anchor.bottom + gap;
+    if (top + tip.height > window.innerHeight - pad && anchor.top - gap - tip.height >= pad) {
+      top = anchor.top - gap - tip.height;
+    }
+
+    setPos({ top, left, ready: true });
+  }, [open, text]);
+
+  return (
+    <span
+      ref={iconRef}
+      className="inline-flex items-center shrink-0"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => {
+        setOpen(false);
+        setPos((p) => ({ ...p, ready: false }));
+      }}
+      onFocus={() => setOpen(true)}
+      onBlur={() => {
+        setOpen(false);
+        setPos((p) => ({ ...p, ready: false }));
+      }}
+      tabIndex={0}
+    >
+      <Info className="w-3 h-3 text-text-disabled hover:text-text-secondary cursor-pointer" />
+      {open &&
+        createPortal(
+          <div
+            ref={tipRef}
+            role="tooltip"
+            className="fixed z-[9999] pointer-events-none max-w-[280px] bg-text-primary text-white text-[11px] font-normal py-1.5 px-2.5 rounded-card shadow-lg leading-snug whitespace-pre-line"
+            style={{
+              top: `${pos.top}px`,
+              left: `${pos.left}px`,
+              visibility: pos.ready ? 'visible' : 'hidden',
+            }}
+          >
+            {text}
+          </div>,
+          document.body,
+        )}
+    </span>
+  );
+};
 
 export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
   const { measure, compare, timeGrain } = useViewStore();
@@ -114,55 +167,43 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
 
     return (
       <div className={TOKEN.cardBase} style={TOKEN.cardStyle}>
-        {/* Title — fixed 2-line height */}
+        {/* Title — fixed single-line height */}
         <TitleBlock label={kpi.label} tooltip={<TooltipIcon text={tooltipText} />} />
 
-        {/* Stacked Opp / Risk — fills remaining space */}
-        <div className="flex-1 flex flex-col justify-center gap-px min-h-0 my-1">
-          {/* Opportunity row */}
-          <div className="flex items-center gap-1 min-w-0">
-            <span
-              className="font-bold tracking-tight tabular-nums text-positive truncate"
-              style={{ fontSize: TOKEN.valSmSize }}
-              title={oppDisplay}
-            >
-              {oppDisplay}
-            </span>
-            <span
-              className="text-text-secondary font-medium shrink-0"
-              style={{ fontSize: TOKEN.subSize, lineHeight: 1 }}
-            >
-              Opp.
-            </span>
+        {/* Two equal halves with thin vertical divider + shared unit caption, vertically centered */}
+        <div className="flex-1 flex flex-col items-center justify-center min-h-0 gap-0.5">
+          <div className="grid grid-cols-2 w-full items-center min-w-0">
+            {/* Opportunity half */}
+            <div className="flex items-center justify-center min-w-0 pr-1.5 border-r border-border">
+              <div
+                className="flex items-center justify-center gap-0.5 font-bold tracking-tight tabular-nums text-positive max-w-full"
+                style={{ fontSize: TOKEN.valSize, lineHeight: 1.1 }}
+                title={oppDisplay}
+              >
+                <TrendingUp className="w-3.5 h-3.5 shrink-0" aria-label="positive" />
+                <span className="truncate">{oppDisplay}</span>
+              </div>
+            </div>
+
+            {/* Risk half */}
+            <div className="flex items-center justify-center min-w-0 pl-1.5">
+              <div
+                className="flex items-center justify-center gap-0.5 font-bold tracking-tight tabular-nums text-negative max-w-full"
+                style={{ fontSize: TOKEN.valSize, lineHeight: 1.1 }}
+                title={riskDisplay}
+              >
+                <TrendingDown className="w-3.5 h-3.5 shrink-0" aria-label="negative" />
+                <span className="truncate">{riskDisplay}</span>
+              </div>
+            </div>
           </div>
 
-          {/* Thin horizontal divider */}
-          <div className="border-t border-border w-full my-px" />
-
-          {/* Risk row */}
-          <div className="flex items-center gap-1 min-w-0">
-            <span
-              className="font-bold tracking-tight tabular-nums text-negative truncate"
-              style={{ fontSize: TOKEN.valSmSize }}
-              title={riskDisplay}
-            >
-              {riskDisplay}
-            </span>
-            <span
-              className="text-text-secondary font-medium shrink-0"
-              style={{ fontSize: TOKEN.subSize, lineHeight: 1 }}
-            >
-              Risk
-            </span>
+          <div
+            className="text-text-secondary text-center truncate w-full"
+            style={{ fontSize: TOKEN.subSize, lineHeight: 1.15 }}
+          >
+            {measureCaption}
           </div>
-        </div>
-
-        {/* Units caption — fixed bottom */}
-        <div
-          className="text-text-secondary text-center truncate"
-          style={{ fontSize: TOKEN.subSize, flexShrink: 0 }}
-        >
-          {measureCaption}
         </div>
       </div>
     );
@@ -238,47 +279,51 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
   const pctSign   = (kpi.pctChange ?? 0) >= 0 ? '+' : '';
   const formattedDeltaText = `vs ${compare.b}: ${deltaSign}${formattedDelta} (${pctSign}${(kpi.pctChange ?? 0).toFixed(1)}%)`;
 
+  const displayLabel =
+    kpi.key === 'growth_prev'
+      ? labels.kpi.growthPrevByGrain[timeGrain] || labels.kpi.growthPrev
+      : kpi.label;
+
   return (
     <div className={TOKEN.cardBase} style={TOKEN.cardStyle}>
-      {/* Title — fixed 2-line height */}
-      <TitleBlock label={kpi.label} tooltip={<TooltipIcon text={tooltipText} />} />
+      {/* Title — fixed single-line height */}
+      <TitleBlock label={displayLabel} tooltip={<TooltipIcon text={tooltipText} />} />
 
-      {/* Value — takes remaining space, vertically centered */}
-      <div className="flex-1 flex items-center justify-center min-h-0">
+      {/* Value + caption close together, vertically centered in remaining space */}
+      <div className="flex-1 flex flex-col items-center justify-center min-h-0 gap-0.5">
         <div
-          className={`flex items-center justify-center gap-1 font-bold tracking-tight tabular-nums ${signStyle.text}`}
-          style={{ fontSize: TOKEN.valSize }}
+          className={`flex items-center justify-center gap-1 font-bold tracking-tight tabular-nums max-w-full ${signStyle.text}`}
+          style={{ fontSize: TOKEN.valSize, lineHeight: 1.1 }}
           title={formattedValue}
         >
           {showIcon && (
             <TrendIcon
-              className="w-4 h-4 shrink-0"
+              className="w-3.5 h-3.5 shrink-0"
               aria-label={kpi.value! > 0 ? 'positive' : 'negative'}
             />
           )}
-          {formattedValue}
+          <span className="truncate">{formattedValue}</span>
         </div>
-      </div>
 
-      {/* Bottom caption — fixed bottom */}
-      {isCompareMode ? (
-        <div
-          className={`font-semibold text-center truncate tabular-nums ${
-            kpi.delta! >= 0 ? 'text-positive' : 'text-negative'
-          }`}
-          style={{ fontSize: TOKEN.subSize, flexShrink: 0 }}
-          title={formattedDeltaText}
-        >
-          {formattedDeltaText}
-        </div>
-      ) : (
-        <div
-          className="text-text-secondary text-center truncate"
-          style={{ fontSize: TOKEN.subSize, flexShrink: 0 }}
-        >
-          {bottomCaption}
-        </div>
-      )}
+        {isCompareMode ? (
+          <div
+            className={`font-semibold text-center truncate tabular-nums w-full ${
+              kpi.delta! >= 0 ? 'text-positive' : 'text-negative'
+            }`}
+            style={{ fontSize: TOKEN.subSize, lineHeight: 1.15 }}
+            title={formattedDeltaText}
+          >
+            {formattedDeltaText}
+          </div>
+        ) : (
+          <div
+            className="text-text-secondary text-center truncate w-full"
+            style={{ fontSize: TOKEN.subSize, lineHeight: 1.15 }}
+          >
+            {bottomCaption}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

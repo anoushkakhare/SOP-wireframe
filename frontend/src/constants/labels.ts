@@ -92,6 +92,13 @@ export const labels = {
     risk:              'Risk',
     opportunity:       'Opportunity',
     opportunityRisk:   'Opportunity & Risk',
+    growthPrev:        'MoM growth',
+    growthPrevByGrain: {
+      week:    'WoW growth',
+      month:   'MoM growth',
+      quarter: 'QoQ growth',
+      year:    'YoY growth',
+    } as Record<string, string>,
     fyGrowth:          'FY growth',
     ytdGrowth:         'YTD growth',
     ytgGrowth:         'YTG growth',

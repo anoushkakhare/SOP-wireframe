@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
-import { KpiCard } from './KpiCard';
+import { KpiCard, KPI_CARD_H } from './KpiCard';
 import { SelectionDetailsModal } from './SelectionDetailsModal';
 import { KpiItem, HierarchyNode } from '../../types';
 import { labels } from '../../constants/labels';
@@ -14,8 +14,8 @@ import { HierarchyNetwork } from '../hierarchy/HierarchyNetwork';
 import { PresetsMenu } from '../presets/PresetsMenu';
 
 /** Responsive grid for KPI number cards.
- *  ≥1200px : fixed grid, all N columns equal width, fills full row.
- *  <1200px : horizontal-scroll row, each card min 160px.
+ *  ≥1280px viewport (≥1080px container): fixed grid, all N columns equal width, fills full row.
+ *  <1280px : horizontal-scroll row, each card min 160px.
  */
 const KpiGrid: React.FC<{ kpis: KpiItem[] }> = ({ kpis }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -26,26 +26,36 @@ const KpiGrid: React.FC<{ kpis: KpiItem[] }> = ({ kpis }) => {
   useEffect(() => {
     const el = ref.current?.parentElement ?? window as unknown as Element;
     const obs = new ResizeObserver(([entry]) => {
-      setWide((entry?.contentRect?.width ?? window.innerWidth) >= 1200);
+      const w = entry?.contentRect?.width;
+      setWide(w ? w >= 1080 : window.innerWidth >= 1200);
     });
     obs.observe(el as Element);
     return () => obs.disconnect();
   }, []);
 
-  const n = kpis.length || 1;
+  const isOppRisk = (kpi: KpiItem) =>
+    kpi.key === 'opportunity_risk' ||
+    (kpi.opportunityValue !== undefined && kpi.riskValue !== undefined);
+
+  const wideColumns = kpis
+    .map((k) => (isOppRisk(k) ? 'minmax(0, 1.6fr)' : 'minmax(0, 1fr)'))
+    .join(' ');
+
+  const narrowColumns = kpis
+    .map((k) => (isOppRisk(k) ? 'minmax(240px, 1.6fr)' : 'minmax(150px, 1fr)'))
+    .join(' ');
 
   const gridStyle: React.CSSProperties = wide
     ? {
       display: 'grid',
-      gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
-      gap: '12px',
+      gridTemplateColumns: wideColumns || 'minmax(0, 1fr)',
+      gap: '8px',
       width: '100%',
     }
     : {
       display: 'grid',
-      gridAutoFlow: 'column',
-      gridAutoColumns: 'minmax(160px, 1fr)',
-      gap: '12px',
+      gridTemplateColumns: narrowColumns || 'minmax(150px, 1fr)',
+      gap: '8px',
       overflowX: 'auto',
       width: '100%',
       paddingBottom: '4px',
@@ -285,20 +295,19 @@ export const KpiNumbersRow: React.FC<KpiNumbersRowProps> = ({
           className="w-full pb-1 no-scrollbar"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(8, minmax(160px, 1fr))',
-            gap: '12px',
-            overflowX: 'auto',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr) repeat(4, minmax(0, 1fr))',
+            gap: '8px',
           }}
         >
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
-              className="bg-surface border border-border rounded-card p-2.5 flex flex-col justify-between animate-pulse"
-              style={{ height: '120px', boxSizing: 'border-box' }}
+              className="bg-surface border border-border rounded-card px-2.5 py-1.5 flex flex-col justify-between animate-pulse"
+              style={{ height: `${KPI_CARD_H}px`, boxSizing: 'border-box' }}
             >
-              <div className="h-3 bg-primary-100 rounded w-2/3" />
-              <div className="h-6 bg-primary-100 rounded w-4/5 mx-auto" />
-              <div className="h-2.5 bg-primary-50 rounded w-1/2 mx-auto" />
+              <div className="h-2.5 bg-primary-100 rounded w-2/3" />
+              <div className="h-5 bg-primary-100 rounded w-4/5 mx-auto" />
+              <div className="h-2 bg-primary-50 rounded w-1/2 mx-auto" />
             </div>
           ))}
         </div>
