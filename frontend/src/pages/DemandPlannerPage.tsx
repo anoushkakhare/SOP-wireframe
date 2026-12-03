@@ -336,14 +336,36 @@ export const DemandPlannerPage: React.FC = () => {
 
   const { charts: cl } = labels;
   const levelLabel = LEVEL_MAP[productLevel]?.label || 'Brand';
-  const [barChartMode, setBarChartMode] = React.useState<'buildup' | 'byLevel'>('buildup');
-  const stackedBarTitle = barChartMode === 'buildup' ? 'Forecast build-up' : `Forecast by ${levelLabel} and APG`;
+  const isCompareActive = compare.on && Boolean(compare.b);
+  const [barChartMode, setBarChartMode] = React.useState<'buildup' | 'byLevel'>(() =>
+    isCompareActive ? 'byLevel' : 'buildup',
+  );
+  const prevCompareActiveRef = React.useRef<boolean>(isCompareActive);
+  const prevBarChartModeRef = React.useRef<'buildup' | 'byLevel' | null>(
+    isCompareActive ? 'buildup' : null,
+  );
+
+  React.useEffect(() => {
+    const wasCompareActive = prevCompareActiveRef.current;
+    if (!wasCompareActive && isCompareActive) {
+      prevBarChartModeRef.current = barChartMode;
+      setBarChartMode('byLevel');
+    } else if (wasCompareActive && !isCompareActive) {
+      setBarChartMode(prevBarChartModeRef.current ?? 'buildup');
+      prevBarChartModeRef.current = null;
+    }
+    prevCompareActiveRef.current = isCompareActive;
+  }, [isCompareActive, barChartMode]);
+
+  const effectiveBarChartMode = isCompareActive ? 'byLevel' : barChartMode;
+  const stackedBarTitle =
+    effectiveBarChartMode === 'buildup' ? cl.forecastBuildup : cl.forecastBy(levelLabel);
   const { totalText: totalRangeText } = formatAppliedRange(
     appliedFilters.startDate,
     appliedFilters.endDate,
     timeGrain,
   );
-  const stackedBarSubtitle = barChartMode === 'byLevel' ? totalRangeText : undefined;
+  const stackedBarSubtitle = effectiveBarChartMode === 'byLevel' ? totalRangeText : undefined;
   const buildupVisibility = useBuildupVisibility(chartData.buildup.data);
 
   // Map numeric level to legacy 'brand'|'product' for chart components
@@ -358,7 +380,7 @@ export const DemandPlannerPage: React.FC = () => {
       onUp={handleDrillUp}
       onToggleDown={() => setBarDrillOn((v) => !v)}
       drillHistoryEmpty={drillHistory.length === 0}
-      disabled={barChartMode === 'buildup'}
+      disabled={effectiveBarChartMode === 'buildup'}
       disabledTooltip={`Drill is available in the By ${levelLabel} view`}
     />
   );
@@ -367,33 +389,39 @@ export const DemandPlannerPage: React.FC = () => {
     <div className="flex items-center gap-1.5">
       <div
         role="group"
-        aria-label="Bar chart view"
+        aria-label={cl.barChartViewAria}
         className="inline-flex items-center rounded-card border border-border bg-primary-50/40 p-0.5 text-[11px]"
       >
         <button
           type="button"
-          onClick={() => setBarChartMode('buildup')}
-          className={`px-2 py-0.5 rounded-[4px] font-medium transition-colors cursor-pointer ${
-            barChartMode === 'buildup'
-              ? 'bg-surface text-primary-700 shadow-sm border border-border/60'
-              : 'text-text-secondary hover:text-text-primary'
+          disabled={isCompareActive}
+          title={isCompareActive ? cl.buildupDisabledInCompare : undefined}
+          onClick={() => {
+            if (!isCompareActive) setBarChartMode('buildup');
+          }}
+          className={`px-2 py-0.5 rounded-[4px] font-medium transition-colors ${
+            isCompareActive
+              ? 'opacity-40 cursor-not-allowed text-text-secondary'
+              : effectiveBarChartMode === 'buildup'
+                ? 'bg-surface text-primary-700 shadow-sm border border-border/60 cursor-pointer'
+                : 'text-text-secondary hover:text-text-primary cursor-pointer'
           }`}
         >
-          Build-up
+          {cl.buildupToggle}
         </button>
         <button
           type="button"
           onClick={() => setBarChartMode('byLevel')}
           className={`px-2 py-0.5 rounded-[4px] font-medium transition-colors cursor-pointer ${
-            barChartMode === 'byLevel'
+            effectiveBarChartMode === 'byLevel'
               ? 'bg-surface text-primary-700 shadow-sm border border-border/60'
               : 'text-text-secondary hover:text-text-primary'
           }`}
         >
-          {`By ${levelLabel} and APG`}
+          {cl.byLevelToggle(levelLabel)}
         </button>
       </div>
-      {barChartMode === 'buildup' && includeSeriesPopover && (
+      {effectiveBarChartMode === 'buildup' && includeSeriesPopover && (
         <BuildupSeriesPopover data={chartData.buildup.data} visibility={buildupVisibility} />
       )}
       {drillToolbar}
@@ -559,7 +587,7 @@ export const DemandPlannerPage: React.FC = () => {
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
               >
-                {barChartMode === 'buildup' ? (
+                {effectiveBarChartMode === 'buildup' ? (
                   <BuildupChart
                     data={chartData.buildup.data}
                     isLoading={chartData.buildup.isLoading}
@@ -644,7 +672,7 @@ export const DemandPlannerPage: React.FC = () => {
             </ChartCard>
 
             <ChartCard title={stackedBarTitle} subtitle={stackedBarSubtitle} onToggleFullscreen={() => openFullscreen('chart-stacked')} headerAction={renderBarHeaderAction(true)}>
-              {barChartMode === 'buildup' ? (
+              {effectiveBarChartMode === 'buildup' ? (
                 <BuildupChart
                   data={chartData.buildup.data}
                   isLoading={chartData.buildup.isLoading}

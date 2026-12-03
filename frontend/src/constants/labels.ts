@@ -115,9 +115,14 @@ export const labels = {
   // ─── Charts ───────────────────────────────────────────────────────────
   charts: {
     forecastTrend:        'Forecast trend',
+    forecastBuildup:      'Forecast build-up',
     /** Dynamic: "Forecast by Brand and APG" */
     forecastBy:  (level: string) =>
       `Forecast by ${level} and APG`,
+    barChartViewAria:     'Bar chart view',
+    buildupToggle:        'Build-up',
+    byLevelToggle:        (level: string) => `By ${level} and APG`,
+    buildupDisabledInCompare: "Build-up isn't available in Compare mode",
     forecastBridge:       'Forecast bridge',
     productMix:           'Product mix',
 
