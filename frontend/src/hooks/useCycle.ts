@@ -50,6 +50,8 @@ export function useCycle() {
     onSuccess: (data) => {
       queryClient.setQueryData(['data-review-readiness'], data);
       queryClient.invalidateQueries({ queryKey: ['data-review-readiness'] });
+      queryClient.invalidateQueries({ queryKey: ['data-review-pipeline'] });
+      queryClient.invalidateQueries({ queryKey: ['data-review-validation'] });
       invalidate();
     },
   });

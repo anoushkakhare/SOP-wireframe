@@ -411,6 +411,9 @@ export interface DataReviewHistoryItem {
   source: string;
 }
 
+import type { StepId, StepStatus, StepStatusValue } from '../shared/readiness';
+export type { StepId, StepStatus, StepStatusValue };
+
 export interface ReadinessCheckItem {
   id: string;
   label: string;
@@ -423,6 +426,7 @@ export interface ReadinessCheckItem {
 export interface DataReviewReadinessResponse {
   totalSteps: number;
   completedSteps: number;
+  steps: StepStatus[];
   signedOff: boolean;
   signoff: {
     signedBy: string;

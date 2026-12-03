@@ -1,5 +1,6 @@
 import { request } from './apiClient';
 import { CycleActionName, CycleState, DataReviewReadinessResponse } from '../types';
+import { getCompletedStepsCount, getStepStatuses } from '@shared/readiness';
 
 export const cycleService = {
   getState(): Promise<CycleState> {
@@ -40,9 +41,20 @@ export const cycleService = {
       });
     } catch (err) {
       if (import.meta.env.VITE_DEMO_MODE !== 'false') {
+        const steps = getStepStatuses({
+          feeds: [{ name: 'All feeds', status: 'loaded' }],
+          mappingGapsCount: 0,
+          nullValuesCount: 0,
+          missingItemsCount: 0,
+          innovationReviewed: true,
+          comboPacksReviewed: true,
+          signedOff: true,
+          signedBy: 'Demand Planner',
+        });
         return {
-          totalSteps: 6,
-          completedSteps: 6,
+          totalSteps: steps.length,
+          completedSteps: getCompletedStepsCount(steps),
+          steps,
           signedOff: true,
           signoff: {
             signedBy: 'Demand Planner',

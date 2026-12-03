@@ -75,6 +75,7 @@ export function useDataReviewMutations() {
     queryClient.invalidateQueries({ queryKey: ['data-review-validation'] });
     queryClient.invalidateQueries({ queryKey: ['data-review-innovations'] });
     queryClient.invalidateQueries({ queryKey: ['data-review-combos'] });
+    queryClient.invalidateQueries({ queryKey: ['cycle-state'] });
   };
 
   const loadFeedMutation = useMutation({
@@ -85,17 +86,26 @@ export function useDataReviewMutations() {
   const updateReadinessMutation = useMutation({
     mutationFn: (patch: { innovationReviewed?: boolean; comboPacksReviewed?: boolean }) =>
       dataReviewService.updateReadiness(patch),
-    onSuccess: () => invalidateAll(),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['data-review-readiness'], data);
+      invalidateAll();
+    },
   });
 
   const signoffMutation = useMutation({
     mutationFn: (data: SignoffRequest) => dataReviewService.signoff(data),
-    onSuccess: () => invalidateAll(),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['data-review-readiness'], data);
+      invalidateAll();
+    },
   });
 
   const reopenMutation = useMutation({
     mutationFn: () => dataReviewService.reopen(),
-    onSuccess: () => invalidateAll(),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['data-review-readiness'], data);
+      invalidateAll();
+    },
   });
 
   const fixMappingGapMutation = useMutation({

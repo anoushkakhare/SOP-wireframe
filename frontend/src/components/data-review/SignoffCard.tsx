@@ -48,9 +48,13 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
   const isSignedOff = readiness?.signedOff ?? false;
   const checklist = readiness?.checklist ?? [];
   const blockingItems = readiness?.blockingItems ?? [];
+  const prerequisiteSteps = (readiness?.steps ?? []).slice(0, 5);
+  const steps1to5Complete =
+    prerequisiteSteps.length === 5 && prerequisiteSteps.every((s) => s.status === 'complete');
 
-  // All 5 checklist items must be ticked/checked
-  const isAllTicked = checklist.length > 0 && checklist.every(item => item.checked);
+  // All prerequisite steps (1-5) and checklist items must be complete
+  const isAllTicked =
+    steps1to5Complete && checklist.length > 0 && checklist.every((item) => item.checked);
 
   const handleToggleManualCheck = async (itemId: string, currentVal: boolean) => {
     if (isSignedOff) return; // Locked when signed off

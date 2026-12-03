@@ -55,14 +55,10 @@ export const CycleControlsPanel: React.FC = () => {
   const [isAuditOpen, setIsAuditOpen] = useState(true);
 
   const status = cycle?.status ?? 'open';
-  const totalSteps = DATA_REVIEW_TOTAL_STEPS;
-  const rawCompleted = readiness?.completedSteps ?? 0;
-  const rawTotal = readiness?.totalSteps ?? totalSteps;
-  const isSignedOff = readiness?.signedOff ?? false;
-  const completedSteps = isSignedOff
-    ? totalSteps
-    : Math.min(totalSteps, Math.max(0, Math.round((rawCompleted / Math.max(1, rawTotal)) * totalSteps)));
-  const isReadinessComplete = isSignedOff && completedSteps >= totalSteps;
+  const steps = readiness?.steps ?? [];
+  const totalSteps = steps.length || DATA_REVIEW_TOTAL_STEPS;
+  const completedSteps = steps.filter((s) => s.status === 'complete').length;
+  const isReadinessComplete = totalSteps > 0 && completedSteps === totalSteps;
 
   const isMutating = isFreezing || isUnfreezing || isLocking;
 

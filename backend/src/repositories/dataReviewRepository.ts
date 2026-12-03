@@ -1,5 +1,6 @@
 import dataReviewRaw from '../data/dataReview.json';
 import masterDataRaw from '../data/masterData.json';
+import { getCompletedStepsCount, getStepStatuses } from '../shared/readiness';
 import {
   ComboPack,
   ComboPackComponent,
@@ -391,9 +392,19 @@ export class DataReviewRepository {
   updateReadiness(patch: { innovationReviewed?: boolean; comboPacksReviewed?: boolean }) {
     if (typeof patch.innovationReviewed === 'boolean') {
       this.manualChecks.innovationReviewed = patch.innovationReviewed;
+      if (!patch.innovationReviewed) {
+        this.signoffState.signedOff = false;
+        this.signoffState.signedBy = null;
+        this.signoffState.signedAt = null;
+      }
     }
     if (typeof patch.comboPacksReviewed === 'boolean') {
       this.manualChecks.comboPacksReviewed = patch.comboPacksReviewed;
+      if (!patch.comboPacksReviewed) {
+        this.signoffState.signedOff = false;
+        this.signoffState.signedBy = null;
+        this.signoffState.signedAt = null;
+      }
     }
   }
 
@@ -404,13 +415,20 @@ export class DataReviewRepository {
 
     const mappingGapsCount = this.validationData.mappingGaps.count;
     const nullValuesCount = this.validationData.nullValues.count;
+    const missingItemsCount = this.validationData.missingItems.count;
 
-    // 7 steps: 5 feeds + 2 manual reviews
-    const manualDoneCount =
-      (this.manualChecks.innovationReviewed ? 1 : 0) +
-      (this.manualChecks.comboPacksReviewed ? 1 : 0);
-    const completedSteps = loadedFeedsCount + manualDoneCount;
-    const totalSteps = 7;
+    const steps = getStepStatuses({
+      feeds: this.feeds,
+      mappingGapsCount,
+      nullValuesCount,
+      missingItemsCount,
+      innovationReviewed: this.manualChecks.innovationReviewed,
+      comboPacksReviewed: this.manualChecks.comboPacksReviewed,
+      signedOff: this.signoffState.signedOff,
+      signedBy: this.signoffState.signedBy,
+    });
+    const totalSteps = steps.length;
+    const completedSteps = getCompletedStepsCount(steps);
 
     const blockingItems: string[] = [];
     if (!allFeedsLoaded) {
@@ -423,6 +441,9 @@ export class DataReviewRepository {
     }
     if (nullValuesCount > 0) {
       blockingItems.push(`${nullValuesCount} null values pending replacement`);
+    }
+    if (missingItemsCount > 0) {
+      blockingItems.push(`${missingItemsCount} missing feed items pending resolution`);
     }
     if (!this.manualChecks.innovationReviewed) {
       blockingItems.push('Innovation review pending');
@@ -463,6 +484,16 @@ export class DataReviewRepository {
           : `${nullValuesCount} null critical values require replacement`,
       },
       {
+        id: 'missing_items',
+        label: missingItemsCount === 0 ? '0 missing items' : `${missingItemsCount} missing items`,
+        status: missingItemsCount === 0 ? 'passed' : 'failed',
+        checked: missingItemsCount === 0,
+        isManual: false,
+        details: missingItemsCount === 0
+          ? '0 missing feed exceptions detected'
+          : `${missingItemsCount} feed exceptions require re-run or resolution`,
+      },
+      {
         id: 'innovation_reviewed',
         label: 'Innovation reviewed',
         status: this.manualChecks.innovationReviewed ? 'passed' : 'pending',
@@ -483,6 +514,7 @@ export class DataReviewRepository {
     return {
       totalSteps,
       completedSteps,
+      steps,
       signedOff: this.signoffState.signedOff,
       signoff: this.signoffState.signedOff
         ? {
@@ -734,6 +766,10 @@ export class DataReviewRepository {
     }
     this.fixAllMappingGaps();
     this.fixAllNullValues('mean');
+    this.validationData.missingItems.rows.forEach(r => {
+      r.fixed = true;
+    });
+    this.validationData.missingItems.count = 0;
     this.manualChecks.innovationReviewed = true;
     this.manualChecks.comboPacksReviewed = true;
     return this.signoff({}, defaultUserName);

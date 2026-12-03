@@ -8,18 +8,12 @@ export const ReadinessChip: React.FC = () => {
   const navigate = useNavigate();
   const { data: readiness } = useDataReviewReadiness();
 
+  const steps = readiness?.steps ?? [];
+  const totalSteps = steps.length || DATA_REVIEW_TOTAL_STEPS;
+  const completedSteps = steps.filter((s) => s.status === 'complete').length;
   const isSignedOff = readiness?.signedOff ?? false;
-  const rawCompleted = readiness?.completedSteps ?? 3;
-  const rawTotal = readiness?.totalSteps ?? 7;
-
-  // Scale or derive completed steps against DATA_REVIEW_TOTAL_STEPS (6) so it cannot drift
-  const totalSteps = DATA_REVIEW_TOTAL_STEPS;
-  const progressRatio = rawTotal > 0 ? Math.min(1, Math.max(0, rawCompleted / rawTotal)) : 0;
-  const completedSteps = isSignedOff
-    ? totalSteps
-    : Math.min(totalSteps, Math.max(0, Math.round(progressRatio * totalSteps)));
   const percentage = Math.round((completedSteps / totalSteps) * 100);
-  const isComplete = isSignedOff || completedSteps >= totalSteps;
+  const isComplete = totalSteps > 0 && completedSteps === totalSteps;
 
   const l = labels.header.readiness;
   const tooltipText = l.tooltip(completedSteps, totalSteps);

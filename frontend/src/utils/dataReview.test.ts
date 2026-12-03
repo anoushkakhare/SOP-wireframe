@@ -1,49 +1,77 @@
 import { describe, it, expect } from 'vitest';
+import { getCompletedStepsCount, getStepStatuses } from '@shared/readiness';
 
 describe('Data Review Readiness Logic', () => {
-  it('correctly calculates completed steps from loaded feeds and manual checks', () => {
-    const feeds = [
-      { id: '1', name: 'Product master', status: 'loaded' },
-      { id: '2', name: 'Customer master', status: 'loaded' },
-      { id: '3', name: 'Price master', status: 'loaded' },
-      { id: '4', name: 'Actuals (SAP/BW)', status: 'delayed' },
-      { id: '5', name: 'Forecast & Planning', status: 'pending' },
-    ];
-    const manualChecks = {
+  it('computes 6 step statuses and transitions complete/undo accurately', () => {
+    const baseState = {
+      feeds: [
+        { id: '1', name: 'Product master', status: 'loaded' as const },
+        { id: '2', name: 'Customer master', status: 'loaded' as const },
+        { id: '3', name: 'Price master', status: 'loaded' as const },
+        { id: '4', name: 'Actuals (SAP/BW)', status: 'loaded' as const },
+        { id: '5', name: 'Forecast & Planning', status: 'loaded' as const },
+      ],
+      mappingGapsCount: 0,
+      nullValuesCount: 0,
+      missingItemsCount: 0,
       innovationReviewed: false,
       comboPacksReviewed: false,
+      signedOff: false,
     };
 
-    const loadedCount = feeds.filter(f => f.status === 'loaded').length;
-    const manualCount = (manualChecks.innovationReviewed ? 1 : 0) + (manualChecks.comboPacksReviewed ? 1 : 0);
-    const totalSteps = 7;
-    const completedSteps = loadedCount + manualCount;
+    // 3/6: pipeline, review, validation complete
+    let steps = getStepStatuses(baseState);
+    expect(steps).toHaveLength(6);
+    expect(getCompletedStepsCount(steps)).toBe(3);
+    expect(steps.find(s => s.id === 'signoff')?.status).toBe('blocked');
 
-    expect(loadedCount).toBe(3);
-    expect(totalSteps).toBe(7);
-    expect(completedSteps).toBe(3);
-  });
+    // 4/6: tick Innovation
+    steps = getStepStatuses({ ...baseState, innovationReviewed: true });
+    expect(getCompletedStepsCount(steps)).toBe(4);
+    expect(steps.find(s => s.id === 'innovation')?.status).toBe('complete');
 
-  it('calculates 7/7 steps when all feeds loaded and manual ticks checked', () => {
-    const feeds = [
-      { id: '1', name: 'Product master', status: 'loaded' },
-      { id: '2', name: 'Customer master', status: 'loaded' },
-      { id: '3', name: 'Price master', status: 'loaded' },
-      { id: '4', name: 'Actuals (SAP/BW)', status: 'loaded' },
-      { id: '5', name: 'Forecast & Planning', status: 'loaded' },
-    ];
-    const manualChecks = {
+    // 5/6: tick Special packs
+    steps = getStepStatuses({ ...baseState, innovationReviewed: true, comboPacksReviewed: true });
+    expect(getCompletedStepsCount(steps)).toBe(5);
+    expect(steps.find(s => s.id === 'packs')?.status).toBe('complete');
+    expect(steps.find(s => s.id === 'signoff')?.status).toBe('partial');
+
+    // 6/6: sign off
+    steps = getStepStatuses({
+      ...baseState,
       innovationReviewed: true,
       comboPacksReviewed: true,
-    };
+      signedOff: true,
+      signedBy: 'Planner',
+    });
+    expect(getCompletedStepsCount(steps)).toBe(6);
+    expect(steps.find(s => s.id === 'signoff')?.status).toBe('complete');
 
-    const loadedCount = feeds.filter(f => f.status === 'loaded').length;
-    const manualCount = (manualChecks.innovationReviewed ? 1 : 0) + (manualChecks.comboPacksReviewed ? 1 : 0);
-    const totalSteps = 7;
-    const completedSteps = loadedCount + manualCount;
+    // Undo Special packs -> 4/6 (and signoff blocked)
+    steps = getStepStatuses({
+      ...baseState,
+      innovationReviewed: true,
+      comboPacksReviewed: false,
+      signedOff: false,
+    });
+    expect(getCompletedStepsCount(steps)).toBe(4);
+    expect(steps.find(s => s.id === 'packs')?.status).toBe('partial');
+    expect(steps.find(s => s.id === 'signoff')?.status).toBe('blocked');
+  });
 
-    expect(completedSteps).toBe(7);
-    expect(completedSteps).toBe(totalSteps);
+  it('marks validation partial when missingItemsCount > 0', () => {
+    const steps = getStepStatuses({
+      feeds: [{ name: 'All', status: 'loaded' }],
+      mappingGapsCount: 0,
+      nullValuesCount: 0,
+      missingItemsCount: 2,
+      innovationReviewed: true,
+      comboPacksReviewed: true,
+      signedOff: false,
+    });
+    expect(steps.find(s => s.id === 'validation')?.status).toBe('partial');
+    expect(steps.find(s => s.id === 'signoff')?.status).toBe('blocked');
+    expect(getCompletedStepsCount(steps)).toBe(4);
   });
 
   it('determines calendar chip status colors according to specification', () => {

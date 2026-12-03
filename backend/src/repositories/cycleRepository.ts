@@ -39,7 +39,8 @@ export class CycleRepository {
 
     const readiness = dataReviewRepository.getReadiness();
     const isReady =
-      readiness.completedSteps >= readiness.totalSteps &&
+      readiness.steps.length === 6 &&
+      readiness.steps.every(s => s.status === 'complete') &&
       readiness.blockingItems.length === 0 &&
       readiness.signedOff;
 
