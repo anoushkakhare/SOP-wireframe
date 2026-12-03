@@ -48,6 +48,7 @@ export const labels = {
     },
 
     readiness: {
+      fraction: (completed: number, total: number) => `${completed}/${total}`,
       tooltip: (completed: number, total: number) =>
         `Data readiness: ${completed}/${total} steps`,
       ariaLabel: (completed: number, total: number, percentage: number, signedOff: boolean) =>

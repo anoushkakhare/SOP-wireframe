@@ -184,3 +184,91 @@ export function computeXAxisLayout(
   };
 }
 
+/**
+ * Wraps a label onto up to `maxLines` horizontal lines within `maxWidth`,
+ * breaking long words if needed and appending an ellipsis after `maxLines`.
+ */
+export function wrapAndTruncateToLines(
+  label: string,
+  maxWidth: number,
+  maxLines = 3
+): string[] {
+  const trimmed = label.trim();
+  if (!trimmed) return [''];
+  if (measureLabelWidth(trimmed) <= maxWidth) return [trimmed];
+
+  const lines: string[] = [];
+  const tokens = trimmed.split(/\s+/);
+  let i = 0;
+
+  while (i < tokens.length && lines.length < maxLines) {
+    const isLastLine = lines.length === maxLines - 1;
+    if (isLastLine) {
+      lines.push(truncateToWidth(tokens.slice(i).join(' '), maxWidth));
+      i = tokens.length;
+      break;
+    }
+
+    const word = tokens[i];
+    if (measureLabelWidth(word) > maxWidth) {
+      let lo = 1;
+      let hi = word.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (measureLabelWidth(word.slice(0, mid)) <= maxWidth) lo = mid;
+        else hi = mid - 1;
+      }
+      lines.push(word.slice(0, lo));
+      tokens[i] = word.slice(lo);
+      if (!tokens[i]) i++;
+      continue;
+    }
+
+    let current = word;
+    i++;
+    while (i < tokens.length && measureLabelWidth(`${current} ${tokens[i]}`) <= maxWidth) {
+      current = `${current} ${tokens[i]}`;
+      i++;
+    }
+    lines.push(current);
+  }
+
+  return lines.length > 0 ? lines : [truncateToWidth(trimmed, maxWidth)];
+}
+
+/**
+ * Computes horizontal-only, up-to-3-line wrapped X-axis layout for fullscreen bar charts,
+ * enabling horizontal scrolling whenever categories exceed the container width.
+ */
+export function computeFullscreenBarXAxisLayout(
+  labels: string[],
+  containerWidth: number,
+  minCategoryWidth: number
+): XAxisLayout {
+  const count = Math.max(1, labels.length);
+  const needsScroll = containerWidth > 0
+    ? labels.length * minCategoryWidth > containerWidth
+    : labels.length * minCategoryWidth > 900;
+  const minPlotWidth = needsScroll ? labels.length * minCategoryWidth : 0;
+  const effectiveWidth = Math.max(containerWidth || count * minCategoryWidth, minPlotWidth);
+  const slotWidth = Math.max(1, effectiveWidth - 65) / count;
+  const maxLineWidth = Math.max(24, slotWidth - 8);
+
+  const wrappedMap = new Map<string, string[]>();
+  let maxLines = 1;
+  for (const lbl of labels) {
+    const wrapped = wrapAndTruncateToLines(lbl, maxLineWidth, 3);
+    if (wrapped.length > maxLines) maxLines = wrapped.length;
+    wrappedMap.set(lbl, wrapped);
+  }
+
+  return {
+    needsScroll,
+    minPlotWidth,
+    rotate: false,
+    xAxisHeight: 10 + maxLines * 13,
+    bottomMargin: 4,
+    wrappedMap,
+  };
+}
+

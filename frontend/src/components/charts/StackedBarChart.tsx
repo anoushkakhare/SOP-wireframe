@@ -23,7 +23,12 @@ import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
-import { computeXAxisLayout, computeDashboardXAxisLayout, XAxisLayout } from '../../utils/xAxisLabels';
+import {
+  computeFullscreenBarXAxisLayout,
+  computeDashboardXAxisLayout,
+  measureLabelWidth,
+  XAxisLayout,
+} from '../../utils/xAxisLabels';
 
 const AXIS_COLOR = '#5A6078';  // text-secondary
 const GRID_COLOR = '#E8EAF1';  // chart-grid
@@ -146,6 +151,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
   const [hoveredLabel, setHoveredLabel] = useState<AxisLabelHover | null>(null);
   const plotContainerRef = useRef<HTMLDivElement>(null);
   const [plotSize, setPlotSize] = useState({ width: 0, height: 0 });
+  const shownDeltaBoxesRef = useRef<Array<{ left: number; right: number; top: number; bottom: number }>>([]);
 
   useEffect(() => {
     const el = plotContainerRef.current;
@@ -167,7 +173,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
   const xAxisLayout = useMemo(
     () =>
       isFullscreen
-        ? computeXAxisLayout(categories, plotSize.width, isComparing ? 80 : 64)
+        ? computeFullscreenBarXAxisLayout(categories, plotSize.width, isComparing ? 110 : 80)
         : computeDashboardXAxisLayout(categories, plotSize.width, plotSize.height, isComparing ? 80 : 64),
     [categories, plotSize.width, plotSize.height, isComparing, isFullscreen]
   );
@@ -309,7 +315,12 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={chartData}
-              margin={{ top: 16, right: 15, left: 0, bottom: xAxisLayout.bottomMargin }}
+              margin={{
+                top: isFullscreen ? (isComparing ? 26 : 18) : 16,
+                right: 15,
+                left: 0,
+                bottom: xAxisLayout.bottomMargin,
+              }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
               <XAxis
@@ -445,7 +456,8 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
               />
               <Legend
                 verticalAlign="top"
-                align="right"
+                align="left"
+                height={24}
                 wrapperStyle={{ fontSize: '11px', paddingBottom: '4px' }}
                 formatter={(value) => <span className="text-text-secondary text-xs">{value}</span>}
               />
@@ -470,15 +482,32 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                       dataKey="delta"
                       position="top"
                       content={(props: any) => {
-                        const { x, y, width, value } = props;
+                        const { x, y, width, value, index } = props;
+                        if (index === 0) {
+                          shownDeltaBoxesRef.current = [];
+                        }
                         if (value === undefined || value === null) return null;
                         const isPos = value >= 0;
                         const formatted = `${isPos ? '+' : ''}${formatCompactNumber(value, { measure })}`;
+                        const cx = x + width / 2;
+                        const cy = y - 5;
+                        const textW = measureLabelWidth(formatted, '700 10px Inter, system-ui, sans-serif');
+                        const box = {
+                          left: cx - textW / 2 - 3,
+                          right: cx + textW / 2 + 3,
+                          top: cy - 11,
+                          bottom: cy + 2,
+                        };
+                        const collides = shownDeltaBoxesRef.current.some(
+                          (b) => !(box.right < b.left || box.left > b.right || box.bottom < b.top || box.top > b.bottom)
+                        );
+                        if (collides) return null;
+                        shownDeltaBoxesRef.current.push(box);
                         return (
                           <text
-                            x={x + width / 2}
-                            y={y - 5}
-                            fill={isPos ? '#16A34A' : '#DC2626'}
+                            x={cx}
+                            y={cy}
+                            fill={isPos ? 'var(--color-positive)' : 'var(--color-negative)'}
                             fontSize={10}
                             fontWeight={700}
                             textAnchor="middle"

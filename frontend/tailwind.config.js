@@ -35,6 +35,7 @@ export default {
           DEFAULT: 'var(--color-positive)',   // #1B7F55
           bg:      'var(--color-positive-bg)', // #E6F5EE
         },
+        'header-positive': 'var(--color-header-positive)',
         negative: {
           DEFAULT: 'var(--color-negative)',   // #C0392B
           bg:      'var(--color-negative-bg)', // #FCEBE9

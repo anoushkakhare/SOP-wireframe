@@ -49,9 +49,10 @@
     --color-text-disabled:  #9AA0B4;
 
     /* ── Semantic ───────────────────────────────────────────── */
-    --color-positive:    #1B7F55;
-    --color-positive-bg: #E6F5EE;
-    --color-negative:    #C0392B;
+    --color-positive:        #1B7F55;
+    --color-positive-bg:     #E6F5EE;
+    --color-header-positive: #4ADE80;
+    --color-negative:        #C0392B;
     --color-negative-bg: #FCEBE9;
     --color-warning:     #A66A00;
     --color-warning-bg:  #FFF3D6;

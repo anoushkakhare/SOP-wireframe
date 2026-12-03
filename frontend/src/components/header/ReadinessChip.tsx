@@ -1,6 +1,5 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check } from 'lucide-react';
 import { useDataReviewReadiness } from '../../hooks/useDataReview';
 import { DATA_REVIEW_TOTAL_STEPS } from '../../constants/dataReviewSections';
 import { labels } from '../../constants/labels';
@@ -22,12 +21,6 @@ export const ReadinessChip: React.FC = () => {
   const percentage = Math.round((completedSteps / totalSteps) * 100);
   const isComplete = isSignedOff || completedSteps >= totalSteps;
 
-  const size = 32;
-  const radius = 13;
-  const circumference = 2 * Math.PI * radius;
-  const fraction = totalSteps > 0 ? Math.min(1, Math.max(0, completedSteps / totalSteps)) : 0;
-  const dashOffset = circumference * (1 - fraction);
-
   const l = labels.header.readiness;
   const tooltipText = l.tooltip(completedSteps, totalSteps);
   const ariaLabel = l.ariaLabel(completedSteps, totalSteps, percentage, isSignedOff);
@@ -42,48 +35,35 @@ export const ReadinessChip: React.FC = () => {
         type="button"
         onClick={handleClick}
         aria-label={ariaLabel}
-        className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
-          isComplete
-            ? 'bg-positive-bg text-positive hover:bg-positive-bg/90'
-            : 'bg-warning-bg text-warning hover:bg-warning-bg/90'
-        }`}
+        className="flex items-center gap-1.5 px-1.5 py-1 rounded-full hover:bg-white/10 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
       >
-        <svg
-          width={size}
-          height={size}
-          viewBox={`0 0 ${size} ${size}`}
-          className="absolute inset-0 -rotate-90 pointer-events-none"
+        <span
           aria-hidden="true"
+          className={`w-[72px] h-[14px] rounded-full border p-[2px] flex items-center gap-[2px] ${
+            isComplete ? 'border-header-positive/80' : 'border-white/50'
+          }`}
         >
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity={0.22}
-            strokeWidth={3}
-          />
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={3}
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={dashOffset}
-          />
-        </svg>
-        <span className="relative z-10 flex items-center justify-center">
-          {isComplete ? (
-            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-          ) : (
-            <span className="text-[9px] font-bold leading-none tabular-nums">
-              {percentage}%
-            </span>
-          )}
+          {Array.from({ length: totalSteps }).map((_, idx) => {
+            const isFilled = idx < completedSteps;
+            const segmentColor = isComplete
+              ? 'bg-header-positive'
+              : isFilled
+                ? 'bg-white'
+                : 'bg-white/25';
+            return (
+              <span
+                key={idx}
+                className={`flex-1 h-full rounded-[2px] first:rounded-l-full last:rounded-r-full transition-colors ${segmentColor}`}
+              />
+            );
+          })}
+        </span>
+        <span
+          className={`text-[11px] font-bold leading-none tabular-nums ${
+            isComplete ? 'text-header-positive' : 'text-white'
+          }`}
+        >
+          {l.fraction(completedSteps, totalSteps)}
         </span>
       </button>
 
