@@ -17,6 +17,7 @@ import {
 import { useUiStore } from '../../store/uiStore';
 import { MappingGapRow, NullValueRow } from '../../types';
 import { BulkFixMenu } from './BulkFixMenu';
+import { ValidationExportMenu } from './ValidationExportMenu';
 import { ValidationTabKey } from '../../utils/bulkFixFile';
 import { ReadinessOverrideBanner } from './ReadinessOverrideBanner';
 
@@ -251,6 +252,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                     isBusy={isBulkFixPending}
                     onApplyBulkFix={handleApplyBulkFix}
                   />
+                  <ValidationExportMenu tab="mapping" validation={validation} />
                   {mappingGaps.count > 0 ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200">
                       <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse" />
@@ -389,6 +391,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                     isBusy={isBulkFixPending}
                     onApplyBulkFix={handleApplyBulkFix}
                   />
+                  <ValidationExportMenu tab="nulls" validation={validation} />
                   {nullValues.count > 0 ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
                       <span className="w-2 h-2 rounded-full bg-amber-600 animate-pulse" />
@@ -529,6 +532,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                     isBusy={isBulkFixPending}
                     onApplyBulkFix={handleApplyBulkFix}
                   />
+                  <ValidationExportMenu tab="missing" validation={validation} />
                   {missingItems.count > 0 ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 border border-purple-200">
                       <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse" />

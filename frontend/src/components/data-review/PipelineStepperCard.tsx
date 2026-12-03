@@ -11,14 +11,20 @@ import {
   ArrowRight,
   RefreshCw,
   History,
+  Download,
 } from 'lucide-react';
-import { DataReviewFeed } from '../../types';
+import { DataReviewFeed, DataReviewHistoryItem } from '../../types';
 import { useDataReviewMutations } from '../../hooks/useDataReview';
 import { getFeedDisplayName, openFeed } from '../../constants/feedConfig';
 import { ReadinessOverrideBanner } from './ReadinessOverrideBanner';
+import { useUiStore } from '../../store/uiStore';
+import { useExportContext } from '../../exports/useExportContext';
+import { exportPipelineExcel } from '../../exports/dataReviewExport';
+import { labels } from '../../constants/labels';
 
 interface PipelineStepperCardProps {
   feeds: DataReviewFeed[];
+  history?: DataReviewHistoryItem[];
   isLoading?: boolean;
   orderNumber?: number;
   isHistoryOpen?: boolean;
@@ -30,6 +36,7 @@ interface PipelineStepperCardProps {
 
 export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
   feeds,
+  history = [],
   isLoading,
   orderNumber = 1,
   isHistoryOpen = false,
@@ -51,6 +58,23 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
   };
   const { loadFeed, isLoadFeedPending } = useDataReviewMutations();
   const [loadingFeedId, setLoadingFeedId] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const { addToast } = useUiStore();
+  const ctx = useExportContext();
+
+  const handleExportPipeline = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const fileName = await exportPipelineExcel(feeds, history, ctx);
+      addToast(labels.exports.toasts.tableSuccess(fileName), 'success');
+    } catch {
+      addToast(labels.exports.toasts.error, 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const loadedCount = feeds.filter(f => f.status === 'loaded').length;
 
@@ -146,6 +170,15 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            disabled={isExporting || isLoading}
+            onClick={handleExportPipeline}
+            className="text-xs font-semibold text-gray-700 hover:text-gray-900 bg-white hover:bg-gray-50 border border-gray-300 rounded px-2.5 py-1 transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5 text-gray-500" />
+            {isExporting ? labels.exports.chartMenu.exporting : 'Export Excel'}
+          </button>
           {onToggleHistory && (
             <button
               type="button"

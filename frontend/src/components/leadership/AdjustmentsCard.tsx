@@ -1,12 +1,36 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, MessageSquare, Table2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  BarChart3,
+  ChevronDown,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  MessageSquare,
+  Presentation,
+  Table2,
+} from 'lucide-react';
 import { LeadershipAdjustment, LeadershipWaterfallResponse, WaterfallStep } from '../../types';
 import { labels } from '../../constants/labels';
 import { formatCompactNumber } from '../../utils/formatters';
 import { WaterfallChart } from '../charts/WaterfallChart';
 import { BuildupChart, BuildupSeriesPopover, useBuildupVisibility } from '../charts/BuildupChart';
 import { useChartData } from '../../hooks/useChartData';
+import { useKpis } from '../../hooks/useKpis';
+import { useCycle } from '../../hooks/useCycle';
+import { useComments } from '../../hooks/useComments';
+import { useDataReviewReadiness } from '../../hooks/useDataReview';
+import { useViewStore } from '../../store/viewStore';
+import { useUiStore } from '../../store/uiStore';
+import { useExportContext } from '../../exports/useExportContext';
+import {
+  CyclePackFormat,
+  exportAdjustmentsTableExcel,
+  exportCycleReviewPack,
+} from '../../exports/leadershipExport';
 
 type SortKey = 'createdAt' | 'plannerName' | 'name' | 'type' | 'scope' | 'deltaUnits' | 'status' | 'commentCount';
 
@@ -34,8 +58,42 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
   const [viewMode, setViewMode] = useState<'table' | 'graph'>('table');
   const [sortKey, setSortKey] = useState<SortKey>('createdAt');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const [isExportingPack, setIsExportingPack] = useState(false);
+  const [isExportingTable, setIsExportingTable] = useState(false);
+  const [isCapturingHiddenCharts, setIsCapturingHiddenCharts] = useState(false);
+
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+  const waterfallRef = useRef<HTMLDivElement>(null);
+  const buildupRef = useRef<HTMLDivElement>(null);
+  const hiddenWaterfallRef = useRef<HTMLDivElement>(null);
+  const hiddenBuildupRef = useRef<HTMLDivElement>(null);
+
   const chartData = useChartData();
   const buildupVisibility = useBuildupVisibility(chartData.buildup.data);
+  const { data: kpis = [] } = useKpis();
+  const { cycle } = useCycle();
+  const { threads } = useComments();
+  const { data: readiness } = useDataReviewReadiness();
+  const { measure } = useViewStore();
+  const { addToast } = useUiStore();
+  const ctx = useExportContext();
+
+  useEffect(() => {
+    if (!isExportMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!exportMenuRef.current?.contains(e.target as Node)) setIsExportMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsExportMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isExportMenuOpen]);
 
   const sortedAdjustments = useMemo(() => {
     const copy = [...adjustments];
@@ -108,6 +166,59 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
     return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' });
   };
 
+  const handleDownloadTableExcel = async () => {
+    if (isExportingTable) return;
+    setIsExportingTable(true);
+    try {
+      const fileName = await exportAdjustmentsTableExcel(sortedAdjustments, ctx);
+      addToast(labels.exports.toasts.tableSuccess(fileName), 'success');
+    } catch {
+      addToast(labels.exports.toasts.error, 'error');
+    } finally {
+      setIsExportingTable(false);
+    }
+  };
+
+  const handleExportPack = async (format: CyclePackFormat) => {
+    if (isExportingPack) return;
+    setIsExportMenuOpen(false);
+    setIsExportingPack(true);
+    try {
+      let wfEl = waterfallRef.current;
+      let buEl = buildupRef.current;
+      if (format !== 'xlsx' && viewMode === 'table') {
+        setIsCapturingHiddenCharts(true);
+        await new Promise((r) => setTimeout(r, 350));
+        wfEl = hiddenWaterfallRef.current;
+        buEl = hiddenBuildupRef.current;
+      }
+      const fileName = await exportCycleReviewPack({
+        format,
+        ctx,
+        cycle,
+        kpis,
+        measure,
+        adjustments: sortedAdjustments,
+        threads,
+        readiness,
+        charts: [
+          { title: l.waterfallTitle, containerEl: wfEl },
+          { title: l.buildupTitle, containerEl: buEl },
+        ],
+      });
+      if (format === 'xlsx') {
+        addToast(labels.exports.toasts.tableSuccess(fileName), 'success');
+      } else {
+        addToast(labels.exports.toasts.reportSuccess(fileName), 'success');
+      }
+    } catch {
+      addToast(labels.exports.toasts.error, 'error');
+    } finally {
+      setIsCapturingHiddenCharts(false);
+      setIsExportingPack(false);
+    }
+  };
+
   return (
     <section className="bg-surface border border-border rounded-card shadow-card p-4 sm:p-5 flex flex-col gap-4 flex-1 min-h-0">
       <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
@@ -116,11 +227,69 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
           <p className="text-xs text-text-secondary">{l.subtitle}</p>
         </div>
 
-        <div
-          role="group"
-          aria-label={l.title}
-          className="inline-flex rounded-card border border-border bg-bg-page p-0.5"
-        >
+        <div className="flex flex-wrap items-center gap-2">
+          {viewMode === 'table' && (
+            <button
+              type="button"
+              disabled={isExportingTable || isLoading}
+              onClick={handleDownloadTableExcel}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-card border border-border bg-surface text-xs font-semibold text-text-primary hover:bg-bg-page transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5 text-text-secondary" />
+              <span>{isExportingTable ? labels.exports.chartMenu.exporting : 'Download table (Excel)'}</span>
+            </button>
+          )}
+
+          <div ref={exportMenuRef} className="relative">
+            <button
+              type="button"
+              disabled={isExportingPack}
+              onClick={() => setIsExportMenuOpen((o) => !o)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-card border border-border bg-surface text-xs font-semibold text-text-primary hover:bg-bg-page transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5 text-text-secondary" />
+              <span>{isExportingPack ? labels.exports.chartMenu.exporting : 'Export'}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-text-secondary" />
+            </button>
+
+            {isExportMenuOpen && (
+              <div className="absolute right-0 mt-1.5 w-56 bg-surface border border-border rounded-card shadow-lg py-1 z-30">
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
+                  Cycle review pack
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleExportPack('xlsx')}
+                  className="w-full px-3 py-1.5 text-left text-xs text-text-primary hover:bg-bg-page flex items-center gap-2 cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                  Excel (.xlsx)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExportPack('pdf')}
+                  className="w-full px-3 py-1.5 text-left text-xs text-text-primary hover:bg-bg-page flex items-center gap-2 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5 text-red-600" />
+                  PDF (.pdf)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExportPack('pptx')}
+                  className="w-full px-3 py-1.5 text-left text-xs text-text-primary hover:bg-bg-page flex items-center gap-2 cursor-pointer"
+                >
+                  <Presentation className="w-3.5 h-3.5 text-amber-600" />
+                  PowerPoint (.pptx)
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div
+            role="group"
+            aria-label={l.title}
+            className="inline-flex rounded-card border border-border bg-bg-page p-0.5"
+          >
           <button
             type="button"
             onClick={() => setViewMode('table')}
@@ -145,6 +314,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
             <BarChart3 className="w-3.5 h-3.5" />
             {l.viewGraph}
           </button>
+          </div>
         </div>
       </div>
 
@@ -264,7 +434,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
               </h3>
               <span className="text-[11px] text-text-secondary">{l.clickHint}</span>
             </div>
-            <div className="flex-1 min-h-[240px] w-full">
+            <div ref={waterfallRef} className="flex-1 min-h-[240px] w-full">
               <WaterfallChart
                 data={waterfall?.steps}
                 isLoading={isWaterfallLoading}
@@ -282,7 +452,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
               </h3>
               <BuildupSeriesPopover data={chartData.buildup.data} visibility={buildupVisibility} />
             </div>
-            <div className="flex-1 min-h-[240px] w-full">
+            <div ref={buildupRef} className="flex-1 min-h-[240px] w-full">
               <BuildupChart
                 data={chartData.buildup.data}
                 isLoading={chartData.buildup.isLoading}
@@ -291,6 +461,39 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
                 onRetry={chartData.buildup.refetch}
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {isCapturingHiddenCharts && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            left: -10000,
+            top: 0,
+            width: 880,
+            height: 300,
+            pointerEvents: 'none',
+            opacity: 0,
+          }}
+        >
+          <div ref={hiddenWaterfallRef} style={{ width: 880, height: 300 }}>
+            <WaterfallChart
+              data={waterfall?.steps}
+              isLoading={isWaterfallLoading}
+              isError={isWaterfallError}
+              onRetry={onRetryWaterfall}
+            />
+          </div>
+          <div ref={hiddenBuildupRef} style={{ width: 880, height: 300 }}>
+            <BuildupChart
+              data={chartData.buildup.data}
+              isLoading={chartData.buildup.isLoading}
+              isError={chartData.buildup.isError}
+              visibility={buildupVisibility}
+              onRetry={chartData.buildup.refetch}
+            />
           </div>
         </div>
       )}

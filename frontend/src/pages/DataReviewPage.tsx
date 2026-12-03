@@ -214,6 +214,7 @@ export const DataReviewPage: React.FC = () => {
             {/* Section 1: Integration pipeline & schedule */}
             <PipelineStepperCard
               feeds={pipeline}
+              history={history}
               isLoading={isPipelineLoading}
               orderNumber={index}
               isHistoryOpen={isHistoryOpen}

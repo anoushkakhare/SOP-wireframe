@@ -10,10 +10,15 @@ import {
   Square,
   Lock,
   Unlock,
+  FileDown,
 } from 'lucide-react';
 import { DataReviewReadinessResponse, ReadinessOverrideCheckId } from '../../types';
 import { useAuthStore } from '../../store/authStore';
 import { useDataReviewMutations } from '../../hooks/useDataReview';
+import { useCycle } from '../../hooks/useCycle';
+import { useUiStore } from '../../store/uiStore';
+import { useExportContext } from '../../exports/useExportContext';
+import { exportReadinessReportPdf } from '../../exports/dataReviewExport';
 import { DATA_REVIEW_TOTAL_STEPS } from '../../constants/dataReviewSections';
 import { labels } from '../../constants/labels';
 import { ReadinessOverrideDialog } from './ReadinessOverrideDialog';
@@ -61,6 +66,24 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
     checkId: ReadinessOverrideCheckId;
     systemResult: string;
   } | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const { cycle } = useCycle();
+  const { addToast } = useUiStore();
+  const ctx = useExportContext();
+
+  const handleExportReadiness = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!readiness || isExporting) return;
+    setIsExporting(true);
+    try {
+      const fileName = await exportReadinessReportPdf(readiness, cycle?.auditLog || [], ctx);
+      addToast(labels.exports.toasts.reportSuccess(fileName), 'success');
+    } catch {
+      addToast(labels.exports.toasts.error, 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const isSignedOff = readiness?.signedOff ?? false;
   const checklist = readiness?.checklist ?? [];
@@ -143,6 +166,15 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            disabled={!readiness || isLoading || isExporting}
+            onClick={handleExportReadiness}
+            className="text-xs font-semibold text-gray-700 hover:text-gray-900 bg-white hover:bg-gray-50 border border-gray-300 rounded px-2.5 py-1 transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          >
+            <FileDown className="w-3.5 h-3.5 text-gray-500" />
+            {isExporting ? labels.exports.chartMenu.exporting : 'Export readiness report'}
+          </button>
           {isSignedOff ? (
             <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-300 flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
