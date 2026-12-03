@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { User, LayoutManifest, LoginResponse } from '../types';
+import { clearSavedRedirectState } from '../constants/routes';
 
 // ── Store version: bump this whenever the shape of persisted auth data changes.
 // On mismatch the stored token/user/layout are cleared so a fresh login is forced.
@@ -13,7 +14,7 @@ function loadPersistedAuth() {
     localStorage.removeItem('sop_token');
     localStorage.removeItem('sop_user');
     localStorage.removeItem('sop_layout');
-    localStorage.removeItem('unilever_last_page');
+    clearSavedRedirectState();
     localStorage.setItem(VERSION_KEY, String(STORE_VERSION));
     return { token: null, user: null, layoutManifest: null };
   }
@@ -61,7 +62,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     localStorage.removeItem('sop_token');
     localStorage.removeItem('sop_user');
     localStorage.removeItem('sop_layout');
-    localStorage.removeItem('unilever_last_page');
+    clearSavedRedirectState();
     try {
       sessionStorage.removeItem('sop_default_preset_applied');
       sessionStorage.removeItem('sop_active_preset_id');

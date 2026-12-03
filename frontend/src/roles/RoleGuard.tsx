@@ -2,21 +2,24 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { Role } from '../types';
+import { ROUTES, roleHomeRoute } from '../constants/routes';
 
 interface RoleGuardProps {
   children: React.ReactNode;
   allowedRoles?: Role[];
+  showRestricted?: boolean;
 }
 
 export const RoleGuard: React.FC<RoleGuardProps> = ({
   children,
   allowedRoles,
+  showRestricted = false,
 }) => {
   const { isAuthenticated, user, layoutManifest } = useAuthStore();
   const location = useLocation();
 
   if (!isAuthenticated || !user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    return <Navigate to={ROUTES.LOGIN} replace />;
   }
 
   // Check if role layout manifest disables this page
@@ -25,6 +28,9 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
       p => p.path === location.pathname || `${p.path}/` === location.pathname
     );
     if (pageConfig && pageConfig.enabled === false) {
+      if (!showRestricted) {
+        return <Navigate to={roleHomeRoute(user.role)} replace />;
+      }
       return (
         <div className="min-h-screen flex items-center justify-center bg-bg-page p-4 text-center">
           <div className="bg-surface border border-border p-6 rounded-card max-w-md shadow-card">
@@ -33,7 +39,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
               The <span className="font-semibold">{pageConfig.label}</span> page is disabled for your role (<span className="font-semibold">{user.roleTitle}</span>) in the layout manifest.
             </p>
             <a
-              href="/dashboard"
+              href={roleHomeRoute(user.role)}
               className="inline-block px-4 py-2 bg-primary-700 text-white rounded text-xs font-semibold hover:bg-primary-800 transition-colors"
             >
               Go to Summary dashboard
@@ -45,6 +51,9 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
+    if (!showRestricted) {
+      return <Navigate to={roleHomeRoute(user.role)} replace />;
+    }
     return (
       <div className="min-h-screen flex items-center justify-center bg-bg-page p-4 text-center">
         <div className="bg-surface border border-border p-6 rounded-card max-w-md shadow-card">

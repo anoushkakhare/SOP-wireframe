@@ -5,6 +5,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useViewStore } from '../../store/viewStore';
 import { useTableStore } from '../../store/tableStore';
 import { labels } from '../../constants/labels';
+import { ROUTES } from '../../constants/routes';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
   SECTIONS,
@@ -68,7 +69,7 @@ export const LeftIconRail: React.FC = () => {
     useTableStore.getState().discardEdits();
     useViewStore.getState().resetAll();
     logout();
-    navigate('/login', { replace: true });
+    navigate(ROUTES.LOGIN, { replace: true });
   };
 
   const handleLogoClick = () => {
@@ -162,7 +163,8 @@ export const LeftIconRail: React.FC = () => {
           {pages.map(page => {
             const isActive =
               location.pathname.startsWith(page.path) ||
-              (page.path === '/dashboard' && location.pathname === '/');
+              (page.path === ROUTES.DASHBOARD &&
+                (location.pathname === ROUTES.ROOT || location.pathname.startsWith(ROUTES.SUMMARY)));
             const displayLabel = getDisplayLabel(page.label, page.id);
             const fullPageName = getFullPageName(page.label, page.id);
 
@@ -323,7 +325,8 @@ export const LeftIconRail: React.FC = () => {
         {pages.map(page => {
           const isActive =
             location.pathname === page.path ||
-            (page.path === '/dashboard' && location.pathname === '/');
+            (page.path === ROUTES.DASHBOARD &&
+              (location.pathname === ROUTES.ROOT || location.pathname.startsWith(ROUTES.SUMMARY)));
           const displayLabel = getDisplayLabel(page.label, page.id);
           const fullPageName = getFullPageName(page.label, page.id);
 

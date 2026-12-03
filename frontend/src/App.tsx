@@ -9,6 +9,7 @@ import { DevGalleryPage } from './pages/DevGalleryPage';
 import { NotFound } from './pages/NotFound';
 import { RoleGuard } from './roles/RoleGuard';
 import { useAuthStore } from './store/authStore';
+import { ROUTES, roleHomeRoute } from './constants/routes';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,11 +22,7 @@ const queryClient = new QueryClient({
 
 const LandingRedirect: React.FC = () => {
   const user = useAuthStore((s) => s.user);
-  if (user?.role === 'leadership') {
-    return <Navigate to="/leadership" replace />;
-  }
-  const lastPage = localStorage.getItem('unilever_last_page') || '/dashboard';
-  return <Navigate to={lastPage} replace />;
+  return <Navigate to={roleHomeRoute(user?.role)} replace />;
 };
 
 export const App: React.FC = () => {
@@ -33,9 +30,9 @@ export const App: React.FC = () => {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
+          <Route path={ROUTES.LOGIN} element={<LoginPage />} />
           <Route
-            path="/"
+            path={ROUTES.ROOT}
             element={
               <RoleGuard>
                 <LandingRedirect />
@@ -43,7 +40,7 @@ export const App: React.FC = () => {
             }
           />
           <Route
-            path="/dashboard"
+            path={ROUTES.DASHBOARD}
             element={
               <RoleGuard>
                 <DemandPlannerPage />
@@ -51,7 +48,7 @@ export const App: React.FC = () => {
             }
           />
           <Route
-            path="/summary"
+            path={ROUTES.SUMMARY}
             element={
               <RoleGuard>
                 <DemandPlannerPage />
@@ -59,24 +56,24 @@ export const App: React.FC = () => {
             }
           />
           <Route
-            path="/leadership"
+            path={ROUTES.LEADERSHIP}
             element={
-              <RoleGuard>
+              <RoleGuard allowedRoles={['leadership']}>
                 <LeadershipPage />
               </RoleGuard>
             }
           />
           <Route
-            path="/data-review"
+            path={ROUTES.DATA_REVIEW}
             element={
-              <RoleGuard>
+              <RoleGuard allowedRoles={['demand_planner']}>
                 <DataReviewPage />
               </RoleGuard>
             }
           />
           <Route path="/dev" element={<DevGalleryPage />} />
-          <Route path="/404" element={<NotFound />} />
-          <Route path="*" element={<Navigate to="/404" replace />} />
+          <Route path={ROUTES.NOT_FOUND} element={<NotFound />} />
+          <Route path="*" element={<Navigate to={ROUTES.NOT_FOUND} replace />} />
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>

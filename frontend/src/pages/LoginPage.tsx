@@ -1,34 +1,32 @@
 import React from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Role } from '../types';
 import { UserCheck, Shield, ArrowRight } from 'lucide-react';
 import { labels } from '../constants/labels';
+import { roleHomeRoute, clearSavedRedirectState } from '../constants/routes';
 
 /**
  * LoginPage – role selector for demo access.
  * Uses design-system tokens: primary-700 brand, white surface, indigo button.
  */
 export const LoginPage: React.FC = () => {
-  const { login, isLoading, error } = useAuth();
-  const navigate  = useNavigate();
-  const location  = useLocation();
-  const from = (location.state as any)?.from?.pathname || '/';
+  const { isAuthenticated, user, login, isLoading, error } = useAuth();
+  const navigate = useNavigate();
 
   const [selectedRole, setSelectedRole] = React.useState<Role>('demand_planner');
   const { auth: l } = labels;
 
+  if (isAuthenticated && user) {
+    return <Navigate to={roleHomeRoute(user.role)} replace />;
+  }
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await login(selectedRole);
-      const target =
-        from && from !== '/'
-          ? from
-          : selectedRole === 'leadership'
-            ? '/leadership'
-            : '/dashboard';
-      navigate(target, { replace: true });
+      const resp = await login(selectedRole);
+      clearSavedRedirectState();
+      navigate(roleHomeRoute(resp.user.role), { replace: true });
     } catch {
       // Error handled by hook
     }

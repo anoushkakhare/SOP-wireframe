@@ -1,3 +1,6 @@
+import { ROUTES } from '../constants/routes';
+import { useAuthStore } from '../store/authStore';
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export class ApiError extends Error {
@@ -46,11 +49,8 @@ export async function request<T>(
     // If the token is expired/invalid, clear stored auth so the user is
     // redirected to the login page instead of silently seeing empty data.
     if (response.status === 401) {
-      localStorage.removeItem('sop_token');
-      localStorage.removeItem('sop_user');
-      localStorage.removeItem('sop_layout');
-      // Force a page reload so the RoleGuard redirects to /login
-      window.location.href = '/login';
+      useAuthStore.getState().logout();
+      window.location.replace(ROUTES.LOGIN);
     }
 
     throw new ApiError(errorMsg, response.status, errData);
