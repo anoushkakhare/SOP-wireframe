@@ -588,4 +588,35 @@ export const labels = {
       error: 'Export failed. Please try again.',
     },
   },
+
+  // ─── Data Validation ──────────────────────────────────────────────────
+  dataValidation: {
+    bulkActions: {
+      mapping: {
+        label: 'Bulk fix',
+      },
+      nulls: {
+        label: 'Bulk replace',
+      },
+      missing: {
+        label: 'Bulk upload',
+      },
+      items: {
+        fixMasterData: 'Fix master data',
+        fixTransactionCode: 'Fix transaction code',
+        zero: 'Zero (0)',
+        mean: 'Mean (Average)',
+        median: 'Median (Middle)',
+        downloadTemplate: 'Download template',
+        uploadCorrectedFile: 'Upload corrected file',
+      },
+      appliesToAll: (n: number) => `Applies to all ${n} item${n === 1 ? '' : 's'}`,
+      toasts: {
+        mappingBulkSuccess: (count: number, fixType: 'master' | 'transaction') =>
+          `Fixed ${count} mapping gap${count === 1 ? '' : 's'} (${fixType === 'master' ? 'Master Data' : 'Transaction Code'})`,
+        nullsBulkSuccess: (count: number, method: string) =>
+          `Replaced ${count} null value${count === 1 ? '' : 's'} with ${method}`,
+      },
+    },
+  },
 } as const;

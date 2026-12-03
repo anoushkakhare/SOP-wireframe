@@ -20,6 +20,15 @@ import { BulkFixMenu } from './BulkFixMenu';
 import { ValidationExportMenu } from './ValidationExportMenu';
 import { ValidationTabKey } from '../../utils/bulkFixFile';
 import { ReadinessOverrideBanner } from './ReadinessOverrideBanner';
+import { labels } from '../../constants/labels';
+
+type MappingFixTarget =
+  | { mode: 'row'; row: MappingGapRow }
+  | { mode: 'bulk'; count: number };
+
+type NullReplaceTarget =
+  | { mode: 'row'; row: NullValueRow }
+  | { mode: 'bulk'; count: number };
 
 interface DataValidationCardProps {
   orderNumber?: number;
@@ -45,12 +54,12 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
   const [activeTab, setActiveTab] = useState<'mapping' | 'nulls' | 'missing'>('mapping');
 
   // Fix mapping gap modal state
-  const [fixingMappingRow, setFixingMappingRow] = useState<MappingGapRow | null>(null);
+  const [fixingMappingTarget, setFixingMappingTarget] = useState<MappingFixTarget | null>(null);
   const [mappingFixType, setMappingFixType] = useState<'master' | 'transaction'>('master');
   const [mappingMenuOpenId, setMappingMenuOpenId] = useState<string | null>(null);
 
   // Replace null value modal state
-  const [replacingNullRow, setReplacingNullRow] = useState<NullValueRow | null>(null);
+  const [replacingNullTarget, setReplacingNullTarget] = useState<NullReplaceTarget | null>(null);
   const [replaceMethod, setReplaceMethod] = useState<'zero' | 'mean' | 'median'>('mean');
   const [nullMenuOpenId, setNullMenuOpenId] = useState<string | null>(null);
 
@@ -80,16 +89,46 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
 
   const totalIssues = mappingGaps.count + nullValues.count + missingItems.count;
 
+  const handleSelectBulkAction = (tab: ValidationTabKey, actionId: string) => {
+    if (tab === 'mapping') {
+      setMappingFixType(actionId === 'transaction' ? 'transaction' : 'master');
+      setFixingMappingTarget({ mode: 'bulk', count: mappingGaps.count });
+    } else if (tab === 'nulls') {
+      if (actionId === 'zero' || actionId === 'mean' || actionId === 'median') {
+        setReplaceMethod(actionId);
+        setReplacingNullTarget({ mode: 'bulk', count: nullValues.count });
+      }
+    }
+  };
+
   // Confirm Fix Mapping Gap
   const handleConfirmFixMapping = async () => {
-    if (!fixingMappingRow) return;
+    if (!fixingMappingTarget) return;
     try {
-      await fixMappingGap({ id: fixingMappingRow.id, fixType: mappingFixType });
-      addToast(
-        `Mapping gap for ${fixingMappingRow.transactionCode} marked as fixed (${mappingFixType === 'master' ? 'Master Data' : 'Transaction Code'})`,
-        'success'
-      );
-      setFixingMappingRow(null);
+      if (fixingMappingTarget.mode === 'bulk') {
+        const unfixedRows = mappingGaps.rows.filter(r => !r.fixed);
+        if (unfixedRows.length > 0) {
+          await bulkFixValidation({
+            tab: 'mapping',
+            updates: unfixedRows.map(r => ({ id: r.id, correctedValue: mappingFixType })),
+          });
+        }
+        addToast(
+          labels.dataValidation.bulkActions.toasts.mappingBulkSuccess(
+            fixingMappingTarget.count,
+            mappingFixType
+          ),
+          'success'
+        );
+      } else {
+        const row = fixingMappingTarget.row;
+        await fixMappingGap({ id: row.id, fixType: mappingFixType });
+        addToast(
+          `Mapping gap for ${row.transactionCode} marked as fixed (${mappingFixType === 'master' ? 'Master Data' : 'Transaction Code'})`,
+          'success'
+        );
+      }
+      setFixingMappingTarget(null);
     } catch (err: any) {
       addToast(err.message || 'Failed to fix mapping gap', 'error');
     }
@@ -97,14 +136,32 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
 
   // Confirm Replace Null Value
   const handleConfirmReplaceNull = async () => {
-    if (!replacingNullRow) return;
+    if (!replacingNullTarget) return;
     try {
-      await replaceNullValue({ id: replacingNullRow.id, method: replaceMethod });
-      addToast(
-        `Replaced null value in ${replacingNullRow.column} with ${replaceMethod}`,
-        'success'
-      );
-      setReplacingNullRow(null);
+      if (replacingNullTarget.mode === 'bulk') {
+        const unfixedRows = nullValues.rows.filter(r => !r.fixed);
+        if (unfixedRows.length > 0) {
+          await bulkFixValidation({
+            tab: 'nulls',
+            updates: unfixedRows.map(r => ({ id: r.id, correctedValue: replaceMethod })),
+          });
+        }
+        addToast(
+          labels.dataValidation.bulkActions.toasts.nullsBulkSuccess(
+            replacingNullTarget.count,
+            replaceMethod
+          ),
+          'success'
+        );
+      } else {
+        const row = replacingNullTarget.row;
+        await replaceNullValue({ id: row.id, method: replaceMethod });
+        addToast(
+          `Replaced null value in ${row.column} with ${replaceMethod}`,
+          'success'
+        );
+      }
+      setReplacingNullTarget(null);
     } catch (err: any) {
       addToast(err.message || 'Failed to replace null value', 'error');
     }
@@ -249,7 +306,9 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                   <BulkFixMenu
                     tab="mapping"
                     validation={validation}
+                    remainingCount={mappingGaps.count}
                     isBusy={isBulkFixPending}
+                    onSelectAction={handleSelectBulkAction}
                     onApplyBulkFix={handleApplyBulkFix}
                   />
                   <ValidationExportMenu tab="mapping" validation={validation} />
@@ -333,7 +392,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setFixingMappingRow(row);
+                                      setFixingMappingTarget({ mode: 'row', row });
                                       setMappingFixType('master');
                                       setMappingMenuOpenId(null);
                                     }}
@@ -344,7 +403,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setFixingMappingRow(row);
+                                      setFixingMappingTarget({ mode: 'row', row });
                                       setMappingFixType('transaction');
                                       setMappingMenuOpenId(null);
                                     }}
@@ -388,7 +447,9 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                   <BulkFixMenu
                     tab="nulls"
                     validation={validation}
+                    remainingCount={nullValues.count}
                     isBusy={isBulkFixPending}
+                    onSelectAction={handleSelectBulkAction}
                     onApplyBulkFix={handleApplyBulkFix}
                   />
                   <ValidationExportMenu tab="nulls" validation={validation} />
@@ -463,7 +524,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setReplacingNullRow(row);
+                                      setReplacingNullTarget({ mode: 'row', row });
                                       setReplaceMethod('zero');
                                       setNullMenuOpenId(null);
                                     }}
@@ -474,7 +535,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setReplacingNullRow(row);
+                                      setReplacingNullTarget({ mode: 'row', row });
                                       setReplaceMethod('mean');
                                       setNullMenuOpenId(null);
                                     }}
@@ -485,7 +546,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setReplacingNullRow(row);
+                                      setReplacingNullTarget({ mode: 'row', row });
                                       setReplaceMethod('median');
                                       setNullMenuOpenId(null);
                                     }}
@@ -529,6 +590,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                   <BulkFixMenu
                     tab="missing"
                     validation={validation}
+                    remainingCount={missingItems.count}
                     isBusy={isBulkFixPending}
                     onApplyBulkFix={handleApplyBulkFix}
                   />
@@ -608,7 +670,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
       )}
 
       {/* Placeholder dialog "Handled in the final release" */}
-      {fixingMappingRow && (
+      {fixingMappingTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full border border-gray-200 p-5 space-y-4">
             <div className="flex items-start justify-between">
@@ -620,7 +682,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setFixingMappingRow(null)}
+                onClick={() => setFixingMappingTarget(null)}
                 className="text-gray-400 hover:text-gray-600 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -636,19 +698,27 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                     : 'Fix transaction code'}
                 </span>
               </p>
-              <p>
-                Transaction:{' '}
-                <span className="font-mono font-medium text-gray-900">
-                  {fixingMappingRow.transactionCode}
-                </span>{' '}
-                ({fixingMappingRow.description})
-              </p>
-              <p>
-                Suggested master:{' '}
-                <span className="font-medium text-primary-800">
-                  {fixingMappingRow.suggestedMaster}
-                </span>
-              </p>
+              {fixingMappingTarget.mode === 'bulk' ? (
+                <p className="font-semibold text-gray-900">
+                  {labels.dataValidation.bulkActions.appliesToAll(fixingMappingTarget.count)}
+                </p>
+              ) : (
+                <>
+                  <p>
+                    Transaction:{' '}
+                    <span className="font-mono font-medium text-gray-900">
+                      {fixingMappingTarget.row.transactionCode}
+                    </span>{' '}
+                    ({fixingMappingTarget.row.description})
+                  </p>
+                  <p>
+                    Suggested master:{' '}
+                    <span className="font-medium text-primary-800">
+                      {fixingMappingTarget.row.suggestedMaster}
+                    </span>
+                  </p>
+                </>
+              )}
               <p className="text-[11px] text-gray-500 pt-1 italic">
                 In this preview release, confirming will flag the row as resolved and decrement the validation count. Production automated mapping rules will execute in the final release.
               </p>
@@ -657,7 +727,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setFixingMappingRow(null)}
+                onClick={() => setFixingMappingTarget(null)}
                 className="px-3 py-1.5 text-xs font-semibold rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer"
               >
                 Cancel
@@ -665,10 +735,10 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmFixMapping}
-                disabled={isFixMappingGapPending}
+                disabled={isFixMappingGapPending || isBulkFixPending}
                 className="px-4 py-1.5 text-xs font-semibold rounded-md bg-primary-700 text-white hover:bg-primary-800 cursor-pointer disabled:opacity-50"
               >
-                {isFixMappingGapPending ? 'Confirming...' : 'Confirm'}
+                {isFixMappingGapPending || isBulkFixPending ? 'Confirming...' : 'Confirm'}
               </button>
             </div>
           </div>
@@ -676,7 +746,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
       )}
 
       {/* Confirm replace null value modal */}
-      {replacingNullRow && (
+      {replacingNullTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full border border-gray-200 p-5 space-y-4">
             <div className="flex items-start justify-between">
@@ -688,7 +758,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setReplacingNullRow(null)}
+                onClick={() => setReplacingNullTarget(null)}
                 className="text-gray-400 hover:text-gray-600 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -696,13 +766,19 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
             </div>
 
             <div className="text-xs text-gray-600 space-y-2 bg-gray-50 p-3 rounded-lg border border-gray-100">
-              <p>
-                Column:{' '}
-                <span className="font-semibold text-gray-900">
-                  {replacingNullRow.column}
-                </span>{' '}
-                ({replacingNullRow.row})
-              </p>
+              {replacingNullTarget.mode === 'bulk' ? (
+                <p className="font-semibold text-gray-900">
+                  {labels.dataValidation.bulkActions.appliesToAll(replacingNullTarget.count)}
+                </p>
+              ) : (
+                <p>
+                  Column:{' '}
+                  <span className="font-semibold text-gray-900">
+                    {replacingNullTarget.row.column}
+                  </span>{' '}
+                  ({replacingNullTarget.row.row})
+                </p>
+              )}
               <p>
                 Replacement rule:{' '}
                 <span className="font-bold text-amber-800 uppercase">
@@ -717,7 +793,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setReplacingNullRow(null)}
+                onClick={() => setReplacingNullTarget(null)}
                 className="px-3 py-1.5 text-xs font-semibold rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer"
               >
                 Cancel
@@ -725,10 +801,10 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmReplaceNull}
-                disabled={isReplaceNullValuePending}
+                disabled={isReplaceNullValuePending || isBulkFixPending}
                 className="px-4 py-1.5 text-xs font-semibold rounded-md bg-amber-600 text-white hover:bg-amber-700 cursor-pointer disabled:opacity-50"
               >
-                {isReplaceNullValuePending ? 'Replacing...' : 'Confirm'}
+                {isReplaceNullValuePending || isBulkFixPending ? 'Replacing...' : 'Confirm'}
               </button>
             </div>
           </div>
