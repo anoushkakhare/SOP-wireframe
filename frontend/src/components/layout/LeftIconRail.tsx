@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Database, Lock, ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
+import { useViewStore } from '../../store/viewStore';
+import { useTableStore } from '../../store/tableStore';
+import { labels } from '../../constants/labels';
+import { ConfirmDialog } from './ConfirmDialog';
 import {
   SECTIONS,
   statusDotColor,
@@ -23,9 +27,10 @@ interface NavPageItem {
 export const LeftIconRail: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { layoutManifest } = useAuthStore();
+  const { layoutManifest, logout } = useAuthStore();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [hoveredSectionId, setHoveredSectionId] = useState<string | null>(null);
+  const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
 
   const isDataReview = location.pathname.startsWith('/data-review');
   const activeSectionId = useDataReviewNavStore((s) => s.activeSectionId);
@@ -57,6 +62,26 @@ export const LeftIconRail: React.FC = () => {
   const handleNavigate = (path: string) => {
     localStorage.setItem('unilever_last_page', path);
     navigate(path);
+  };
+
+  const performLogout = () => {
+    useTableStore.getState().discardEdits();
+    useViewStore.getState().resetAll();
+    logout();
+    navigate('/login', { replace: true });
+  };
+
+  const handleLogoClick = () => {
+    const { activityMode, activityDraft } = useViewStore.getState();
+    const hasUnsaved =
+      useTableStore.getState().hasUnsavedEdits() ||
+      activityMode !== 'none' ||
+      activityDraft !== null;
+    if (hasUnsaved) {
+      setIsDiscardConfirmOpen(true);
+      return;
+    }
+    performLogout();
   };
 
   const getDisplayLabel = (label: string, id: string) => {
@@ -96,25 +121,40 @@ export const LeftIconRail: React.FC = () => {
         aria-label="Sidebar Navigation"
       >
         {/* Unilever Logo: height equals header bar (56px), centred, 12px padding */}
-        <div className="flex items-center justify-center h-[56px] w-full p-3 shrink-0 border-b border-[#E0E3EC]">
-          <div
-            role="img"
-            aria-label="Unilever"
-            className="w-[40px] h-[44px] max-h-[44px] max-w-[48px]"
-            style={{
-              backgroundColor: '#0F0E9A',
-              WebkitMask: 'url(/unilever-logo.png) center/contain no-repeat',
-              WebkitMaskImage: 'url(/unilever-logo.png)',
-              WebkitMaskPosition: 'center',
-              WebkitMaskSize: 'contain',
-              WebkitMaskRepeat: 'no-repeat',
-              mask: 'url(/unilever-logo.png) center/contain no-repeat',
-              maskImage: 'url(/unilever-logo.png)',
-              maskPosition: 'center',
-              maskSize: 'contain',
-              maskRepeat: 'no-repeat',
-            }}
-          />
+        <div className="relative flex items-center justify-center h-[56px] w-full p-3 shrink-0 border-b border-[#E0E3EC]">
+          <button
+            type="button"
+            onClick={handleLogoClick}
+            onMouseEnter={() => setHoveredId('__logo__')}
+            onMouseLeave={() => setHoveredId(null)}
+            aria-label={labels.app.backToLogin}
+            title={labels.app.backToLogin}
+            className="flex items-center justify-center rounded-lg cursor-pointer focus-visible:ring-2 focus-visible:ring-[#0F0E9A] focus:outline-none"
+          >
+            <div
+              aria-hidden="true"
+              className="w-[40px] h-[44px] max-h-[44px] max-w-[48px]"
+              style={{
+                backgroundColor: '#0F0E9A',
+                WebkitMask: 'url(/unilever-logo.png) center/contain no-repeat',
+                WebkitMaskImage: 'url(/unilever-logo.png)',
+                WebkitMaskPosition: 'center',
+                WebkitMaskSize: 'contain',
+                WebkitMaskRepeat: 'no-repeat',
+                mask: 'url(/unilever-logo.png) center/contain no-repeat',
+                maskImage: 'url(/unilever-logo.png)',
+                maskPosition: 'center',
+                maskSize: 'contain',
+                maskRepeat: 'no-repeat',
+              }}
+            />
+          </button>
+          {hoveredId === '__logo__' && (
+            <div className="absolute left-[76px] top-1/2 -translate-y-1/2 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-md shadow-lg whitespace-nowrap z-50 pointer-events-none animate-in fade-in slide-in-from-left-1 duration-150">
+              {labels.app.backToLogin}
+              <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-gray-900" />
+            </div>
+          )}
         </div>
 
         {/* Nav Items (12px between them) */}
@@ -304,6 +344,20 @@ export const LeftIconRail: React.FC = () => {
           );
         })}
       </nav>
+
+      <ConfirmDialog
+        isOpen={isDiscardConfirmOpen}
+        onClose={() => setIsDiscardConfirmOpen(false)}
+        onConfirm={() => {
+          setIsDiscardConfirmOpen(false);
+          performLogout();
+        }}
+        title={labels.dialogs.discard.title}
+        message={labels.dialogs.discard.body}
+        confirmLabel={labels.dialogs.discard.confirm}
+        cancelLabel={labels.dialogs.discard.cancel}
+        isDestructive
+      />
     </>
   );
 };

@@ -46,6 +46,7 @@ interface ViewState {
   updateActivityDraft: (partial: Partial<ActivityDraft>) => void;
   confirmActivityScope: (scope: ActivityScope, inputLevel: ProductLevelNum) => void;
   resetActivity: () => void;
+  resetAll: () => void;
 }
 
 const DEFAULT: Pick<ViewState, 'productLevel' | 'customerView' | 'measure' | 'timeGrain'> = {
@@ -137,6 +138,23 @@ export const useViewStore = create<ViewState>()(
             : null,
         })),
       resetActivity: () => set({ activityMode: 'none', activityDraft: null }),
+      resetAll: () => {
+        try {
+          localStorage.removeItem('view-store-v4');
+        } catch {}
+        set({
+          productLevel: DEFAULT.productLevel,
+          scope: [],
+          customerView: DEFAULT.customerView,
+          measure: DEFAULT.measure,
+          timeGrain: DEFAULT.timeGrain,
+          apg: [],
+          drillHistory: [],
+          compare: { on: false, b: '' },
+          activityMode: 'none',
+          activityDraft: null,
+        });
+      },
     }),
     {
       name: 'view-store-v4',

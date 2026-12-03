@@ -17,6 +17,7 @@ export const labels = {
   app: {
     name: 'S&OP Demand Planner',
     loadingPage: 'Loading…',
+    backToLogin: 'Back to login',
   },
 
   // ─── Header ───────────────────────────────────────────────────────────
