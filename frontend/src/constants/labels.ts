@@ -494,4 +494,36 @@ export const labels = {
       commitBlocked: 'Commit blocked: planning cycle is frozen or locked.',
     },
   },
+  readinessOverride: {
+    dialogTitle: 'Override readiness check',
+    reasonLabel: 'Override reason (required)',
+    reasonPlaceholder: 'Explain why this system check can be overridden for this cycle…',
+    minCharsHint: (min: number, current: number) =>
+      `Minimum ${min} characters (${current}/${min})`,
+    confirmButton: 'Confirm',
+    cancelButton: 'Cancel',
+    manualOverrideTag: 'Manual override',
+    manualReviewPrefix: 'Manual Review Status:',
+    bannerPending: (issueText: string) =>
+      `System found ${issueText}. Override requires a reason.`,
+    bannerOverridden: (by: string, when: string, reason: string) =>
+      `Overridden by ${by} (${when}) — ${reason}`,
+    bannerPassed: 'System check passed with 0 issues.',
+    overrideButton: 'Override check',
+    overriddenButton: 'Overridden',
+    checkNames: {
+      feeds_loaded: 'Feeds loaded',
+      mapping_gaps: 'Mapping gaps',
+      null_values: 'Null values',
+      missing_items: 'Missing items',
+    } as Record<string, string>,
+    leadershipChip: (count: number) =>
+      `${count} readiness ${count === 1 ? 'override' : 'overrides'}`,
+    leadershipModalTitle: 'Readiness overrides',
+    leadershipEmpty: 'No readiness overrides active in this cycle.',
+    colCheck: 'Check',
+    colReason: 'Reason',
+    colWho: 'Who',
+    colWhen: 'When',
+  },
 } as const;

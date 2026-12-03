@@ -28,6 +28,15 @@ export class CycleRepository {
     return JSON.parse(JSON.stringify(this.state));
   }
 
+  appendAuditLog(userId: string, action: string, note?: string): void {
+    this.state.auditLog.push({
+      ts: new Date().toISOString(),
+      userId,
+      action,
+      note: note?.trim() || undefined,
+    });
+  }
+
   freeze(userId: string, note?: string): CycleState {
     if (this.state.status !== 'open') {
       throw makeHttpError(

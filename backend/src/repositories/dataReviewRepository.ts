@@ -1,6 +1,14 @@
 import dataReviewRaw from '../data/dataReview.json';
 import masterDataRaw from '../data/masterData.json';
-import { getCompletedStepsCount, getStepStatuses } from '../shared/readiness';
+import {
+  getCompletedStepsCount,
+  getStepStatuses,
+  MIN_OVERRIDE_REASON_LENGTH,
+  READINESS_OVERRIDE_CHECK_IDS,
+  ReadinessOverride,
+  ReadinessOverrideCheckId,
+} from '../shared/readiness';
+import { cycleRepository } from './cycleRepository';
 import {
   ComboPack,
   ComboPackComponent,
@@ -63,6 +71,11 @@ export class DataReviewRepository {
     innovationReviewed: false,
     comboPacksReviewed: false,
   };
+
+  private overridesByCycle: Record<
+    string,
+    Partial<Record<ReadinessOverrideCheckId, ReadinessOverride>>
+  > = {};
 
   private signoffState: {
     signedOff: boolean;
@@ -408,6 +421,73 @@ export class DataReviewRepository {
     }
   }
 
+  private getActiveCycleId(): string {
+    return cycleRepository.getState().cycleId || this.signoffState.cycle || 'cycle_2026_12';
+  }
+
+  getOverrides(): ReadinessOverride[] {
+    const map = this.overridesByCycle[this.getActiveCycleId()] || {};
+    return Object.values(map).filter((v): v is ReadinessOverride => Boolean(v));
+  }
+
+  setOverride(
+    checkId: ReadinessOverrideCheckId,
+    userId: string,
+    reason: string
+  ): DataReviewReadinessResponse {
+    if (!READINESS_OVERRIDE_CHECK_IDS.includes(checkId)) {
+      const err: any = new Error(`Invalid override checkId '${checkId}'`);
+      err.statusCode = 400;
+      throw err;
+    }
+    const trimmed = (reason || '').trim();
+    if (trimmed.length < MIN_OVERRIDE_REASON_LENGTH) {
+      const err: any = new Error(
+        `Override reason must be at least ${MIN_OVERRIDE_REASON_LENGTH} characters.`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const cycleId = this.getActiveCycleId();
+    if (!this.overridesByCycle[cycleId]) {
+      this.overridesByCycle[cycleId] = {};
+    }
+    this.overridesByCycle[cycleId][checkId] = {
+      checkId,
+      byUserId: userId,
+      reason: trimmed,
+      at: new Date().toISOString(),
+    };
+    cycleRepository.appendAuditLog(userId, 'readiness_override_set', `${checkId}: ${trimmed}`);
+    return this.getReadiness();
+  }
+
+  removeOverride(checkId: ReadinessOverrideCheckId, userId: string): DataReviewReadinessResponse {
+    if (!READINESS_OVERRIDE_CHECK_IDS.includes(checkId)) {
+      const err: any = new Error(`Invalid override checkId '${checkId}'`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const cycleId = this.getActiveCycleId();
+    const map = this.overridesByCycle[cycleId];
+    if (map && map[checkId]) {
+      delete map[checkId];
+      cycleRepository.appendAuditLog(userId, 'readiness_override_removed', checkId);
+    }
+
+    // Removing an override may make readiness incomplete; clear signoff if needed
+    const readinessAfter = this.getReadiness();
+    if (readinessAfter.blockingItems.length > 0 && this.signoffState.signedOff) {
+      this.signoffState.signedOff = false;
+      this.signoffState.signedBy = null;
+      this.signoffState.signedAt = null;
+      return this.getReadiness();
+    }
+    return readinessAfter;
+  }
+
   getReadiness(): DataReviewReadinessResponse {
     const loadedFeedsCount = this.feeds.filter(f => f.status === 'loaded').length;
     const allFeedsLoaded = loadedFeedsCount === this.feeds.length;
@@ -416,6 +496,13 @@ export class DataReviewRepository {
     const mappingGapsCount = this.validationData.mappingGaps.count;
     const nullValuesCount = this.validationData.nullValues.count;
     const missingItemsCount = this.validationData.missingItems.count;
+
+    const overrides = this.getOverrides();
+    const overrideMap = new Map(overrides.map(o => [o.checkId, o]));
+    const feedsOverride = overrideMap.get('feeds_loaded') ?? null;
+    const mappingOverride = overrideMap.get('mapping_gaps') ?? null;
+    const nullsOverride = overrideMap.get('null_values') ?? null;
+    const missingOverride = overrideMap.get('missing_items') ?? null;
 
     const steps = getStepStatuses({
       feeds: this.feeds,
@@ -426,23 +513,24 @@ export class DataReviewRepository {
       comboPacksReviewed: this.manualChecks.comboPacksReviewed,
       signedOff: this.signoffState.signedOff,
       signedBy: this.signoffState.signedBy,
+      overrides,
     });
     const totalSteps = steps.length;
     const completedSteps = getCompletedStepsCount(steps);
 
     const blockingItems: string[] = [];
-    if (!allFeedsLoaded) {
+    if (!allFeedsLoaded && !feedsOverride) {
       missingFeeds.forEach(mf => {
         blockingItems.push(`${mf.name} feed not loaded (${mf.status})`);
       });
     }
-    if (mappingGapsCount > 0) {
+    if (mappingGapsCount > 0 && !mappingOverride) {
       blockingItems.push(`${mappingGapsCount} missing product mappings pending resolution`);
     }
-    if (nullValuesCount > 0) {
+    if (nullValuesCount > 0 && !nullsOverride) {
       blockingItems.push(`${nullValuesCount} null values pending replacement`);
     }
-    if (missingItemsCount > 0) {
+    if (missingItemsCount > 0 && !missingOverride) {
       blockingItems.push(`${missingItemsCount} missing feed items pending resolution`);
     }
     if (!this.manualChecks.innovationReviewed) {
@@ -452,13 +540,19 @@ export class DataReviewRepository {
       blockingItems.push('Combo packs review pending');
     }
 
+    const feedsChecked = allFeedsLoaded || Boolean(feedsOverride);
+    const mappingChecked = mappingGapsCount === 0 || Boolean(mappingOverride);
+    const nullsChecked = nullValuesCount === 0 || Boolean(nullsOverride);
+    const missingChecked = missingItemsCount === 0 || Boolean(missingOverride);
+
     const checklist: ReadinessCheckItem[] = [
       {
         id: 'feeds_loaded',
         label: '5 feeds loaded',
-        status: allFeedsLoaded ? 'passed' : 'failed',
-        checked: allFeedsLoaded,
+        status: feedsChecked ? 'passed' : 'failed',
+        checked: feedsChecked,
         isManual: false,
+        override: feedsOverride,
         details: allFeedsLoaded
           ? 'All 5 feeds successfully ingested'
           : `${loadedFeedsCount}/5 feeds loaded (${missingFeeds.map(f => f.name).join(', ')})`,
@@ -466,9 +560,10 @@ export class DataReviewRepository {
       {
         id: 'mapping_gaps',
         label: mappingGapsCount === 0 ? '0 mapping gaps' : `${mappingGapsCount} mapping gaps`,
-        status: mappingGapsCount === 0 ? 'passed' : 'failed',
-        checked: mappingGapsCount === 0,
+        status: mappingChecked ? 'passed' : 'failed',
+        checked: mappingChecked,
         isManual: false,
+        override: mappingOverride,
         details: mappingGapsCount === 0
           ? '0 mapping gaps detected across master hierarchies'
           : `${mappingGapsCount} missing product mappings detected`,
@@ -476,9 +571,10 @@ export class DataReviewRepository {
       {
         id: 'null_values',
         label: nullValuesCount === 0 ? '0 null values' : `${nullValuesCount} null values`,
-        status: nullValuesCount === 0 ? 'passed' : 'failed',
-        checked: nullValuesCount === 0,
+        status: nullsChecked ? 'passed' : 'failed',
+        checked: nullsChecked,
         isManual: false,
+        override: nullsOverride,
         details: nullValuesCount === 0
           ? '0 null values in critical attributes'
           : `${nullValuesCount} null critical values require replacement`,
@@ -486,9 +582,10 @@ export class DataReviewRepository {
       {
         id: 'missing_items',
         label: missingItemsCount === 0 ? '0 missing items' : `${missingItemsCount} missing items`,
-        status: missingItemsCount === 0 ? 'passed' : 'failed',
-        checked: missingItemsCount === 0,
+        status: missingChecked ? 'passed' : 'failed',
+        checked: missingChecked,
         isManual: false,
+        override: missingOverride,
         details: missingItemsCount === 0
           ? '0 missing feed exceptions detected'
           : `${missingItemsCount} feed exceptions require re-run or resolution`,
@@ -525,6 +622,7 @@ export class DataReviewRepository {
         : null,
       checklist,
       blockingItems,
+      overrides,
     };
   }
 

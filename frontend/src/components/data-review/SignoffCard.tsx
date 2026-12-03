@@ -11,10 +11,12 @@ import {
   Lock,
   Unlock,
 } from 'lucide-react';
-import { DataReviewReadinessResponse } from '../../types';
+import { DataReviewReadinessResponse, ReadinessOverrideCheckId } from '../../types';
 import { useAuthStore } from '../../store/authStore';
 import { useDataReviewMutations } from '../../hooks/useDataReview';
 import { DATA_REVIEW_TOTAL_STEPS } from '../../constants/dataReviewSections';
+import { labels } from '../../constants/labels';
+import { ReadinessOverrideDialog } from './ReadinessOverrideDialog';
 
 interface SignoffCardProps {
   readiness: DataReviewReadinessResponse | undefined;
@@ -42,8 +44,23 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
     }
   };
   const { user } = useAuthStore();
-  const { updateReadiness, isUpdateReadinessPending, signoff, isSignoffPending, reopen, isReopenPending } =
-    useDataReviewMutations();
+  const isPlanner = user?.role === 'demand_planner';
+  const {
+    updateReadiness,
+    setReadinessOverride,
+    isSetOverridePending,
+    removeReadinessOverride,
+    isRemoveOverridePending,
+    signoff,
+    isSignoffPending,
+    reopen,
+    isReopenPending,
+  } = useDataReviewMutations();
+
+  const [overrideTarget, setOverrideTarget] = useState<{
+    checkId: ReadinessOverrideCheckId;
+    systemResult: string;
+  } | null>(null);
 
   const isSignedOff = readiness?.signedOff ?? false;
   const checklist = readiness?.checklist ?? [];
@@ -57,11 +74,25 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
     steps1to5Complete && checklist.length > 0 && checklist.every((item) => item.checked);
 
   const handleToggleManualCheck = async (itemId: string, currentVal: boolean) => {
-    if (isSignedOff) return; // Locked when signed off
+    if (!isPlanner || isSignedOff) return; // Locked when signed off or read-only
     if (itemId === 'innovation_reviewed') {
       await updateReadiness({ innovationReviewed: !currentVal });
     } else if (itemId === 'combo_packs_reviewed') {
       await updateReadiness({ comboPacksReviewed: !currentVal });
+    }
+  };
+
+  const handleToggleSystemOverride = async (
+    checkId: ReadinessOverrideCheckId,
+    isCurrentlyPassed: boolean,
+    isOverridden: boolean,
+    systemResult: string
+  ) => {
+    if (!isPlanner || isSignedOff) return;
+    if (isOverridden) {
+      await removeReadinessOverride(checkId);
+    } else if (!isCurrentlyPassed) {
+      setOverrideTarget({ checkId, systemResult });
     }
   };
 
@@ -176,13 +207,20 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
             {checklist.map(item => {
               const isChecked = item.checked;
               const isManual = item.isManual;
+              const override = item.override ?? null;
+              const isOverridden = Boolean(override);
+              const canToggleOverride =
+                !isManual && isPlanner && !isSignedOff && (!isChecked || isOverridden);
+              const overrideTooltip = override
+                ? `${override.byUserId} • ${formatSignoffDate(override.at)}\n${override.reason}`
+                : undefined;
 
               return (
                 <div
                   key={item.id}
                   onClick={() => isManual && handleToggleManualCheck(item.id, isChecked)}
                   className={`p-3.5 rounded-lg border flex items-start justify-between gap-3 transition-colors ${
-                    isManual && !isSignedOff ? 'cursor-pointer hover:bg-gray-50' : ''
+                    isManual && isPlanner && !isSignedOff ? 'cursor-pointer hover:bg-gray-50' : ''
                   } ${
                     isChecked
                       ? 'bg-emerald-50/40 border-emerald-200'
@@ -206,7 +244,7 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
                     </div>
 
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span
                           className={`text-sm font-semibold ${
                             isChecked ? 'text-gray-900' : 'text-gray-700'
@@ -219,9 +257,41 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
                             Manual tick
                           </span>
                         ) : (
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-gray-100 text-gray-600 font-medium">
-                            System verified
-                          </span>
+                          <>
+                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-gray-100 text-gray-600 font-medium">
+                              System verified
+                            </span>
+                            <button
+                              type="button"
+                              disabled={!canToggleOverride || isRemoveOverridePending}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleSystemOverride(
+                                  item.id as ReadinessOverrideCheckId,
+                                  isChecked,
+                                  isOverridden,
+                                  item.details || item.label
+                                );
+                              }}
+                              title={overrideTooltip || labels.readinessOverride.overrideButton}
+                              className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.2 rounded border font-medium transition-colors ${
+                                isOverridden
+                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                  : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                              } ${
+                                canToggleOverride
+                                  ? 'cursor-pointer'
+                                  : 'opacity-50 cursor-not-allowed'
+                              }`}
+                            >
+                              {isOverridden ? (
+                                <CheckSquare className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : (
+                                <Square className="w-3.5 h-3.5 text-gray-400" />
+                              )}
+                              {isOverridden ? labels.readinessOverride.manualOverrideTag : 'Override'}
+                            </button>
+                          </>
                         )}
                       </div>
                       <p className="text-xs text-gray-500 mt-0.5">{item.details}</p>
@@ -289,6 +359,17 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
           )}
         </div>
       )}
+
+      <ReadinessOverrideDialog
+        isOpen={Boolean(overrideTarget)}
+        checkId={overrideTarget?.checkId ?? null}
+        systemResult={overrideTarget?.systemResult ?? ''}
+        isSubmitting={isSetOverridePending}
+        onConfirm={async (checkId, reason) => {
+          await setReadinessOverride({ checkId, reason });
+        }}
+        onClose={() => setOverrideTarget(null)}
+      />
     </div>
   );
 };

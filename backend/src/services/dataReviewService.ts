@@ -6,6 +6,7 @@ import {
   DataReviewReadinessResponse,
   DataValidationData,
   InnovationProduct,
+  ReadinessOverrideCheckId,
   SignoffRequest,
   TransactionReviewQueryParams,
   TransactionReviewResponse,
@@ -38,6 +39,21 @@ export class DataReviewService {
   }): Promise<DataReviewReadinessResponse> {
     dataReviewRepository.updateReadiness(patch);
     return dataReviewRepository.getReadiness();
+  }
+
+  async setReadinessOverride(
+    checkId: ReadinessOverrideCheckId,
+    userId: string,
+    reason: string
+  ): Promise<DataReviewReadinessResponse> {
+    return dataReviewRepository.setOverride(checkId, userId, reason);
+  }
+
+  async removeReadinessOverride(
+    checkId: ReadinessOverrideCheckId,
+    userId: string
+  ): Promise<DataReviewReadinessResponse> {
+    return dataReviewRepository.removeOverride(checkId, userId);
   }
 
   async signoff(

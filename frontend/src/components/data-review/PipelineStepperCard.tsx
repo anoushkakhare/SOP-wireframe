@@ -15,6 +15,7 @@ import {
 import { DataReviewFeed } from '../../types';
 import { useDataReviewMutations } from '../../hooks/useDataReview';
 import { getFeedDisplayName, openFeed } from '../../constants/feedConfig';
+import { ReadinessOverrideBanner } from './ReadinessOverrideBanner';
 
 interface PipelineStepperCardProps {
   feeds: DataReviewFeed[];
@@ -317,6 +318,15 @@ export const PipelineStepperCard: React.FC<PipelineStepperCardProps> = ({
               </div>
             </div>
           )}
+
+          <div className="mt-5">
+            <ReadinessOverrideBanner
+              checkId="feeds_loaded"
+              issueCount={feeds.length - loadedCount}
+              issueLabel={`${feeds.length - loadedCount} pending ${feeds.length - loadedCount === 1 ? 'feed' : 'feeds'}`}
+              systemResult={`${loadedCount}/${feeds.length} feeds loaded`}
+            />
+          </div>
         </div>
       )}
     </div>

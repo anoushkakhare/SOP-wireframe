@@ -53,8 +53,11 @@ export const CycleControlsPanel: React.FC = () => {
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const [note, setNote] = useState('');
   const [isAuditOpen, setIsAuditOpen] = useState(true);
+  const [isOverridesOpen, setIsOverridesOpen] = useState(false);
 
   const status = cycle?.status ?? 'open';
+  const overrides = readiness?.overrides ?? [];
+  const ol = labels.readinessOverride;
   const steps = readiness?.steps ?? [];
   const totalSteps = steps.length || DATA_REVIEW_TOTAL_STEPS;
   const completedSteps = steps.filter((s) => s.status === 'complete').length;
@@ -138,7 +141,18 @@ export const CycleControlsPanel: React.FC = () => {
 
   return (
     <aside className="bg-surface border border-border rounded-card shadow-card p-4 sm:p-5 flex flex-col gap-4 flex-1 min-h-0">
-      <h2 className="text-sm font-semibold text-text-primary shrink-0">{l.title}</h2>
+      <div className="flex items-center justify-between gap-2 shrink-0">
+        <h2 className="text-sm font-semibold text-text-primary">{l.title}</h2>
+        {overrides.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setIsOverridesOpen(true)}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-bg text-warning border border-warning/30 hover:opacity-80 transition-opacity cursor-pointer"
+          >
+            {ol.leadershipChip(overrides.length)}
+          </button>
+        )}
+      </div>
 
       {isLoading ? (
         <div className="text-xs text-text-secondary py-4">{labels.generic.loading}</div>
@@ -369,6 +383,36 @@ export const CycleControlsPanel: React.FC = () => {
             </button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={isOverridesOpen}
+        onClose={() => setIsOverridesOpen(false)}
+        title={ol.leadershipModalTitle}
+        maxWidth="max-w-lg"
+      >
+        {overrides.length === 0 ? (
+          <p className="text-xs text-text-secondary">{ol.leadershipEmpty}</p>
+        ) : (
+          <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+            {overrides.map((ov) => (
+              <div
+                key={ov.checkId}
+                className="rounded-card border border-border bg-bg-page/60 p-3 space-y-1 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-text-primary">
+                    {ol.checkNames[ov.checkId] || ov.checkId}
+                  </span>
+                  <span className="text-[11px] text-text-secondary">
+                    {ov.byUserId} · {formatTs(ov.at)}
+                  </span>
+                </div>
+                <p className="text-text-secondary">{ov.reason}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </Modal>
     </aside>
   );

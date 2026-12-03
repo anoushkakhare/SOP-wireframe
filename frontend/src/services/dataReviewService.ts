@@ -1,5 +1,12 @@
 import { request } from './apiClient';
 import {
+  getCompletedStepsCount,
+  getStepStatuses,
+  MIN_OVERRIDE_REASON_LENGTH,
+  ReadinessOverride,
+  ReadinessOverrideCheckId,
+} from '@shared/readiness';
+import {
   BulkFixValidationRequest,
   ComboPack,
   DataReviewFeed,
@@ -7,10 +14,142 @@ import {
   DataReviewReadinessResponse,
   DataValidationData,
   InnovationProduct,
+  ReadinessCheckItem,
   SignoffRequest,
   TransactionReviewQueryParams,
   TransactionReviewResponse,
 } from '../types';
+
+const isDemoMode = (): boolean => import.meta.env.VITE_DEMO_MODE !== 'false';
+const DEMO_OVERRIDES_KEY = 'sop_demo_readiness_overrides_cycle_2026_12';
+
+function getDemoUserId(): string {
+  try {
+    const raw = localStorage.getItem('sop_user');
+    if (raw) {
+      const u = JSON.parse(raw);
+      return u?.id || u?.name || 'demand_planner';
+    }
+  } catch {}
+  return 'demand_planner';
+}
+
+function readDemoOverrides(): ReadinessOverride[] {
+  try {
+    const raw = localStorage.getItem(DEMO_OVERRIDES_KEY);
+    return raw ? (JSON.parse(raw) as ReadinessOverride[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeDemoOverrides(overrides: ReadinessOverride[]): void {
+  try {
+    localStorage.setItem(DEMO_OVERRIDES_KEY, JSON.stringify(overrides));
+  } catch {}
+}
+
+function buildDemoReadiness(overrides: ReadinessOverride[]): DataReviewReadinessResponse {
+  const overrideMap = new Map(overrides.map((o) => [o.checkId, o]));
+  const feeds = [
+    { id: 'f1', name: 'Product Master', status: 'loaded' as const },
+    { id: 'f2', name: 'Customer Master', status: 'loaded' as const },
+    { id: 'f3', name: 'Primary Sales', status: 'loaded' as const },
+    { id: 'f4', name: 'Secondary Sales', status: 'delayed' as const },
+    { id: 'f5', name: 'Inventory', status: 'pending' as const },
+  ];
+  const mappingGapsCount = 25;
+  const nullValuesCount = 12;
+  const missingItemsCount = 3;
+  const steps = getStepStatuses({
+    feeds,
+    mappingGapsCount,
+    nullValuesCount,
+    missingItemsCount,
+    innovationReviewed: false,
+    comboPacksReviewed: false,
+    signedOff: false,
+    overrides,
+  });
+  const feedsOverride = overrideMap.get('feeds_loaded') ?? null;
+  const mappingOverride = overrideMap.get('mapping_gaps') ?? null;
+  const nullsOverride = overrideMap.get('null_values') ?? null;
+  const missingOverride = overrideMap.get('missing_items') ?? null;
+
+  const blockingItems: string[] = [];
+  if (!feedsOverride) blockingItems.push('Secondary Sales feed not loaded (delayed)');
+  if (!mappingOverride) blockingItems.push(`${mappingGapsCount} missing product mappings pending resolution`);
+  if (!nullsOverride) blockingItems.push(`${nullValuesCount} null values pending replacement`);
+  if (!missingOverride) blockingItems.push(`${missingItemsCount} missing feed items pending resolution`);
+  blockingItems.push('Innovation review pending');
+  blockingItems.push('Combo packs review pending');
+
+  const checklist: ReadinessCheckItem[] = [
+    {
+      id: 'feeds_loaded',
+      label: '5 feeds loaded',
+      status: feedsOverride ? 'passed' : 'failed',
+      checked: Boolean(feedsOverride),
+      isManual: false,
+      override: feedsOverride,
+      details: '3/5 feeds loaded (Secondary Sales, Inventory)',
+    },
+    {
+      id: 'mapping_gaps',
+      label: `${mappingGapsCount} mapping gaps`,
+      status: mappingOverride ? 'passed' : 'failed',
+      checked: Boolean(mappingOverride),
+      isManual: false,
+      override: mappingOverride,
+      details: `${mappingGapsCount} missing product mappings detected`,
+    },
+    {
+      id: 'null_values',
+      label: `${nullValuesCount} null values`,
+      status: nullsOverride ? 'passed' : 'failed',
+      checked: Boolean(nullsOverride),
+      isManual: false,
+      override: nullsOverride,
+      details: `${nullValuesCount} null critical values require replacement`,
+    },
+    {
+      id: 'missing_items',
+      label: `${missingItemsCount} missing items`,
+      status: missingOverride ? 'passed' : 'failed',
+      checked: Boolean(missingOverride),
+      isManual: false,
+      override: missingOverride,
+      details: `${missingItemsCount} feed exceptions require re-run or resolution`,
+    },
+    {
+      id: 'innovation_reviewed',
+      label: 'Innovation reviewed',
+      status: 'pending',
+      checked: false,
+      isManual: true,
+      details: 'NPD launches, cannibalisation & phase-ins verified',
+    },
+    {
+      id: 'combo_packs_reviewed',
+      label: 'Combo packs reviewed',
+      status: 'pending',
+      checked: false,
+      isManual: true,
+      details: 'Promotional bundles & special pack BOMs verified',
+    },
+  ];
+
+  return {
+    totalSteps: steps.length,
+    completedSteps: getCompletedStepsCount(steps),
+    steps,
+    signedOff: false,
+    signoff: null,
+    checklist,
+    blockingItems,
+    overrides,
+  };
+}
 
 export const dataReviewService = {
   getPipeline(): Promise<DataReviewFeed[]> {
@@ -21,8 +160,15 @@ export const dataReviewService = {
     return request<DataReviewHistoryItem[]>('/data-review/history');
   },
 
-  getReadiness(): Promise<DataReviewReadinessResponse> {
-    return request<DataReviewReadinessResponse>('/data-review/readiness');
+  async getReadiness(): Promise<DataReviewReadinessResponse> {
+    try {
+      return await request<DataReviewReadinessResponse>('/data-review/readiness');
+    } catch (err) {
+      if (isDemoMode()) {
+        return buildDemoReadiness(readDemoOverrides());
+      }
+      throw err;
+    }
   },
 
   getCalendarFeeds(): Promise<any[]> {
@@ -43,6 +189,56 @@ export const dataReviewService = {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
+  },
+
+  async setReadinessOverride(
+    checkId: ReadinessOverrideCheckId,
+    reason: string
+  ): Promise<DataReviewReadinessResponse> {
+    try {
+      return await request<DataReviewReadinessResponse>('/data-review/readiness/overrides', {
+        method: 'POST',
+        body: JSON.stringify({ checkId, reason }),
+      });
+    } catch (err) {
+      if (isDemoMode()) {
+        const trimmed = reason.trim();
+        if (trimmed.length < MIN_OVERRIDE_REASON_LENGTH) {
+          throw new Error(`Override reason must be at least ${MIN_OVERRIDE_REASON_LENGTH} characters.`);
+        }
+        const current = readDemoOverrides().filter((o) => o.checkId !== checkId);
+        const next: ReadinessOverride[] = [
+          ...current,
+          {
+            checkId,
+            byUserId: getDemoUserId(),
+            reason: trimmed,
+            at: new Date().toISOString(),
+          },
+        ];
+        writeDemoOverrides(next);
+        return buildDemoReadiness(next);
+      }
+      throw err;
+    }
+  },
+
+  async removeReadinessOverride(
+    checkId: ReadinessOverrideCheckId
+  ): Promise<DataReviewReadinessResponse> {
+    try {
+      return await request<DataReviewReadinessResponse>(
+        `/data-review/readiness/overrides/${checkId}`,
+        { method: 'DELETE' }
+      );
+    } catch (err) {
+      if (isDemoMode()) {
+        const next = readDemoOverrides().filter((o) => o.checkId !== checkId);
+        writeDemoOverrides(next);
+        return buildDemoReadiness(next);
+      }
+      throw err;
+    }
   },
 
   signoff(data: SignoffRequest): Promise<DataReviewReadinessResponse> {

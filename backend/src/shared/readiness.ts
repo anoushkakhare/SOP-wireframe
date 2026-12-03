@@ -15,6 +15,28 @@ export interface ReadinessInputFeed {
   status: 'loaded' | 'delayed' | 'pending' | 'failed';
 }
 
+export type ReadinessOverrideCheckId =
+  | 'feeds_loaded'
+  | 'mapping_gaps'
+  | 'null_values'
+  | 'missing_items';
+
+export const READINESS_OVERRIDE_CHECK_IDS: ReadinessOverrideCheckId[] = [
+  'feeds_loaded',
+  'mapping_gaps',
+  'null_values',
+  'missing_items',
+];
+
+export const MIN_OVERRIDE_REASON_LENGTH = 10;
+
+export interface ReadinessOverride {
+  checkId: ReadinessOverrideCheckId;
+  byUserId: string;
+  reason: string;
+  at: string;
+}
+
 export interface ReadinessInputState {
   feeds: ReadinessInputFeed[];
   mappingGapsCount: number;
@@ -24,11 +46,18 @@ export interface ReadinessInputState {
   comboPacksReviewed: boolean;
   signedOff: boolean;
   signedBy?: string | null;
+  overrides?: ReadinessOverride[];
 }
 
 export const DATA_REVIEW_TOTAL_STEPS = 6;
 
 export function getStepStatuses(state: ReadinessInputState): StepStatus[] {
+  const overrideSet = new Set((state.overrides ?? []).map((o) => o.checkId));
+  const feedsOverridden = overrideSet.has('feeds_loaded');
+  const mappingOverridden = overrideSet.has('mapping_gaps');
+  const nullsOverridden = overrideSet.has('null_values');
+  const missingOverridden = overrideSet.has('missing_items');
+
   const totalFeeds = state.feeds.length;
   const loadedFeeds = state.feeds.filter((f) => f.status === 'loaded').length;
   const allFeedsLoaded = totalFeeds > 0 && loadedFeeds === totalFeeds;
@@ -36,19 +65,21 @@ export function getStepStatuses(state: ReadinessInputState): StepStatus[] {
     (f) => f.status === 'delayed' || f.status === 'failed'
   );
 
-  // 1. Integration pipeline: all feeds loaded (system)
+  // 1. Integration pipeline: all feeds loaded (system) or overridden
   let pipelineStatus: StepStatusValue = 'partial';
-  if (allFeedsLoaded) {
+  if (allFeedsLoaded || feedsOverridden) {
     pipelineStatus = 'complete';
   } else if (hasDelayedOrFailed) {
     pipelineStatus = 'blocked';
   }
-  const pipelineReason = `${loadedFeeds} of ${totalFeeds} feeds loaded`;
+  const pipelineReason = feedsOverridden && !allFeedsLoaded
+    ? `${loadedFeeds} of ${totalFeeds} feeds loaded (overridden)`
+    : `${loadedFeeds} of ${totalFeeds} feeds loaded`;
 
-  // 2. Data review: all feeds loaded (aligned with existing DataReviewCard/sections rule)
+  // 2. Data review: all feeds loaded (aligned with existing DataReviewCard/sections rule) or overridden
   let reviewStatus: StepStatusValue = 'partial';
   let reviewReason = loadedFeeds > 0 ? 'Review in progress' : 'Pending review';
-  if (allFeedsLoaded) {
+  if (allFeedsLoaded || feedsOverridden) {
     reviewStatus = 'complete';
     reviewReason = 'Review complete';
   } else if (pipelineStatus === 'blocked') {
@@ -56,11 +87,11 @@ export function getStepStatuses(state: ReadinessInputState): StepStatus[] {
     reviewReason = 'Awaiting pipeline fix';
   }
 
-  // 3. Data validation: 0 mapping gaps, 0 null values, 0 missing (system)
+  // 3. Data validation: 0 mapping gaps, 0 null values, 0 missing (system) or overridden
   const openIssues =
-    Math.max(0, state.mappingGapsCount) +
-    Math.max(0, state.nullValuesCount) +
-    Math.max(0, state.missingItemsCount);
+    (mappingOverridden ? 0 : Math.max(0, state.mappingGapsCount)) +
+    (nullsOverridden ? 0 : Math.max(0, state.nullValuesCount)) +
+    (missingOverridden ? 0 : Math.max(0, state.missingItemsCount));
   const validationStatus: StepStatusValue = openIssues === 0 ? 'complete' : 'partial';
   const validationReason =
     openIssues === 0

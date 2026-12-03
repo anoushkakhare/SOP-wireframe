@@ -4,6 +4,7 @@ import {
   BulkFixValidationRequest,
   ComboPack,
   InnovationProduct,
+  ReadinessOverrideCheckId,
   SignoffRequest,
   TransactionReviewQueryParams,
 } from '../types';
@@ -92,6 +93,24 @@ export function useDataReviewMutations() {
     },
   });
 
+  const setReadinessOverrideMutation = useMutation({
+    mutationFn: ({ checkId, reason }: { checkId: ReadinessOverrideCheckId; reason: string }) =>
+      dataReviewService.setReadinessOverride(checkId, reason),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['data-review-readiness'], data);
+      invalidateAll();
+    },
+  });
+
+  const removeReadinessOverrideMutation = useMutation({
+    mutationFn: (checkId: ReadinessOverrideCheckId) =>
+      dataReviewService.removeReadinessOverride(checkId),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['data-review-readiness'], data);
+      invalidateAll();
+    },
+  });
+
   const signoffMutation = useMutation({
     mutationFn: (data: SignoffRequest) => dataReviewService.signoff(data),
     onSuccess: (data) => {
@@ -163,6 +182,10 @@ export function useDataReviewMutations() {
     isLoadFeedPending: loadFeedMutation.isPending,
     updateReadiness: updateReadinessMutation.mutateAsync,
     isUpdateReadinessPending: updateReadinessMutation.isPending,
+    setReadinessOverride: setReadinessOverrideMutation.mutateAsync,
+    isSetOverridePending: setReadinessOverrideMutation.isPending,
+    removeReadinessOverride: removeReadinessOverrideMutation.mutateAsync,
+    isRemoveOverridePending: removeReadinessOverrideMutation.isPending,
     signoff: signoffMutation.mutateAsync,
     isSignoffPending: signoffMutation.isPending,
     reopen: reopenMutation.mutateAsync,

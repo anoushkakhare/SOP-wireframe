@@ -62,6 +62,28 @@ export class DataReviewController {
     }
   }
 
+  async setReadinessOverride(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const { checkId, reason } = req.body || {};
+      const userId = req.user?.id || req.user?.name || 'demand_planner';
+      const readiness = await dataReviewService.setReadinessOverride(checkId, userId, reason);
+      res.json(readiness);
+    } catch (err: any) {
+      res.status(err.statusCode || 400).json({ error: err.message || 'Error setting override' });
+    }
+  }
+
+  async removeReadinessOverride(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const checkId = req.params.checkId as any;
+      const userId = req.user?.id || req.user?.name || 'demand_planner';
+      const readiness = await dataReviewService.removeReadinessOverride(checkId, userId);
+      res.json(readiness);
+    } catch (err: any) {
+      res.status(err.statusCode || 400).json({ error: err.message || 'Error removing override' });
+    }
+  }
+
   async signoff(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const userName = req.body?.signedBy || req.user?.name || 'Demand Planner';

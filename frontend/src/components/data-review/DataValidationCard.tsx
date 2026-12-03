@@ -18,6 +18,7 @@ import { useUiStore } from '../../store/uiStore';
 import { MappingGapRow, NullValueRow } from '../../types';
 import { BulkFixMenu } from './BulkFixMenu';
 import { ValidationTabKey } from '../../utils/bulkFixFile';
+import { ReadinessOverrideBanner } from './ReadinessOverrideBanner';
 
 interface DataValidationCardProps {
   orderNumber?: number;
@@ -359,6 +360,13 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                   </tbody>
                 </table>
               </div>
+
+              <ReadinessOverrideBanner
+                checkId="mapping_gaps"
+                issueCount={mappingGaps.count}
+                issueLabel={`${mappingGaps.count} ${mappingGaps.count === 1 ? 'mapping gap' : 'mapping gaps'}`}
+                systemResult={`${mappingGaps.count} mapping gaps`}
+              />
             </div>
           )}
 
@@ -492,6 +500,13 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                   </tbody>
                 </table>
               </div>
+
+              <ReadinessOverrideBanner
+                checkId="null_values"
+                issueCount={nullValues.count}
+                issueLabel={`${nullValues.count} ${nullValues.count === 1 ? 'null value' : 'null values'}`}
+                systemResult={`${nullValues.count} null values`}
+              />
             </div>
           )}
 
@@ -576,6 +591,13 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                   Re-run integration
                 </button>
               </div>
+
+              <ReadinessOverrideBanner
+                checkId="missing_items"
+                issueCount={missingItems.count}
+                issueLabel={`${missingItems.count} ${missingItems.count === 1 ? 'missing item' : 'missing items'}`}
+                systemResult={`${missingItems.count} missing items`}
+              />
             </div>
           )}
         </div>

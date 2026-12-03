@@ -412,8 +412,20 @@ export interface DataReviewHistoryItem {
   source: string;
 }
 
-import type { StepId, StepStatus, StepStatusValue } from '@shared/readiness';
-export type { StepId, StepStatus, StepStatusValue };
+import type {
+  ReadinessOverride,
+  ReadinessOverrideCheckId,
+  StepId,
+  StepStatus,
+  StepStatusValue,
+} from '@shared/readiness';
+export type {
+  ReadinessOverride,
+  ReadinessOverrideCheckId,
+  StepId,
+  StepStatus,
+  StepStatusValue,
+};
 
 export interface ReadinessCheckItem {
   id: string;
@@ -422,6 +434,7 @@ export interface ReadinessCheckItem {
   checked: boolean;
   isManual: boolean;
   details?: string;
+  override?: ReadinessOverride | null;
 }
 
 export interface DataReviewReadinessResponse {
@@ -436,6 +449,7 @@ export interface DataReviewReadinessResponse {
   } | null;
   checklist: ReadinessCheckItem[];
   blockingItems: string[];
+  overrides?: ReadinessOverride[];
 }
 
 export interface SignoffRequest {
