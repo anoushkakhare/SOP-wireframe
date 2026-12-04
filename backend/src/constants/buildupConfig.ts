@@ -49,7 +49,7 @@ export const FORECAST_LINE_SERIES_CONFIG: readonly ForecastLineSeriesDef[] = [
   { id: 'af', label: 'Actuals + forecast', kind: 'actual', defaultVisible: true },
   { id: 'actualsPY1', label: 'Actuals, prior year', kind: 'actual', defaultVisible: true },
   { id: 'selected', label: 'Selected forecast', kind: 'forecast', defaultVisible: true },
-  { id: 'priorCycle', label: 'Prior cycle forecast', kind: 'forecast', defaultVisible: true },
+  { id: 'priorCycle', label: 'Prior cycle forecast', kind: 'forecast', defaultVisible: false },
   { id: 'baseline', label: 'Baseline forecast', kind: 'forecast', defaultVisible: false },
   { id: 'totalAhead', label: 'Total header forecast', kind: 'forecast', defaultVisible: false },
   { id: 'cd', label: 'CD forecast / actuals', kind: 'forecast', defaultVisible: false },

@@ -94,7 +94,7 @@ export const VerticalZoomSlider: React.FC<VerticalZoomSliderProps> = ({
       <div
         ref={trackRef}
         onClick={handleTrackClick}
-        className="relative w-2.5 h-full bg-slate-100 border border-slate-300 rounded-full cursor-pointer flex justify-center"
+        className="relative w-1 h-full bg-border rounded-full cursor-pointer flex justify-center"
       >
         {/* Selected Window */}
         <div
@@ -105,7 +105,7 @@ export const VerticalZoomSlider: React.FC<VerticalZoomSliderProps> = ({
             bottom: `${bottom}%`,
             height: `${top - bottom}%`,
           }}
-          className="absolute w-full bg-primary-600/25 border-y border-primary-600 cursor-ns-resize rounded-sm"
+          className="absolute w-full bg-primary-600/35 cursor-ns-resize rounded-full"
         />
 
         {/* Top Handle */}
@@ -113,24 +113,20 @@ export const VerticalZoomSlider: React.FC<VerticalZoomSliderProps> = ({
           onPointerDown={(e) => handlePointerDown('top', e)}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          style={{ bottom: `calc(${top}% - 6px)` }}
+          style={{ bottom: `calc(${top}% - 5px)` }}
           aria-label="Zoom top handle"
-          className="absolute w-3.5 h-3 bg-white border border-primary-700 rounded shadow-xs cursor-ns-resize hover:scale-110 active:scale-110 transition-transform flex items-center justify-center z-10"
-        >
-          <div className="w-1.5 h-0.5 bg-primary-700 rounded-full" />
-        </div>
+          className="absolute w-2.5 h-2.5 bg-surface border-2 border-primary-700 rounded-full shadow-xs cursor-ns-resize hover:scale-125 active:scale-125 transition-transform z-10"
+        />
 
         {/* Bottom Handle */}
         <div
           onPointerDown={(e) => handlePointerDown('bottom', e)}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          style={{ bottom: `calc(${bottom}% - 6px)` }}
+          style={{ bottom: `calc(${bottom}% - 5px)` }}
           aria-label="Zoom bottom handle"
-          className="absolute w-3.5 h-3 bg-white border border-primary-700 rounded shadow-xs cursor-ns-resize hover:scale-110 active:scale-110 transition-transform flex items-center justify-center z-10"
-        >
-          <div className="w-1.5 h-0.5 bg-primary-700 rounded-full" />
-        </div>
+          className="absolute w-2.5 h-2.5 bg-surface border-2 border-primary-700 rounded-full shadow-xs cursor-ns-resize hover:scale-125 active:scale-125 transition-transform z-10"
+        />
       </div>
     </div>
   );

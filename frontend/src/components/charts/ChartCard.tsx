@@ -42,16 +42,17 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       }`}
     >
       {/* Chart header */}
-      <div className={`flex items-center justify-between px-3.5 ${isFullscreen ? 'py-2' : 'py-2.5'} border-b border-border bg-surface select-none shrink-0`}>
-        <div className="flex flex-col min-w-0">
+      <div className="flex items-center justify-between px-3.5 h-[54px] border-b border-border bg-surface select-none shrink-0">
+        <div className="flex flex-col justify-center min-w-0">
           <h3 className="text-sm font-semibold text-text-primary tracking-tight truncate">
             {title}
           </h3>
-          {subtitle && (
-            <p className="text-[11px] text-text-secondary truncate leading-tight">
-              {subtitle}
-            </p>
-          )}
+          <p
+            aria-hidden={!subtitle}
+            className="text-[11px] text-text-secondary truncate leading-tight min-h-[14px]"
+          >
+            {subtitle || '\u00A0'}
+          </p>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">

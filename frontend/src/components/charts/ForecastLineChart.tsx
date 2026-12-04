@@ -19,6 +19,7 @@ import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
+import { computeAutoThinInterval } from '../../utils/xAxisLabels';
 
 // ── Design-system colour constants (backed by CSS theme tokens in index.css)
 const COLORS = {
@@ -44,7 +45,10 @@ const SERIES_COLORS: Record<string, string> = {
 
 export const getSeriesColor = (id: string): string => SERIES_COLORS[id] ?? 'var(--color-line-baseline)';
 
-const VISIBILITY_STORAGE_KEY = 'forecast-line-visibility:v3';
+const DEFAULT_TREND_SERIES = new Set(['af', 'actualsPY1', 'selected']);
+const isTrendDefaultVisible = (id: string): boolean => DEFAULT_TREND_SERIES.has(id);
+
+const VISIBILITY_STORAGE_KEY = 'forecast-line-visibility:v4';
 
 function loadVisibility(): Record<string, boolean> {
   try {
@@ -83,7 +87,7 @@ export function useForecastLineVisibility(apiSeries: ForecastLineSeriesItem[] = 
   const resetVisibility = () => {
     const next: Record<string, boolean> = { band: true };
     for (const s of apiSeries) {
-      next[s.id] = s.defaultVisible;
+      next[s.id] = isTrendDefaultVisible(s.id);
     }
     setVisibilityMap(next);
     saveVisibility(next);
@@ -265,13 +269,14 @@ const SeriesChipsList: React.FC<SeriesChipsListProps> = ({
       )}
 
       {apiSeries.map((s) => {
-        const visible = isSeriesVisible(s.id, s.defaultVisible);
+        const defaultVis = isTrendDefaultVisible(s.id);
+        const visible = isSeriesVisible(s.id, defaultVis);
         const color = getSeriesColor(s.id);
         return (
           <button
             key={s.id}
             type="button"
-            onClick={() => toggleSeries(s.id, s.defaultVisible)}
+            onClick={() => toggleSeries(s.id, defaultVis)}
             onMouseEnter={() => setHoveredId(s.id)}
             onMouseLeave={() => setHoveredId(null)}
             aria-pressed={visible}
@@ -426,6 +431,20 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
   const measureLabel = measure === 'value' ? 'Value (₹)' : measure === 'cases' ? 'Cases' : 'Units';
 
   const [zoomRange, setZoomRange] = useState<[number, number]>([0, 100]);
+  const plotContainerRef = useRef<HTMLDivElement>(null);
+  const [plotContainerWidth, setPlotContainerWidth] = useState(0);
+
+  useEffect(() => {
+    const el = plotContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setPlotContainerWidth(entry.contentRect.width);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const apiSeries = forecastLines?.series ?? [];
   const internalVisibility = useForecastLineVisibility(apiSeries);
   const activeVisibility = visibility ?? internalVisibility;
@@ -513,7 +532,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
         ? data.flatMap((d) => [d.worstCase, d.bestCase].filter((v): v is number => typeof v === 'number'))
         : []),
       ...apiSeries
-        .filter((s) => isSeriesVisible(s.id, s.defaultVisible))
+        .filter((s) => isSeriesVisible(s.id, isTrendDefaultVisible(s.id)))
         .flatMap((s) => s.values.filter((v): v is number => typeof v === 'number')),
     ]
     : data.flatMap((d) =>
@@ -529,6 +548,11 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
   const isZoomed = zoomRange[0] > 0 || zoomRange[1] < 100;
   const yMin = Math.round(naturalMin + (naturalMax - naturalMin) * (zoomRange[0] / 100));
   const yMax = Math.max(yMin + 1, Math.round(naturalMin + (naturalMax - naturalMin) * (zoomRange[1] / 100)));
+
+  const xAxisInterval = computeAutoThinInterval(
+    chartData.map((d) => String(d.time ?? '')),
+    plotContainerWidth
+  );
 
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
@@ -548,7 +572,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
         )}
 
         {/* Main chart area */}
-        <div className="flex-1 h-full min-h-0">
+        <div ref={plotContainerRef} className="flex-1 h-full min-h-0">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               data={chartData}
@@ -557,6 +581,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
               <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} vertical={false} />
               <XAxis
                 dataKey="time"
+                interval={xAxisInterval}
                 tick={<CustomLineXAxisTick />}
                 tickLine={false}
                 axisLine={{ stroke: COLORS.grid }}
@@ -629,7 +654,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                     }
 
                     if (hasApiSeries) {
-                      const visibleSeries = apiSeries.filter((s) => isSeriesVisible(s.id, s.defaultVisible));
+                      const visibleSeries = apiSeries.filter((s) => isSeriesVisible(s.id, isTrendDefaultVisible(s.id)));
                       return (
                         <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
                           <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
@@ -794,8 +819,8 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                     <>
                       {/* Non-af series rendered first so af draws on top */}
                       {[
-                        ...apiSeries.filter((s) => s.id !== 'af' && isSeriesVisible(s.id, s.defaultVisible)),
-                        ...apiSeries.filter((s) => s.id === 'af' && isSeriesVisible(s.id, s.defaultVisible)),
+                        ...apiSeries.filter((s) => s.id !== 'af' && isSeriesVisible(s.id, isTrendDefaultVisible(s.id))),
+                        ...apiSeries.filter((s) => s.id === 'af' && isSeriesVisible(s.id, isTrendDefaultVisible(s.id))),
                       ].map((s) => {
                         const color = getSeriesColor(s.id);
                         const isHero = s.id === 'af';

@@ -18,7 +18,7 @@ import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
 import { getSeriesColor, renderSeriesMarker } from './ForecastLineChart';
-import { computeXAxisLayout, XAxisLayout } from '../../utils/xAxisLabels';
+import { computeAutoThinInterval } from '../../utils/xAxisLabels';
 
 const BAR_COLORS: Record<string, string> = {
   selected: 'var(--color-bu-selected)',
@@ -34,11 +34,11 @@ const BAR_ORDER: Array<{ id: string; defaultLabel: string }> = [
   { id: 'specialPack', defaultLabel: 'Special pack placeholder' },
 ];
 
-const DEFAULT_BUILDUP_LINES = new Set(['af', 'actualsPY1', 'priorCycle']);
+const DEFAULT_BUILDUP_LINES = new Set(['af', 'actualsPY1']);
 
 const AXIS_COLOR = 'var(--color-text-secondary)';
 const GRID_COLOR = 'var(--color-chart-grid)';
-const VISIBILITY_STORAGE_KEY = 'buildup-chart-visibility:v2';
+const VISIBILITY_STORAGE_KEY = 'buildup-chart-visibility:v3';
 
 function loadVisibility(): Record<string, boolean> {
   try {
@@ -270,55 +270,29 @@ export const BuildupSeriesPopover: React.FC<BuildupSeriesPopoverProps> = ({
 };
 
 const CustomBuildupXAxisTick = (props: any) => {
-  const { x, y, payload, layout } = props as {
+  const { x, y, payload } = props as {
     x: number;
     y: number;
     payload?: { value?: string };
-    layout: XAxisLayout;
   };
   const fullText = String(payload?.value || '');
   const splitTooltip = getStraddlingTooltip(fullText);
   const fill = splitTooltip ? 'var(--color-warning)' : AXIS_COLOR;
   const fontWeight = splitTooltip ? 600 : 500;
 
-  if (layout.rotate) {
-    return (
-      <g transform={`translate(${x},${y})`}>
-        <title>{splitTooltip || fullText}</title>
-        <text
-          x={0}
-          y={0}
-          dy={10}
-          dx={-4}
-          textAnchor="end"
-          transform="rotate(-35)"
-          fill={fill}
-          fontSize={11}
-          fontWeight={fontWeight}
-        >
-          {fullText}
-        </text>
-      </g>
-    );
-  }
-
-  const lines = layout.wrappedMap.get(fullText) ?? [fullText];
   return (
     <g transform={`translate(${x},${y})`}>
       <title>{splitTooltip || fullText}</title>
       <text
         x={0}
         y={0}
+        dy={12}
         textAnchor="middle"
         fill={fill}
         fontSize={11}
         fontWeight={fontWeight}
       >
-        {lines.map((line, idx) => (
-          <tspan key={idx} x={0} dy={idx === 0 ? 11 : 13}>
-            {line}
-          </tspan>
-        ))}
+        {fullText}
       </text>
     </g>
   );
@@ -435,7 +409,10 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
   const yMin = Math.round((maxTotal * zoomRange[0]) / 100);
   const yMax = Math.max(yMin + 1, Math.round((maxTotal * zoomRange[1]) / 100));
 
-  const xAxisLayout = computeXAxisLayout(data.x, plotContainerWidth, 64);
+  const needsScroll = data.x.length > 20;
+  const minPlotWidth = needsScroll ? data.x.length * 64 : 0;
+  const effectivePlotWidth = needsScroll ? minPlotWidth : plotContainerWidth;
+  const xAxisInterval = computeAutoThinInterval(data.x, effectivePlotWidth);
 
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
@@ -458,21 +435,20 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
           <div
             style={{
               minWidth: '100%',
-              width: xAxisLayout.needsScroll ? `${xAxisLayout.minPlotWidth}px` : '100%',
+              width: needsScroll ? `${minPlotWidth}px` : '100%',
               height: '100%',
             }}
           >
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={chartData}
-                margin={{ top: isFullscreen ? 8 : 16, right: 15, left: 0, bottom: xAxisLayout.bottomMargin }}
+                margin={{ top: isFullscreen ? 8 : 16, right: 15, left: 0, bottom: 5 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
                 <XAxis
                   dataKey="time"
-                  interval={0}
-                  tick={<CustomBuildupXAxisTick layout={xAxisLayout} />}
-                  height={xAxisLayout.xAxisHeight}
+                  interval={xAxisInterval}
+                  tick={<CustomBuildupXAxisTick />}
                   tickLine={false}
                   axisLine={{ stroke: GRID_COLOR }}
                 />

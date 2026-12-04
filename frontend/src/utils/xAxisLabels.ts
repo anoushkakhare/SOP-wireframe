@@ -12,6 +12,28 @@ export function measureLabelWidth(text: string, font: string = TICK_FONT): numbe
   return cachedCtx.measureText(text).width;
 }
 
+/**
+ * Compute an auto-thinned Recharts `interval` (0 = show every tick,
+ * 1 = every 2nd, 2 = every 3rd, etc.) so horizontal month labels never overlap.
+ */
+export function computeAutoThinInterval(
+  labels: string[],
+  containerWidth: number,
+  reservedWidth = 65,
+  gap = 12
+): number {
+  if (labels.length <= 1 || containerWidth <= 0) return 0;
+  const plotWidth = Math.max(80, containerWidth - reservedWidth);
+  const slotWidth = plotWidth / labels.length;
+  const maxLabelWidth = labels.reduce(
+    (max, lbl) => Math.max(max, measureLabelWidth(lbl)),
+    0
+  );
+  const neededWidth = maxLabelWidth + gap;
+  if (neededWidth <= slotWidth) return 0;
+  return Math.max(0, Math.ceil(neededWidth / slotWidth) - 1);
+}
+
 export function wrapLabelToTwoLines(label: string, maxWidth: number): string[] | null {
   if (measureLabelWidth(label) <= maxWidth) return [label];
 
