@@ -268,7 +268,7 @@ export const labels = {
     modeChip: {
       view:      'View mode',
       edit:      'Edit mode',
-      delta:     'Change log',
+      delta:     'Delta view',
     },
     scaleChip: {
       measureLabel: {
@@ -288,12 +288,12 @@ export const labels = {
       },
     },
     floatingButtons: {
-      editForecast:    'Edit forecast',
+      editMode:        'Edit mode',
       switchToView:    'Switch to view',
-      showChangeLog:   'Show change log',
-      hideChangeLog:   'Hide change log',
+      deltaView:       'Delta view: show changes vs the original',
       saveChanges:     'Save changes',
-      closeTable:      'Close table',
+      discardChanges:  'Discard changes',
+      hideTable:       'Hide table',
     },
     disabledReasons: {
       reviewMode:  'Table editing disabled in review mode',

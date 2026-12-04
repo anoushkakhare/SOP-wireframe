@@ -78,7 +78,7 @@ export const TableExportButton: React.FC<TableExportButtonProps> = ({ tableData 
         onClick={() => setIsOpen(true)}
         disabled={!tableData}
         title={l.tableTooltip}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-card border border-border bg-surface text-xs font-medium text-text-primary hover:bg-primary-50 hover:text-primary-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+        className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-card border border-border bg-surface text-xs font-medium text-text-secondary hover:border-primary-700 hover:text-primary-700 hover:bg-primary-50 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm transition-colors"
       >
         <Download className="w-3.5 h-3.5" />
         <span>{l.tableButton}</span>

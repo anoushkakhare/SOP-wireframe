@@ -9,7 +9,7 @@ interface DeltaCellProps {
 }
 
 /**
- * DeltaCell – shows a signed delta value in the change-log view.
+ * DeltaCell – shows a signed delta value in the delta view.
  * Positive → positive-green tinted bg; Negative → negative-red tinted bg.
  */
 export const DeltaCell: React.FC<DeltaCellProps> = ({ delta, measure, scale }) => {

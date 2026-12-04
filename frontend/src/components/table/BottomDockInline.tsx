@@ -91,15 +91,21 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
     setMode(mode === 'delta' ? 'view' : 'delta');
   };
 
-  const handleCloseOrSave = () => {
-    if (mode === 'edit') {
-      saveEdits();
-      addToast(labels.toasts.editSaved, 'success');
-    } else if (onClose) {
+  const handleHideTable = () => {
+    if (onClose) {
       onClose();
     } else {
       if (hasDraft) discardEdits();
       setTableVisible(false);
+    }
+  };
+
+  const handleCloseOrSave = () => {
+    if (mode === 'edit') {
+      saveEdits();
+      addToast(labels.toasts.editSaved, 'success');
+    } else {
+      handleHideTable();
     }
   };
 
@@ -125,6 +131,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
             onToggleEdit={handleToggleEdit}
             onToggleDelta={handleToggleDelta}
             onCloseOrSave={handleCloseOrSave}
+            onHideTable={handleHideTable}
             canEdit={canEdit}
             disabledTooltip={disabledReason}
           />

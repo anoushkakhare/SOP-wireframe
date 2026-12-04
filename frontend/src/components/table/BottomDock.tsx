@@ -150,15 +150,23 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     setMode(mode === 'delta' ? 'view' : 'delta');
   };
 
+  const handleHideTable = () => {
+    if (mode === 'edit' && (hasDraft || hasUnsavedEdits())) {
+      setDiscardConfirmModalOpen(true);
+      return;
+    }
+    if (hasDraft) {
+      discardEdits();
+    }
+    setTableVisible(false);
+  };
+
   const handleCloseOrSave = () => {
     if (mode === 'edit') {
       saveEdits();
       addToast(labels.toasts.editSaved, 'success');
     } else {
-      if (hasDraft) {
-        discardEdits();
-      }
-      setTableVisible(false);
+      handleHideTable();
     }
   };
 
@@ -251,6 +259,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             onToggleEdit={handleToggleEdit}
             onToggleDelta={handleToggleDelta}
             onCloseOrSave={handleCloseOrSave}
+            onHideTable={handleHideTable}
             canEdit={isReviewMode ? false : (isEditActivity ? true : canEdit)}
             disabledTooltip={disabledReason}
           />

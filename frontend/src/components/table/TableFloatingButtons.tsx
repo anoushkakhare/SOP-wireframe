@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pencil, Eye, X, Check } from 'lucide-react';
+import { SquarePen, Triangle, PanelBottomClose, X, Check } from 'lucide-react';
 import { TableMode } from '../../store/tableStore';
 import { labels } from '../../constants/labels';
 
@@ -8,84 +8,110 @@ interface TableFloatingButtonsProps {
     onToggleEdit: () => void;
     onToggleDelta: () => void;
     onCloseOrSave: () => void;
+    onHideTable?: () => void;
     canEdit?: boolean;
     disabledTooltip?: string;
 }
 
 /**
- * TableFloatingButtons – three circular icon buttons in the table dock bar.
- *
- * Button 1: Edit forecast ↔ Switch to view
- * Button 2: Show/hide change log (±)
- * Button 3: Save changes (edit mode) ↔ Close table
- *
- * Active states use primary-700 fill; save uses primary-700; close is neutral.
+ * TableFloatingButtons – 32px, 8px-radius toolbar action controls:
+ * - Segmented mode pair: Edit (SquarePen) | Delta view (Triangle)
+ * - In Edit mode: Save (solid primary Check) and Discard (ghost X)
+ * - Hide table (ghost PanelBottomClose)
  */
 export const TableFloatingButtons: React.FC<TableFloatingButtonsProps> = ({
     mode,
     onToggleEdit,
     onToggleDelta,
     onCloseOrSave,
+    onHideTable,
     canEdit = true,
     disabledTooltip,
 }) => {
     const isEditing = mode === 'edit';
     const isDelta = mode === 'delta';
-    const { floatingButtons: l } = labels.table;
+    const { floatingButtons: l, disabledReasons } = labels.table;
 
     const editTooltip = !canEdit
-        ? (disabledTooltip || 'Switch to Month or Week to edit')
-        : isEditing
-        ? l.switchToView
-        : l.editForecast;
+        ? (disabledTooltip || disabledReasons.timeGrain)
+        : l.editMode;
+
+    const handleHide = onHideTable ?? (!isEditing ? onCloseOrSave : undefined);
 
     return (
         <div className="flex items-center gap-2">
-            {/* 1. Edit ↔ View */}
-            <button
-                type="button"
-                onClick={canEdit ? onToggleEdit : undefined}
-                disabled={!canEdit}
-                title={editTooltip}
-                aria-label={editTooltip}
-                className={`w-8 h-8 rounded-full border flex items-center justify-center shadow-sm transition-all ${
-                    !canEdit
-                        ? 'opacity-40 cursor-not-allowed bg-surface text-text-secondary border-border'
-                        : isEditing
-                        ? 'bg-primary-700 text-white border-primary-700 hover:scale-105'
-                        : 'bg-surface text-text-secondary border-border hover:border-primary-700 hover:text-primary-700 hover:bg-primary-50 hover:scale-105'
-                }`}
-            >
-                {isEditing ? <Eye className="w-4 h-4" /> : <Pencil className="w-3.5 h-3.5" />}
-            </button>
-
-            {/* 2. Change log toggle */}
-            <button
-                type="button"
-                onClick={onToggleDelta}
-                title={isDelta ? l.hideChangeLog : l.showChangeLog}
-                aria-label={isDelta ? l.hideChangeLog : l.showChangeLog}
-                className={`w-8 h-8 rounded-full border flex items-center justify-center shadow-sm transition-all hover:scale-105 ${isDelta
-                        ? 'bg-primary-700 text-white border-primary-700 font-bold'
-                        : 'bg-surface text-text-secondary border-border hover:border-primary-700 hover:text-primary-700 hover:bg-primary-50 font-semibold'
+            {/* Mode pair: Edit | Delta view */}
+            <div className="inline-flex items-center h-8 rounded-card shadow-sm" role="group" aria-label="Table mode">
+                <button
+                    type="button"
+                    onClick={canEdit ? onToggleEdit : undefined}
+                    disabled={!canEdit}
+                    title={editTooltip}
+                    aria-label={editTooltip}
+                    aria-pressed={isEditing}
+                    className={`w-8 h-8 rounded-l-card border flex items-center justify-center transition-colors ${
+                        !canEdit
+                            ? 'opacity-40 cursor-not-allowed bg-surface text-text-disabled border-border'
+                            : isEditing
+                            ? 'z-10 bg-primary-100 text-primary-700 border-primary-300'
+                            : 'bg-surface text-text-secondary border-border hover:border-primary-700 hover:text-primary-700 hover:bg-primary-50'
                     }`}
-            >
-                <span className="text-sm leading-none font-bold">±</span>
-            </button>
+                >
+                    <SquarePen className="w-4 h-4" />
+                </button>
 
-            {/* 3. Save (edit) ↔ Close */}
-            <button
-                type="button"
-                onClick={onCloseOrSave}
-                title={isEditing ? l.saveChanges : l.closeTable}
-                aria-label={isEditing ? l.saveChanges : l.closeTable}
-                className={`w-8 h-8 rounded-full border flex items-center justify-center shadow-sm transition-all hover:scale-105 ${isEditing
-                        ? 'bg-primary-700 text-white border-primary-700 hover:bg-primary-900'
-                        : 'bg-surface text-text-secondary border-border hover:border-negative hover:text-negative hover:bg-negative-bg'
+                <button
+                    type="button"
+                    onClick={onToggleDelta}
+                    title={l.deltaView}
+                    aria-label={l.deltaView}
+                    aria-pressed={isDelta}
+                    className={`w-8 h-8 rounded-r-card -ml-px border flex items-center justify-center transition-colors ${
+                        isDelta
+                            ? 'z-10 bg-primary-100 text-primary-700 border-primary-300'
+                            : 'bg-surface text-text-secondary border-border hover:border-primary-700 hover:text-primary-700 hover:bg-primary-50'
                     }`}
-            >
-                {isEditing ? <Check className="w-4 h-4" /> : <X className="w-4 h-4" />}
-            </button>
+                >
+                    <Triangle className="w-4 h-4" strokeWidth={1.75} />
+                </button>
+            </div>
+
+            {/* Edit mode actions: Save (solid primary) + Discard (ghost) */}
+            {isEditing && (
+                <>
+                    <button
+                        type="button"
+                        onClick={onCloseOrSave}
+                        title={l.saveChanges}
+                        aria-label={l.saveChanges}
+                        className="w-8 h-8 rounded-card bg-primary-700 text-white hover:bg-primary-900 flex items-center justify-center shadow-sm transition-colors"
+                    >
+                        <Check className="w-4 h-4" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onToggleEdit}
+                        title={l.discardChanges}
+                        aria-label={l.discardChanges}
+                        className="w-8 h-8 rounded-card text-text-secondary hover:bg-negative-bg hover:text-negative flex items-center justify-center transition-colors"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                </>
+            )}
+
+            {/* Hide table (ghost) */}
+            {handleHide && (
+                <button
+                    type="button"
+                    onClick={handleHide}
+                    title={l.hideTable}
+                    aria-label={l.hideTable}
+                    className="w-8 h-8 rounded-card text-text-secondary hover:bg-primary-100/60 hover:text-text-primary flex items-center justify-center transition-colors"
+                >
+                    <PanelBottomClose className="w-4 h-4" />
+                </button>
+            )}
         </div>
     );
 };

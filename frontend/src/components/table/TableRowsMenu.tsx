@@ -33,7 +33,7 @@ export const TableRowsMenu: React.FC<TableRowsMenuProps> = ({ rowLabels }) => {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`h-8 px-2.5 rounded-full border text-xs font-medium flex items-center gap-1.5 shadow-sm transition-all ${open || !isDefault
+        className={`h-8 px-2.5 rounded-card border text-xs font-medium flex items-center gap-1.5 shadow-sm transition-all ${open || !isDefault
             ? 'bg-primary-700 text-white border-primary-700'
             : 'bg-surface text-text-secondary border-border hover:border-primary-700 hover:text-primary-700 hover:bg-primary-50'
           }`}
