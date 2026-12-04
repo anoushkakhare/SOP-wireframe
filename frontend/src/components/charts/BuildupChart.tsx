@@ -24,9 +24,10 @@ import {
   FormattedTimeLabel,
 } from '../../utils/xAxisLabels';
 import { CompactLegendRow, CompactLegendItem } from './CompactLegendRow';
+import { getCategoryBaseColour } from '../../constants/colours';
 
 const BAR_COLORS: Record<string, string> = {
-  selected: 'var(--color-bu-selected)',
+  selected: getCategoryBaseColour('Foods'),
   totalAssumptions: 'var(--color-bu-assumptions)',
   mixedBrand: 'var(--color-bu-mixed-brand)',
   specialPack: 'var(--color-bu-special-pack)',

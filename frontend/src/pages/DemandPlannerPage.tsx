@@ -144,7 +144,8 @@ export const DemandPlannerPage: React.FC = () => {
       return;
     }
     setFullscreenChartId(null);
-  }, [hasUnsavedEdits, setDiscardConfirmModalOpen, setFullscreenChartId]);
+    setTableVisible(false);
+  }, [hasUnsavedEdits, setDiscardConfirmModalOpen, setFullscreenChartId, setTableVisible]);
 
   const handleRequestHideTable = React.useCallback(() => {
     if (hasUnsavedEdits()) {
@@ -200,6 +201,7 @@ export const DemandPlannerPage: React.FC = () => {
         document.querySelector('[data-fullscreen-table]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
     } else if (prev && !fullscreenChartId) {
+      setTableVisible(false);
       if (mode === 'edit' && !hasUnsavedEdits()) {
         setMode('view');
       }
@@ -367,6 +369,7 @@ export const DemandPlannerPage: React.FC = () => {
     if (pendingCloseFullscreenRef.current) {
       pendingCloseFullscreenRef.current = false;
       setFullscreenChartId(null);
+      setTableVisible(false);
     }
     if (pendingHideTableRef.current) {
       pendingHideTableRef.current = false;
