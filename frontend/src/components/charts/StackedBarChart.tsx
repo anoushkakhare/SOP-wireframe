@@ -80,32 +80,6 @@ const CustomXAxisTick = (props: any) => {
     });
   };
 
-  if (layout.rotate) {
-    return (
-      <g
-        transform={`translate(${x},${y})`}
-        style={{ pointerEvents: 'all' }}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={() => onHoverLabel?.(null)}
-      >
-        <title>{tooltipText}</title>
-        <text
-          x={0}
-          y={0}
-          dy={10}
-          dx={-4}
-          textAnchor="end"
-          transform="rotate(-35)"
-          fill={fill}
-          fontSize={11}
-          fontWeight={fontWeight}
-        >
-          {fullText}
-        </text>
-      </g>
-    );
-  }
-
   const lines = layout.wrappedMap.get(fullText) ?? [fullText];
   return (
     <g
@@ -272,307 +246,307 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
 
   const compactLegendItems: CompactLegendItem[] = isComparing
     ? [
-        { id: 'compareA', label: nameA, color: 'var(--color-compare-a)', kind: 'square' },
-        { id: 'compareB', label: nameB, color: 'var(--color-compare-b)', kind: 'square' },
-      ]
+      { id: 'compareA', label: nameA, color: 'var(--color-compare-a)', kind: 'square' },
+      { id: 'compareB', label: nameB, color: 'var(--color-compare-b)', kind: 'square' },
+    ]
     : APG_DISPLAY_ORDER.map((cg) => ({
-        id: cg,
-        label: cg,
-        color: APG_COLORS[cg] || APG_COLOR_FALLBACK,
-        kind: 'square',
-      }));
+      id: cg,
+      label: cg,
+      color: APG_COLORS[cg] || APG_COLOR_FALLBACK,
+      kind: 'square',
+    }));
 
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
       {!isFullscreen && <CompactLegendRow items={compactLegendItems} />}
       <div className="flex-1 flex flex-row relative min-h-0">
-      {/* Zoomed chip */}
-      {isZoomed && (
-        <div className="absolute top-1 right-8 z-20 flex items-center gap-1.5 px-2 py-0.5 bg-primary-50 border border-primary-200 rounded text-[11px] text-primary-800 shadow-sm">
-          <span>Y-axis zoomed</span>
-          <button
-            type="button"
-            onClick={() => setZoomRange([0, 100])}
-            className="text-primary-700 underline font-medium hover:text-primary-900 ml-1"
-          >
-            Reset zoom
-          </button>
-        </div>
-      )}
-
-      {/* Axis label hover tooltip */}
-      {hoveredLabel && (
-        <div
-          className="fixed z-50 pointer-events-none bg-surface border border-border px-2.5 py-1 text-xs font-semibold text-text-primary shadow-md rounded-card whitespace-nowrap"
-          style={{
-            left: hoveredLabel.left,
-            top: hoveredLabel.top,
-            transform: 'translate(-50%, -100%)',
-          }}
-        >
-          {hoveredLabel.text}
-        </div>
-      )}
-
-      {/* Horizontal scrollable plot area */}
-      <div
-        ref={plotContainerRef}
-        onScroll={() => hoveredLabel && setHoveredLabel(null)}
-        className="flex-1 h-full min-h-0 overflow-x-auto overflow-y-hidden"
-      >
-        <div
-          style={{
-            minWidth: '100%',
-            width: xAxisLayout.needsScroll ? `${xAxisLayout.minPlotWidth}px` : '100%',
-            height: '100%',
-          }}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={chartData}
-              margin={{
-                top: isFullscreen ? (isComparing ? 26 : 18) : 4,
-                right: 15,
-                left: 0,
-                bottom: xAxisLayout.bottomMargin,
-              }}
+        {/* Zoomed chip */}
+        {isZoomed && (
+          <div className="absolute top-1 right-8 z-20 flex items-center gap-1.5 px-2 py-0.5 bg-primary-50 border border-primary-200 rounded text-[11px] text-primary-800 shadow-sm">
+            <span>Y-axis zoomed</span>
+            <button
+              type="button"
+              onClick={() => setZoomRange([0, 100])}
+              className="text-primary-700 underline font-medium hover:text-primary-900 ml-1"
             >
-              <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
-              <XAxis
-                dataKey="category"
-                interval={0}
-                tick={<CustomXAxisTick layout={xAxisLayout} compact={!isFullscreen} onHoverLabel={setHoveredLabel} />}
-                height={xAxisLayout.xAxisHeight}
-                tickLine={false}
-                axisLine={{ stroke: GRID_COLOR }}
-              />
-              <YAxis
-                tick={{ fontSize: 12, fill: AXIS_COLOR }}
-                tickLine={false}
-                axisLine={{ stroke: GRID_COLOR }}
-                tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure })}
-                name={measureLabel}
-                domain={isZoomed ? [yMin, yMax] : [0, 'auto']}
-                allowDataOverflow={true}
-              />
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (active && payload && payload.length) {
-                    const item = payload[0].payload;
+              Reset zoom
+            </button>
+          </div>
+        )}
 
-                    if (isComparing) {
-                      const totA = item.seriesA;
-                      const totB = item.seriesB;
-                      const delta = item.delta;
-                      const isDeltaPos = delta >= 0;
-                      const pct = totA > 0 ? ((delta / totA) * 100).toFixed(1) : null;
+        {/* Axis label hover tooltip */}
+        {hoveredLabel && (
+          <div
+            className="fixed z-50 pointer-events-none bg-surface border border-border px-2.5 py-1 text-xs font-semibold text-text-primary shadow-md rounded-card whitespace-nowrap"
+            style={{
+              left: hoveredLabel.left,
+              top: hoveredLabel.top,
+              transform: 'translate(-50%, -100%)',
+            }}
+          >
+            {hoveredLabel.text}
+          </div>
+        )}
 
+        {/* Horizontal scrollable plot area */}
+        <div
+          ref={plotContainerRef}
+          onScroll={() => hoveredLabel && setHoveredLabel(null)}
+          className="flex-1 h-full min-h-0 overflow-x-auto overflow-y-hidden"
+        >
+          <div
+            style={{
+              minWidth: '100%',
+              width: xAxisLayout.needsScroll ? `${xAxisLayout.minPlotWidth}px` : '100%',
+              height: '100%',
+            }}
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={chartData}
+                margin={{
+                  top: isFullscreen ? (isComparing ? 26 : 18) : 4,
+                  right: 15,
+                  left: 0,
+                  bottom: xAxisLayout.bottomMargin,
+                }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
+                <XAxis
+                  dataKey="category"
+                  interval={0}
+                  tick={<CustomXAxisTick layout={xAxisLayout} compact={!isFullscreen} onHoverLabel={setHoveredLabel} />}
+                  height={xAxisLayout.xAxisHeight}
+                  tickLine={false}
+                  axisLine={{ stroke: GRID_COLOR }}
+                />
+                <YAxis
+                  tick={{ fontSize: 12, fill: AXIS_COLOR }}
+                  tickLine={false}
+                  axisLine={{ stroke: GRID_COLOR }}
+                  tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure })}
+                  name={measureLabel}
+                  domain={isZoomed ? [yMin, yMax] : [0, 'auto']}
+                  allowDataOverflow={true}
+                />
+                <Tooltip
+                  content={({ active, payload, label }) => {
+                    if (active && payload && payload.length) {
+                      const item = payload[0].payload;
+
+                      if (isComparing) {
+                        const totA = item.seriesA;
+                        const totB = item.seriesB;
+                        const delta = item.delta;
+                        const isDeltaPos = delta >= 0;
+                        const pct = totA > 0 ? ((delta / totA) * 100).toFixed(1) : null;
+
+                        return (
+                          <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-2 z-50 max-w-xs">
+                            <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
+                              <span>{label}</span>
+                              <span className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
+                                Clustered Compare
+                              </span>
+                            </div>
+
+                            <div className={`text-xs font-bold ${isDeltaPos ? 'text-positive' : 'text-negative'} flex items-center justify-between`}>
+                              <span>Delta (B - A):</span>
+                              <span>{isDeltaPos ? '+' : ''}{formatCompactNumber(delta, { measure })} {pct ? `(${isDeltaPos ? '+' : ''}${pct}%)` : ''}</span>
+                            </div>
+
+                            {/* Series A (Indigo) with APG split */}
+                            <div className="bg-primary-50/50 p-1.5 rounded border border-primary-100 space-y-1">
+                              <div className="flex justify-between font-bold text-primary-900 border-b border-primary-200/50 pb-0.5">
+                                <span className="flex items-center gap-1.5">
+                                  <span
+                                    className="w-2 h-2 rounded-full inline-block"
+                                    style={{ backgroundColor: 'var(--color-compare-a)' }}
+                                  />
+                                  {nameA} (A):
+                                </span>
+                                <span>{formatCompactNumber(totA, { isNeutral: true, measure })}</span>
+                              </div>
+                              <div className="space-y-0.5 text-[11px] text-text-secondary">
+                                {APG_DISPLAY_ORDER.map((cg) => {
+                                  const val = item.segmentsA?.[cg] ?? 0;
+                                  return (
+                                    <div key={cg} className="flex justify-between items-center gap-2">
+                                      <span className="flex items-center gap-1.5">
+                                        <span
+                                          className="w-2 h-2 rounded-full inline-block shrink-0"
+                                          style={{ backgroundColor: APG_COLORS[cg] || APG_COLOR_FALLBACK }}
+                                        />
+                                        <span>{cg}:</span>
+                                      </span>
+                                      <span className="tabular-nums font-medium text-text-primary">{formatCompactNumber(val, { isNeutral: true, measure })}</span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* Series B (Amber) with APG split */}
+                            <div className="bg-amber-50/50 p-1.5 rounded border border-amber-200 space-y-1">
+                              <div className="flex justify-between font-bold text-amber-900 border-b border-amber-200/50 pb-0.5">
+                                <span className="flex items-center gap-1.5">
+                                  <span
+                                    className="w-2 h-2 rounded-full inline-block"
+                                    style={{ backgroundColor: 'var(--color-compare-b)' }}
+                                  />
+                                  {nameB} (B):
+                                </span>
+                                <span>{formatCompactNumber(totB, { isNeutral: true, measure })}</span>
+                              </div>
+                              <div className="space-y-0.5 text-[11px] text-text-secondary">
+                                {APG_DISPLAY_ORDER.map((cg) => {
+                                  const val = item.segmentsB?.[cg] ?? 0;
+                                  return (
+                                    <div key={cg} className="flex justify-between items-center gap-2">
+                                      <span className="flex items-center gap-1.5">
+                                        <span
+                                          className="w-2 h-2 rounded-full inline-block shrink-0"
+                                          style={{ backgroundColor: APG_COLORS[cg] || APG_COLOR_FALLBACK }}
+                                        />
+                                        <span>{cg}:</span>
+                                      </span>
+                                      <span className="tabular-nums font-medium text-text-primary">{formatCompactNumber(val, { isNeutral: true, measure })}</span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      const total = payload.reduce((acc, p) => acc + (Number(p.value) || 0), 0);
                       return (
-                        <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-2 z-50 max-w-xs">
-                          <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
-                            <span>{label}</span>
-                            <span className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
-                              Clustered Compare
-                            </span>
-                          </div>
-
-                          <div className={`text-xs font-bold ${isDeltaPos ? 'text-positive' : 'text-negative'} flex items-center justify-between`}>
-                            <span>Delta (B - A):</span>
-                            <span>{isDeltaPos ? '+' : ''}{formatCompactNumber(delta, { measure })} {pct ? `(${isDeltaPos ? '+' : ''}${pct}%)` : ''}</span>
-                          </div>
-
-                          {/* Series A (Indigo) with APG split */}
-                          <div className="bg-primary-50/50 p-1.5 rounded border border-primary-100 space-y-1">
-                            <div className="flex justify-between font-bold text-primary-900 border-b border-primary-200/50 pb-0.5">
-                              <span className="flex items-center gap-1.5">
-                                <span
-                                  className="w-2 h-2 rounded-full inline-block"
-                                  style={{ backgroundColor: 'var(--color-compare-a)' }}
-                                />
-                                {nameA} (A):
-                              </span>
-                              <span>{formatCompactNumber(totA, { isNeutral: true, measure })}</span>
-                            </div>
-                            <div className="space-y-0.5 text-[11px] text-text-secondary">
-                              {APG_DISPLAY_ORDER.map((cg) => {
-                                const val = item.segmentsA?.[cg] ?? 0;
-                                return (
-                                  <div key={cg} className="flex justify-between items-center gap-2">
-                                    <span className="flex items-center gap-1.5">
-                                      <span
-                                        className="w-2 h-2 rounded-full inline-block shrink-0"
-                                        style={{ backgroundColor: APG_COLORS[cg] || APG_COLOR_FALLBACK }}
-                                      />
-                                      <span>{cg}:</span>
-                                    </span>
-                                    <span className="tabular-nums font-medium text-text-primary">{formatCompactNumber(val, { isNeutral: true, measure })}</span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          {/* Series B (Amber) with APG split */}
-                          <div className="bg-amber-50/50 p-1.5 rounded border border-amber-200 space-y-1">
-                            <div className="flex justify-between font-bold text-amber-900 border-b border-amber-200/50 pb-0.5">
-                              <span className="flex items-center gap-1.5">
-                                <span
-                                  className="w-2 h-2 rounded-full inline-block"
-                                  style={{ backgroundColor: 'var(--color-compare-b)' }}
-                                />
-                                {nameB} (B):
-                              </span>
-                              <span>{formatCompactNumber(totB, { isNeutral: true, measure })}</span>
-                            </div>
-                            <div className="space-y-0.5 text-[11px] text-text-secondary">
-                              {APG_DISPLAY_ORDER.map((cg) => {
-                                const val = item.segmentsB?.[cg] ?? 0;
-                                return (
-                                  <div key={cg} className="flex justify-between items-center gap-2">
-                                    <span className="flex items-center gap-1.5">
-                                      <span
-                                        className="w-2 h-2 rounded-full inline-block shrink-0"
-                                        style={{ backgroundColor: APG_COLORS[cg] || APG_COLOR_FALLBACK }}
-                                      />
-                                      <span>{cg}:</span>
-                                    </span>
-                                    <span className="tabular-nums font-medium text-text-primary">{formatCompactNumber(val, { isNeutral: true, measure })}</span>
-                                  </div>
-                                );
-                              })}
-                            </div>
+                        <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
+                          <div className="font-semibold text-text-primary border-b border-border pb-1">{item.category || label}</div>
+                          {payload.map((p: any) => {
+                            const dotColor = p.color || APG_COLORS[p.name] || APG_COLOR_FALLBACK;
+                            return (
+                              <div key={p.name} className="flex justify-between items-center gap-4">
+                                <span className="flex items-center gap-1.5 font-medium text-text-primary">
+                                  <span
+                                    className="w-2 h-2 rounded-full inline-block shrink-0"
+                                    style={{ backgroundColor: dotColor }}
+                                  />
+                                  <span>{p.name}:</span>
+                                </span>
+                                <span className="font-semibold tabular-nums">{formatCompactNumber(p.value, { isNeutral: true, measure })}</span>
+                              </div>
+                            );
+                          })}
+                          <div className="pt-1 border-t border-border flex justify-between gap-4 font-bold text-text-primary">
+                            <span>{charts.tooltip.total}:</span>
+                            <span className="tabular-nums">{formatCompactNumber(total, { isNeutral: true, measure })}</span>
                           </div>
                         </div>
                       );
                     }
-
-                    const total = payload.reduce((acc, p) => acc + (Number(p.value) || 0), 0);
-                    return (
-                      <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
-                        <div className="font-semibold text-text-primary border-b border-border pb-1">{item.category || label}</div>
-                        {payload.map((p: any) => {
-                          const dotColor = p.color || APG_COLORS[p.name] || APG_COLOR_FALLBACK;
-                          return (
-                            <div key={p.name} className="flex justify-between items-center gap-4">
-                              <span className="flex items-center gap-1.5 font-medium text-text-primary">
-                                <span
-                                  className="w-2 h-2 rounded-full inline-block shrink-0"
-                                  style={{ backgroundColor: dotColor }}
-                                />
-                                <span>{p.name}:</span>
-                              </span>
-                              <span className="font-semibold tabular-nums">{formatCompactNumber(p.value, { isNeutral: true, measure })}</span>
-                            </div>
-                          );
-                        })}
-                        <div className="pt-1 border-t border-border flex justify-between gap-4 font-bold text-text-primary">
-                          <span>{charts.tooltip.total}:</span>
-                          <span className="tabular-nums">{formatCompactNumber(total, { isNeutral: true, measure })}</span>
-                        </div>
-                      </div>
-                    );
-                  }
-                  return null;
-                }}
-              />
-              {isFullscreen && (
-                <Legend
-                  verticalAlign="top"
-                  align="left"
-                  height={24}
-                  wrapperStyle={{ fontSize: '11px', paddingBottom: '4px' }}
-                  formatter={(value) => <span className="text-text-secondary text-xs">{value}</span>}
+                    return null;
+                  }}
                 />
-              )}
-
-              {isComparing ? (
-                <>
-                  <Bar
-                    dataKey="seriesA"
-                    name={nameA}
-                    fill="var(--color-compare-a)"
-                    stroke="none"
-                    maxBarSize={36}
+                {isFullscreen && (
+                  <Legend
+                    verticalAlign="top"
+                    align="left"
+                    height={24}
+                    wrapperStyle={{ fontSize: '11px', paddingBottom: '4px' }}
+                    formatter={(value) => <span className="text-text-secondary text-xs">{value}</span>}
                   />
-                  <Bar
-                    dataKey="seriesB"
-                    name={nameB}
-                    fill="var(--color-compare-b)"
-                    stroke="none"
-                    maxBarSize={36}
-                  >
-                    <LabelList
-                      dataKey="delta"
-                      position="top"
-                      content={(props: any) => {
-                        const { x, y, width, value, index } = props;
-                        if (index === 0) {
-                          shownDeltaBoxesRef.current = [];
+                )}
+
+                {isComparing ? (
+                  <>
+                    <Bar
+                      dataKey="seriesA"
+                      name={nameA}
+                      fill="var(--color-compare-a)"
+                      stroke="none"
+                      maxBarSize={36}
+                    />
+                    <Bar
+                      dataKey="seriesB"
+                      name={nameB}
+                      fill="var(--color-compare-b)"
+                      stroke="none"
+                      maxBarSize={36}
+                    >
+                      <LabelList
+                        dataKey="delta"
+                        position="top"
+                        content={(props: any) => {
+                          const { x, y, width, value, index } = props;
+                          if (index === 0) {
+                            shownDeltaBoxesRef.current = [];
+                          }
+                          if (value === undefined || value === null) return null;
+                          const isPos = value >= 0;
+                          const formatted = `${isPos ? '+' : ''}${formatCompactNumber(value, { measure })}`;
+                          const cx = x + width / 2;
+                          const cy = y - 5;
+                          const textW = measureLabelWidth(formatted, '700 10px Inter, system-ui, sans-serif');
+                          const box = {
+                            left: cx - textW / 2 - 3,
+                            right: cx + textW / 2 + 3,
+                            top: cy - 11,
+                            bottom: cy + 2,
+                          };
+                          const collides = shownDeltaBoxesRef.current.some(
+                            (b) => !(box.right < b.left || box.left > b.right || box.bottom < b.top || box.top > b.bottom)
+                          );
+                          if (collides) return null;
+                          shownDeltaBoxesRef.current.push(box);
+                          return (
+                            <text
+                              x={cx}
+                              y={cy}
+                              fill={isPos ? 'var(--color-positive)' : 'var(--color-negative)'}
+                              fontSize={10}
+                              fontWeight={700}
+                              textAnchor="middle"
+                            >
+                              {formatted}
+                            </text>
+                          );
+                        }}
+                      />
+                    </Bar>
+                  </>
+                ) : (
+                  APG_DISPLAY_ORDER.map((cg) => (
+                    <Bar
+                      key={cg}
+                      dataKey={cg}
+                      name={cg}
+                      stackId="cg-stack"
+                      fill={APG_COLORS[cg] || APG_COLOR_FALLBACK}
+                      stroke="var(--color-surface)"
+                      strokeWidth={1}
+                      maxBarSize={48}
+                      cursor={drillOn ? 'pointer' : 'default'}
+                      activeBar={drillOn ? { stroke: 'var(--color-primary-700)', strokeWidth: 1.5, fillOpacity: 0.85 } : false}
+                      onClick={(entry: any) => {
+                        if (drillOn && onDrillDown) {
+                          const idOrCategory = entry?.id || entry?.payload?.id || entry?.category || entry?.payload?.category;
+                          if (idOrCategory) onDrillDown(idOrCategory);
                         }
-                        if (value === undefined || value === null) return null;
-                        const isPos = value >= 0;
-                        const formatted = `${isPos ? '+' : ''}${formatCompactNumber(value, { measure })}`;
-                        const cx = x + width / 2;
-                        const cy = y - 5;
-                        const textW = measureLabelWidth(formatted, '700 10px Inter, system-ui, sans-serif');
-                        const box = {
-                          left: cx - textW / 2 - 3,
-                          right: cx + textW / 2 + 3,
-                          top: cy - 11,
-                          bottom: cy + 2,
-                        };
-                        const collides = shownDeltaBoxesRef.current.some(
-                          (b) => !(box.right < b.left || box.left > b.right || box.bottom < b.top || box.top > b.bottom)
-                        );
-                        if (collides) return null;
-                        shownDeltaBoxesRef.current.push(box);
-                        return (
-                          <text
-                            x={cx}
-                            y={cy}
-                            fill={isPos ? 'var(--color-positive)' : 'var(--color-negative)'}
-                            fontSize={10}
-                            fontWeight={700}
-                            textAnchor="middle"
-                          >
-                            {formatted}
-                          </text>
-                        );
                       }}
                     />
-                  </Bar>
-                </>
-              ) : (
-                APG_DISPLAY_ORDER.map((cg) => (
-                  <Bar
-                    key={cg}
-                    dataKey={cg}
-                    name={cg}
-                    stackId="cg-stack"
-                    fill={APG_COLORS[cg] || APG_COLOR_FALLBACK}
-                    stroke="var(--color-surface)"
-                    strokeWidth={1}
-                    maxBarSize={48}
-                    cursor={drillOn ? 'pointer' : 'default'}
-                    activeBar={drillOn ? { stroke: 'var(--color-primary-700)', strokeWidth: 1.5, fillOpacity: 0.85 } : false}
-                    onClick={(entry: any) => {
-                      if (drillOn && onDrillDown) {
-                        const idOrCategory = entry?.id || entry?.payload?.id || entry?.category || entry?.payload?.category;
-                        if (idOrCategory) onDrillDown(idOrCategory);
-                      }
-                    }}
-                  />
-                ))
-              )}
-            </BarChart>
-          </ResponsiveContainer>
+                  ))
+                )}
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
-      </div>
 
-      {/* Vertical Y-axis zoom slider */}
-      <div className="w-5 shrink-0 h-full flex flex-col items-center justify-center py-2 select-none border-l border-border/40">
-        <VerticalZoomSlider zoomRange={zoomRange} onChange={setZoomRange} />
-      </div>
+        {/* Vertical Y-axis zoom slider */}
+        <div className="w-5 shrink-0 h-full flex flex-col items-center justify-center py-2 select-none border-l border-border/40">
+          <VerticalZoomSlider zoomRange={zoomRange} onChange={setZoomRange} />
+        </div>
       </div>
     </div>
   );

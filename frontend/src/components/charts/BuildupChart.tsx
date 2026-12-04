@@ -18,7 +18,11 @@ import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
 import { getSeriesColor, renderSeriesMarker } from './ForecastLineChart';
-import { computeAutoThinInterval } from '../../utils/xAxisLabels';
+import {
+  formatTimeAxisLabels,
+  computeTimeAxisScroll,
+  FormattedTimeLabel,
+} from '../../utils/xAxisLabels';
 import { CompactLegendRow, CompactLegendItem } from './CompactLegendRow';
 
 const BAR_COLORS: Record<string, string> = {
@@ -153,11 +157,10 @@ const BuildupChipsList: React.FC<BuildupChipsListProps> = ({
               onMouseEnter={() => setHoveredKey(key)}
               onMouseLeave={() => setHoveredKey(null)}
               aria-pressed={visible}
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${
-                visible
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${visible
                   ? 'bg-surface border-border text-text-primary hover:border-primary-400'
                   : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
-              }`}
+                }`}
             >
               <span
                 className="w-2.5 h-2.5 rounded-[2px] inline-block shrink-0"
@@ -186,11 +189,10 @@ const BuildupChipsList: React.FC<BuildupChipsListProps> = ({
               onMouseEnter={() => setHoveredKey(key)}
               onMouseLeave={() => setHoveredKey(null)}
               aria-pressed={visible}
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${
-                visible
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${visible
                   ? 'bg-surface border-border text-text-primary hover:border-primary-400'
                   : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
-              }`}
+                }`}
             >
               <span className="inline-flex items-center shrink-0">
                 <span
@@ -251,11 +253,10 @@ export const BuildupSeriesPopover: React.FC<BuildupSeriesPopoverProps> = ({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className={`h-7 px-2 inline-flex items-center gap-1 rounded-card text-xs font-medium border transition-colors cursor-pointer ${
-          open
+        className={`h-7 px-2 inline-flex items-center gap-1 rounded-card text-xs font-medium border transition-colors cursor-pointer ${open
             ? 'bg-primary-50 border-primary-300 text-primary-700'
             : 'bg-surface border-border text-text-secondary hover:text-text-primary hover:bg-primary-50'
-        }`}
+          }`}
       >
         <SlidersHorizontal className="w-3 h-3" />
         <span>Series</span>
@@ -274,15 +275,19 @@ export const BuildupSeriesPopover: React.FC<BuildupSeriesPopoverProps> = ({
 };
 
 const CustomBuildupXAxisTick = (props: any) => {
-  const { x, y, payload } = props as {
+  const { x, y, payload, formattedMap } = props as {
     x: number;
     y: number;
     payload?: { value?: string };
+    formattedMap?: Map<string, FormattedTimeLabel>;
   };
   const fullText = String(payload?.value || '');
   const splitTooltip = getStraddlingTooltip(fullText);
   const fill = splitTooltip ? 'var(--color-warning)' : AXIS_COLOR;
   const fontWeight = splitTooltip ? 600 : 500;
+  const formatted = formattedMap?.get(fullText);
+  const line1 = formatted?.line1 ?? fullText;
+  const line2 = formatted?.line2;
 
   return (
     <g transform={`translate(${x},${y})`}>
@@ -290,13 +295,19 @@ const CustomBuildupXAxisTick = (props: any) => {
       <text
         x={0}
         y={0}
-        dy={12}
         textAnchor="middle"
         fill={fill}
         fontSize={11}
         fontWeight={fontWeight}
       >
-        {fullText}
+        <tspan x={0} dy={11}>
+          {line1}
+        </tspan>
+        {line2 && (
+          <tspan x={0} dy={12} fontSize={10}>
+            {line2}
+          </tspan>
+        )}
       </text>
     </g>
   );
@@ -413,10 +424,11 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
   const yMin = Math.round((maxTotal * zoomRange[0]) / 100);
   const yMax = Math.max(yMin + 1, Math.round((maxTotal * zoomRange[1]) / 100));
 
-  const needsScroll = data.x.length > 20;
-  const minPlotWidth = needsScroll ? data.x.length * 64 : 0;
-  const effectivePlotWidth = needsScroll ? minPlotWidth : plotContainerWidth;
-  const xAxisInterval = computeAutoThinInterval(data.x, effectivePlotWidth);
+  const formattedLabels = formatTimeAxisLabels(data.x);
+  const { needsScroll, minPlotWidth } = computeTimeAxisScroll(
+    data.x.length,
+    plotContainerWidth
+  );
 
   const compactBarItems: CompactLegendItem[] = visibleBars.map((b) => ({
     id: `bar:${b.id}`,
@@ -473,8 +485,9 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
                 <XAxis
                   dataKey="time"
-                  interval={xAxisInterval}
-                  tick={<CustomBuildupXAxisTick />}
+                  interval={0}
+                  height={formattedLabels.hasTwoLines ? 32 : 24}
+                  tick={<CustomBuildupXAxisTick formattedMap={formattedLabels.map} />}
                   tickLine={false}
                   axisLine={{ stroke: GRID_COLOR }}
                 />

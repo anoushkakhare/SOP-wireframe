@@ -12,6 +12,83 @@ export function measureLabelWidth(text: string, font: string = TICK_FONT): numbe
   return cachedCtx.measureText(text).width;
 }
 
+export interface FormattedTimeLabel {
+  line1: string;
+  line2?: string;
+  fullLabel: string;
+}
+
+/**
+ * Format time-axis labels into compact 2-line labels:
+ * - Month ("Jan 26") -> "Jan" / "2026"
+ * - Quarter ("Q1 26") -> "Q1" / "2026"
+ * - Half ("H1 26") -> "H1" / "2026"
+ * - Week ("W14 26") -> "W14" / "2026"
+ * - Year ("FY26") -> "2026" (single line)
+ * Year line is shown only on the first label and when the year changes.
+ */
+export function formatTimeAxisLabels(labels: string[]): {
+  map: Map<string, FormattedTimeLabel>;
+  hasTwoLines: boolean;
+} {
+  const map = new Map<string, FormattedTimeLabel>();
+  let prevYear: string | null = null;
+  let hasTwoLines = false;
+
+  for (let i = 0; i < labels.length; i++) {
+    const raw = String(labels[i] ?? '').trim();
+    const fyMatch = raw.match(/^FY'?(\d{2,4})$/i);
+    if (fyMatch) {
+      const yr = fyMatch[1].length === 2 ? `20${fyMatch[1]}` : fyMatch[1];
+      prevYear = yr;
+      map.set(raw, { line1: yr, fullLabel: raw });
+      continue;
+    }
+
+    const periodMatch = raw.match(
+      /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Q[1-4]|H[1-2]|W\d{1,2})\s+'?(\d{2,4})$/i
+    );
+    if (periodMatch) {
+      const periodPart = periodMatch[1];
+      const yrRaw = periodMatch[2];
+      const yr = yrRaw.length === 2 ? `20${yrRaw}` : yrRaw;
+      const showYear = i === 0 || yr !== prevYear;
+      prevYear = yr;
+      if (showYear) hasTwoLines = true;
+      map.set(raw, {
+        line1: periodPart,
+        line2: showYear ? yr : undefined,
+        fullLabel: raw,
+      });
+      continue;
+    }
+
+    map.set(raw, { line1: raw, fullLabel: raw });
+  }
+
+  return { map, hasTwoLines };
+}
+
+/**
+ * Compute horizontal scroll requirement for time-series charts so every period
+ * gets at least `minSlotWidth` (~44px) and never drops or overlaps labels.
+ */
+export function computeTimeAxisScroll(
+  count: number,
+  containerWidth: number,
+  minSlotWidth = 44,
+  reservedYAxisWidth = 52
+): { needsScroll: boolean; minPlotWidth: number } {
+  if (count <= 1) return { needsScroll: false, minPlotWidth: 0 };
+  const availableWidth = containerWidth > 0 ? Math.max(1, containerWidth - reservedYAxisWidth) : 0;
+  const needsScroll =
+    containerWidth > 0
+      ? availableWidth / count < minSlotWidth
+      : count > 20;
+  const minPlotWidth = needsScroll ? Math.ceil(count * minSlotWidth + reservedYAxisWidth) : 0;
+  return { needsScroll, minPlotWidth };
+}
+
 /**
  * Compute an auto-thinned Recharts `interval` (0 = show every tick,
  * 1 = every 2nd, 2 = every 3rd, etc.) so horizontal month labels never overlap.
