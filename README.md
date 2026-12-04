@@ -1,155 +1,224 @@
-https://docs.google.com/document/d/1nnz5t6rjFOQU25jdIsz1Y9rcSv20ppuaHEBnIZNZ7NQ/edit?usp=sharing
+# S&OP Demand Planner
 
-# Demand Planner — Sales & Operations Planning (S&OP) Web Application
+## 1. Overview
 
-A responsive full-stack Sales & Operations Planning (S&OP) web application built to enterprise standards, featuring primary brand indigo theming, role-driven layout manifests, analytics charts, drill-down desegregation, scenario planning, and an interactive bottom tabular dock with live cell editing and change logs.
+An interactive Sales & Operations Planning (S&OP) web application for reviewing historical actuals, adjusting statistical demand forecasts, managing opportunities/risks, and comparing planning scenarios across product hierarchies and customer groups.
 
----
-
-## 🌟 Key Features
-
-1. **Role-Driven UI**:
-   - Backend provides a JSON layout manifest upon login (`demand_planner`, `leadership`).
-   - Frontend resolves widgets dynamically via a component registry. Adding a new role requires zero frontend code modifications.
-2. **Sticky Header**:
-   - Solid primary indigo (`#0F0E9A`) header (56–64px height) with white text and icons.
-   - Left: User avatar + role title ("Demand Planner").
-   - Middle: Three floating selects inside translucent white pills ("Product view", "Customer view", "Measure").
-   - Right: Action icon buttons with tooltips:
-     - 💾 **Save scenario** (`SaveScenarioModal`)
-     - ☁️ **Commit scenario** (`CommitConfirmModal`)
-     - 📊 **Table view** (`BottomDock`)
-     - 🌪️ **Filters** (`FilterDrawer`)
-     - ☰ **Scenarios** (`ScenarioSelectorDrawer`)
-   - Mobile: Responsive menu collapsing dropdowns and actions.
-3. **8 KPI Cards Row**:
-   - Total forecast (`1.82M`, neutral, no sign) | Baseline | Actuals | Opportunity & Risk (`+128K` / `-96K`) | Growth vs previous | FY growth (`+2.8%`) | YTD growth (`+5.8%`) | YTG growth (`-1.9%`).
-   - Positive numbers are positive green with `+` and up triangle icon, negative are negative red with `-` and down triangle icon, neutral are dark.
-   - Info tooltip on each card with a one-line definition and "vs last year" caption where data exists.
-   - Horizontally scrollable on small screens.
-4. **2×2 Interactive Charts**:
-   - **Forecast trend**: Monotone indigo line chart with light indigo shaded band between Risk and Opportunity.
-   - **Forecast by brand/product and customer group**: Stacked bar chart by Customer Group with circular drill-down (▼) and drill-up (▲) buttons. Legend included; details in hover tooltip.
-   - **Forecast bridge**: Waterfall chart (Baseline indigo, Demand drivers positive green, Manual adjustment positive green, Final forecast brand indigo) with floating delta bars.
-   - **Product mix**: Treemap hierarchy grouping by parent brand with product tiles; indigo tints with WCAG AA compliant text.
-   - **Fullscreen Chart Mode**: Click expand on any chart card to enlarge it within the page while keeping the sticky header and KPI row visible. Press Esc or click ✕ to close.
-5. **Right Filter Drawer**:
-   - Dimmed backdrop overlay (`rgba(26,28,46,.45)`).
-   - Dual-handle time range slider synced with Start/End month pickers.
-   - Multi-select dropdowns with closed summary text (Category, Brand, Product, Customer group, Customer, Business unit).
-   - Bottom action buttons: Apply filters (solid primary), Reset (secondary white with primary border), Close (neutral ghost).
-6. **Scenario Planning**:
-   - Drawer with bordered scenario cards, status badges (Saved = warning amber pill, Committed = positive green pill), and relative time ("2 min ago", "Yesterday", "15 Jul").
-   - Edit, delete with confirmation modal, unique name validation, and organization-wide Commit modal.
-7. **Bottom Tabular View Dock**:
-   - Fixed bottom dock with vertical scrollable charts area above it.
-   - Primary indigo header row with white text, sticky leading dimension columns.
-   - 3 sub-rows per entity: Opportunity (positive green italic), Forecast / Actual (bold), Risk (negative red italic).
-   - Merged actuals cell with light grey background (`#F1F2F7`) spanning past months; individual editable cells for future months.
-   - Mode chip next to buttons ("View mode", "Edit mode", "Change log").
-   - Three floating action buttons:
-     - ✏️ **Edit forecast** / 👁️ **Switch to view**: forecast cells become editable in-place with primary-300 border.
-     - **± Show change log**: displays delta differences against baseline with soft positive/negative highlights.
-     - **✕ Close table** / **✓ Save changes**: commits local edits and shows a toast notification.
-   - **Desegregation**: Clicking ▼ drill-down on a brand executes desegregation logic, showing the dismissible info banner "Showing disaggregated values at product level".
-8. **Toast Notifications & Empty States**:
-   - Toast alerts for save/commit/delete success and errors.
-   - Consistent empty, loading, and error states.
+- **Roles**:
+  - `demand_planner` (**Demand Planner**): Full access to Summary dashboard (`/dashboard`), Data review (`/data-review`), scenario save/commit, and inline forecast editing.
+  - `leadership` (**Executive Leadership**): Access to Leadership view (`/leadership`) and read-only Summary dashboard (`/dashboard`); Data review is disabled.
+- **Screenshots**:
+  - `[Placeholder: Summary Dashboard — KPIs, 2x2 Charts, Bottom Table Dock]`
+  - `[Placeholder: Data Review — 6-Step Readiness Pipeline & Validation]`
+  - `[Placeholder: Leadership View — Cycle Adjustments & Controls]`
 
 ---
 
-## 🚀 Quick Start
+## 2. Features by Page
 
-### 1. Backend Server
-```bash
-cd backend
-npm install
-npm run dev
-```
-Backend runs on `http://localhost:5001`.
+### Summary Dashboard (`/dashboard`, `/summary`)
+- **Header controls (`StickyHeader`)**: Role badge, `Product view` (Levels 1–5), `Time view` (`year`, `half`, `quarter`, `month`, `week`), `Customer view` (`apg`), `Measure` (`units`, `cases`, `value`), `CalendarPopover`, `ComparePopover`, `ReadinessChip`, `CycleStatusChip`, reset view, and action buttons (Save scenario, Commit scenario, Table toggle, Filters, Scenarios drawer, Create activity, Comments).
+- **Selection row (`SelectionKpiRow`)**: Displays active product scope, customer APG scope, and date range with drill-in modals (`SelectionDetailsModal`) and `PresetsMenu`.
+- **KPIs (`KpiNumbersRow`)**: Responsive grid/horizontal row of KPI cards (Total forecast, Baseline, Actuals, Opportunity & Risk, Growth metrics) with compare deltas.
+- **Charts (`ChartCard`)**:
+  - `ForecastLineChart`: Trend line with Opportunity/Risk band, series visibility popover, and compare overlay.
+  - `BuildupChart`: Forecast build-up breakdown with series visibility popover.
+  - `StackedBarChart`: Forecast by product level and APG with drill-down/drill-up (`DrillToolbar`).
+  - `WaterfallChart`: Forecast bridge from baseline to final forecast.
+  - `TreemapChart`: Product mix treemap with drill-down/drill-up.
+- **Planning table (`BottomDock` / `BottomDockInline` / `PlanningTable`)**: Docked or inline table with `View`, `Edit` (in-place Opportunity/Selected forecast/Risk editing), and `Delta view` modes, row visibility (`TableRowsMenu`), number scaling, and Excel export (`TableExportButton`).
+- **Filters & presets**: Right-side `FilterDrawer` (date range, planning cycle, activity, scope, APG) and saved `PresetsMenu` (create, apply, rename, delete).
+- **Scenarios, compare & fullscreen**: `ScenarioSelectorDrawer` with `SaveScenarioModal` and `CommitConfirmModal`; `ComparePopover` for cycle/actuals comparison; `FullscreenChartFrame` for expanded chart + table split view.
 
-### 2. Frontend Web App
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Frontend runs on `http://localhost:3000`.
+### Data Review (`/data-review`)
+- **6 sections (`DATA_REVIEW_SECTIONS`)**:
+  1. `Pipeline` — Integration pipeline stepper (`PipelineStepperCard`) and run history (`HistoryTableCard`).
+  2. `Data review` — Master data (Product, Customer) and Transactional data tabs (`DataReviewCard`).
+  3. `Validation` — Data validation checks and bulk fixes (`DataValidationCard`, `BulkFixMenu`).
+  4. `Innovation` — New product / innovation tracking (`InnovationCard`).
+  5. `Special packs` — Special pack adjustments (`SpecialPacksCard`).
+  6. `Sign-off` — Readiness status, override dialog, and planner sign-off (`SignoffCard`, `ReadinessOverrideDialog`).
+- **Calendar links**: Clicking a feed in `CalendarPopover` or a pipeline checkpoint invokes `openFeed(feedId)` (`frontend/src/constants/feedConfig.ts`), navigating to `/data-review?feed=<id>#review`, opening the matching tab, and highlighting the Data review card.
 
-### 3. Run Unit Tests
-```bash
-cd frontend
-npm test
+---
+
+## 3. Architecture
+
+```mermaid
+flowchart LR
+  SPA["Browser SPA (React + Vite)"] -->|HTTP /api/* + Bearer JWT| API["REST API (Express)"]
+  API --> Ctrl["Controllers"]
+  Ctrl --> Svc["Services"]
+  Svc --> Repo["Repositories"]
+  Repo --> Agg["aggregate()"]
+  Repo --> JSON["Seeded JSON (masterData.json, *.json)"]
 ```
 
----
-
-## 🎨 How to Change the Theme
-
-The application theme is centralized via CSS custom properties in `frontend/src/styles/index.css` and mapped to Tailwind in `frontend/src/tailwind.config.js`:
-
-1. Open `frontend/src/styles/index.css`.
-2. Modify any token in `:root`:
-   - `--color-primary-700`: Main brand color (default `#0F0E9A`)
-   - `--color-primary-900` ... `--color-primary-50`: Indigo color ramp
-   - `--color-bg-page`: Page canvas background (`#F6F7FB`)
-   - `--color-surface`: Card / surface background (`#FFFFFF`)
-   - `--color-border`: Default border (`#E0E3EC`)
-   - `--color-text-primary`, `--color-text-secondary`: Typography colors
-   - `--color-positive`, `--color-negative`, `--color-warning`: Semantic indicators
-3. Changing a single token recolours the entire application across headers, buttons, cards, tables, charts, and drawers.
+**Request walk-through (Forecast Line chart)**:
+1. **Component**: `ForecastLineChart` renders data in `DemandPlannerPage`.
+2. **Hook**: `useChartData()` (`frontend/src/hooks/useChartData.ts`) builds query keys from `useViewStore`, `useFilterStore`, and `useTableStore`, and applies local draft-edit overlays.
+3. **Service**: `chartService.getForecastLine(params)` calls `request('/charts/forecast-line?...')` via `apiClient.ts`.
+4. **Endpoint**: `GET /api/charts/forecast-line` (`backend/src/routes/chartRoutes.ts`) runs `authenticateJwt`.
+5. **Controller**: `chartController.getForecastLine` parses query params and calls `chartService.getForecastLine`.
+6. **Repository**: `chartRepository.getForecastLine` invokes `aggregate()` (`backend/src/utils/aggregate.ts`) over `masterData.json` and returns series points.
 
 ---
 
-## 📝 How to Change Labels and UI Copy
+## 4. Tech Stack
 
-All UI text is centralized in a single file: `frontend/src/constants/labels.ts`.
-No text strings are hard-coded inside components.
-
-1. Open `frontend/src/constants/labels.ts`.
-2. Update the corresponding string or generator function:
-   - Header labels & tooltips (`labels.header.*`)
-   - KPI titles & tooltips (`labels.kpi.*`)
-   - Chart titles, axis labels & waterfall steps (`labels.charts.*`)
-   - Filter drawer field names and actions (`labels.filterDrawer.*`)
-   - Scenario drawer & modal dialogs (`labels.scenarioDrawer.*`, `labels.dialogs.*`)
-   - Table headers, rows & buttons (`labels.table.*`)
-   - Toast notifications & error messages (`labels.toasts.*`, `labels.generic.*`)
-
----
-
-## 📊 How to Replace Master Data
-
-All hierarchical planning entities, months, targets, and seed scenarios reside in a single file: `backend/src/data/masterData.json`.
-
-1. Open `backend/src/data/masterData.json`.
-2. Update or replace:
-   - `months`: Array of 12 month strings (e.g. `["Jan 2026", ..., "Dec 2026"]`)
-   - `currentMonthIndex`: Index dividing past actuals from future forecast (e.g. `5` for Jun)
-   - `targets`: Top-level baseline, forecast adjustments, growth targets, and totals
-   - `items`: Hierarchical products with `businessUnit`, `category`, `brand`, `product`, `customerGroup`, `customer`, `pastActuals`, and `definitions` (`actualFcst`, `opportunity`, `risk`)
-   - `scenarios`: Seed scenarios with initial status and timestamps
-3. All KPIs, chart time series, stacked bars, waterfall steps, treemap hierarchy, table rows, and filter options are derived directly from `masterData.json`, ensuring consistent totals across every view.
+| Layer | Technology | Version | Why |
+| :--- | :--- | :--- | :--- |
+| Frontend language | TypeScript | `^5.7.3` | Type safety across views, stores, and API types |
+| Frontend framework | React + React Router | `^18.3.1` / `^7.2.0` | Component UI and client-side routing |
+| Build tool | Vite | `^6.2.0` | Fast HMR and static production bundling |
+| State management | Zustand | `^5.0.3` | Lightweight persisted view, filter, auth, and table stores |
+| Data fetching | TanStack React Query | `^5.66.9` | Caching, loading/error states, and query invalidation |
+| Styling | Tailwind CSS | `^3.4.17` | Utility-first styling with design tokens |
+| Charts | Recharts + ECharts | `^2.15.1` / `^6.1.0` | Declarative charts (line/bar/waterfall) and treemap/charts |
+| Icons | Lucide React | `^1.16.0` | Consistent vector icon set |
+| Frontend testing | Vitest | `^3.0.6` | Fast unit tests for utils, charts, and hierarchy |
+| Backend runtime | Node.js (tsx in dev) | `@types/node ^22.13.5` | JavaScript/TypeScript runtime |
+| Backend framework | Express | `^4.21.2` | REST API routing and static `dist` serving |
+| Backend language | TypeScript | `^5.7.3` | Shared types and repository/service typing |
+| Auth | jsonwebtoken | `^9.0.2` | Stateless Bearer JWT signing and role verification |
+| Data layer | **None** (seeded JSON) | — | **No database, SQL, or FastAPI is used yet**; `scripts/generateData.mjs` generates `masterData.json` (replace repositories later) |
+| Tooling | concurrently, Playwright, xlsx, jspdf, pptxgenjs | `^10.0.7` / `^1.65.2` | Dual dev runner, browser smoke checks, Excel/PDF/PPTX exports |
 
 ---
 
-## 🛠 Troubleshooting
+## 5. Frontend–Backend Connection
 
-### Empty screen / no data checklist
+- **Base URL**: `VITE_API_BASE_URL` in `frontend/src/services/apiClient.ts` (defaults to `/api`).
+- **Services layer**: `frontend/src/services/*Service.ts` wraps `request<T>()` from `apiClient.ts`.
+- **Hooks**: `frontend/src/hooks/*.ts` wrap services with React Query (`useQuery` / `useMutation`).
+- **Auth token & role manifest**: `POST /api/auth/login` returns `{ token, user, layoutManifest }`. `authStore.ts` stores `sop_token`, `sop_user`, and `sop_layout` in `localStorage`. `apiClient.ts` attaches `Authorization: Bearer <token>` and logs out on `401`.
+- **Demo mode**: `VITE_DEMO_MODE` (frontend) and `DEMO_MODE` (backend, `POST /api/demo/complete-signoff`) default to enabled unless explicitly set to `'false'`.
+- **CORS / Proxy**: Backend enables `cors()` (`backend/src/index.ts`). In dev, `frontend/vite.config.ts` proxies `/api` to `http://127.0.0.1:5001`.
 
-| # | Check | Fix |
-|---|-------|-----|
-| 1 | **Back-end health** | `curl http://localhost:5001/api/health` → should return `{"status":"ok"}`. If it fails, start the back-end: `cd backend && npm run dev`. |
-| 2 | **API URL env var** | The front-end reads `VITE_API_URL` (defaults to `http://localhost:5001/api`). If the back-end runs on a different port, create `frontend/.env.local` with `VITE_API_URL=http://localhost:<port>/api`. |
-| 3 | **Ports in use** | If port 5001 or 3000 is taken, change them in `backend/src/index.ts` and `frontend/vite.config.ts`, then update `VITE_API_URL`. |
-| 4 | **Stale browser state / logged-out session** | Open DevTools → Application → Local Storage → clear all keys for `localhost:3000`, then hard-refresh (`Ctrl+Shift+R`). Alternatively click **Log out** in the app header and log back in (`amy.chen` / `password123`). |
-| 5 | **CORS error in console** | Ensure `VITE_API_URL` does not have a trailing slash, and the back-end `cors` config in `backend/src/index.ts` lists `http://localhost:3000`. |
-| 6 | **Charts show "Something went wrong"** | Click the **Retry** button on each chart card. If errors persist, check the browser Network tab for 4xx/5xx responses and restart the back-end. |
+---
 
-### Quick start (both servers at once)
+## 6. Data Model & Rules
 
-```bash
-# From the repo root:
-npm install          # installs concurrently
-npm run dev          # starts backend (port 5001) + frontend (port 3000) together
+- **5-level product hierarchy** (`backend/src/constants/hierarchy.ts`):
+  1. `Category` (`#0F0E9A`)
+  2. `S&OP group` (`#3F6FD8`)
+  3. `Brand` (`#1B8A7A`)
+  4. `Forecast group` (`#B7791F`)
+  5. `Forecast unit` (`#8B5CB8`)
+- **APG (Customer groups)**: `Modern Trade`, `General Trade`, `E-commerce`, `Quick Commerce`.
+- **Time views**: `year`, `half`, `quarter`, `month`, `week`.
+- **Measures**: Base values are stored in `units`; `cases = baseUnits / unitsPerCase` (default `12`), `value = baseUnits * price` (default `100`).
+- **DATA_RANGE**: `2025-01` to `2027-12` (`backend/src/config.ts`).
+- **Formulas** (`backend/src/utils/aggregate.ts`):
+  - `Total header forecast` (`periodTotalAhead`) = `Selected forecast + Total assumptions + Special pack + Mixed brand`.
+  - `Actuals + forecast` (`periodAf`) = `p.isActual ? actVal : val` (actuals for past periods, forecast for future periods).
+- **Single source of truth**: `aggregate()` in `backend/src/utils/aggregate.ts` computes all KPI, chart, and planning table numbers so every view matches.
+
+---
+
+## 7. Project Structure
+
+```text
+.
+├── .env.example                 # Demo mode env defaults
+├── package.json                 # Root scripts (dev, build, test, smoke)
+├── backend/
+│   └── src/                     # config, constants, controllers, data, middleware, repositories, routes, services, shared, types, utils
+├── frontend/
+│   └── src/                     # components, constants, exports, hooks, pages, roles, services, store, styles, types, utils
+├── scripts/                     # generateData.mjs, smoke.mjs, check-charts.mjs
+└── demo-package/                # SOP-Wireframe-Demo.zip
 ```
+
+- **Add a component**: Create under `frontend/src/components/<domain>/` and register in `frontend/src/roles/componentRegistry.ts` if rendered via `layoutManifest`.
+- **Add a role**: Add user in `backend/src/data/users.json`, add manifest in `backend/src/data/layouts.json`, and update `Role` union in `types`.
+- **Add an endpoint**: Add route in `backend/src/routes/`, handler in `backend/src/controllers/`, logic in `services/` + `repositories/`, and mount in `backend/src/routes/index.ts`.
+
+---
+
+## 8. Run Locally
+
+- **Prerequisites**: Node.js (v20+ recommended) and npm.
+- **Install**:
+  ```bash
+  npm install && cd backend && npm install && cd ../frontend && npm install
+  ```
+- **Environment variables**:
+
+| Variable | Side | Default | Purpose |
+| :--- | :--- | :--- | :--- |
+| `PORT` | Backend | `5001` | Express API port |
+| `JWT_SECRET` | Backend | `demand-planner-sop-secret-key-2026` | JWT signing secret |
+| `DEMO_MODE` | Backend | `true` | Enables `/api/demo/complete-signoff` |
+| `VITE_API_BASE_URL` | Frontend | `/api` | API base path/URL |
+| `VITE_DEMO_MODE` | Frontend | `true` | Enables demo sign-off & preset fallbacks |
+
+- **NPM scripts** (from root `package.json`):
+  - `npm run dev` — Starts backend (`5001`) and frontend (`3000`) concurrently.
+  - `npm run build` — Compiles backend TypeScript (`backend/dist`) and builds frontend (`frontend/dist`).
+  - `npm test` — Runs backend `tsx` test files and frontend `vitest run`.
+  - `npm run smoke` — Runs `scripts/smoke.mjs` against `http://localhost:5001/api`.
+- **Empty screen troubleshooting**:
+  1. Confirm backend is running on port `5001` (`/api/health` returns `status: "ok"`).
+  2. Check `localStorage` for stale `sop_token` / `sop_store_version` (clear `localStorage` and re-login).
+  3. Verify `backend/src/data/masterData.json` exists (regenerate with `node scripts/generateData.mjs` if missing).
+  4. Ensure frontend is accessed on `http://localhost:3000` (so Vite proxies `/api`) or `VITE_API_BASE_URL` points to the backend.
+
+---
+
+## 9. Deployment
+
+- **Static demo build**: `npm run build` compiles `backend/dist` and outputs the static SPA to `frontend/dist`. Express (`backend/dist/index.ts`) serves `frontend/dist` and falls back to `index.html` for React Router routes.
+- **Packaged artifact**: `demo-package/SOP-Wireframe-Demo.zip` is present in the repository.
+- **Hosting**: No cloud hosting config (Docker, Terraform, Vercel, etc.) is present in the repository.
+
+---
+
+## 10. Tech Decisions Log
+
+| Decision | Choice | Reason | Alternatives |
+| :--- | :--- | :--- | :--- |
+| App architecture | React SPA + Express API | Fast interactive client state with clear API boundary | Next.js SSR |
+| State management | Zustand | Minimal boilerplate, built-in `persist` middleware | Redux Toolkit, React Context |
+| Charting | Recharts + ECharts | Recharts for standard Cartesian charts; ECharts for treemap/custom visuals | Chart.js, Victory, D3 |
+| Styling | Tailwind CSS | Rapid utility styling and consistent design tokens | CSS Modules, Styled Components |
+| Chart structure | One component per chart | Isolates series visibility, tooltips, and export logic | Generic single chart wrapper |
+| Role UI config | Backend `layoutManifest` | Controls pages, header actions, and widgets per role | Hardcoded frontend role checks |
+| Data source | Seeded JSON (`generateData.mjs`) | Deterministic local data without DB setup | SQLite, PostgreSQL |
+| Measure calculation | Base `units` first | Avoids rounding drift before converting to `cases` or `value` | Pre-aggregated per-measure tables |
+
+---
+
+## 11. Moving from Dummy Data to Production
+
+- **Files to replace**: Replace JSON reads/in-memory state in `backend/src/repositories/*.ts` (`masterData.json` and `*.json` stores) with database queries while keeping service/controller contracts unchanged.
+- **API contracts**: Preserve existing `/api/auth`, `/api/layout`, `/api/meta`, `/api/kpis`, `/api/charts/*`, `/api/table/*`, `/api/scenarios`, `/api/activities`, `/api/presets`, `/api/data-review`, `/api/cycle`, `/api/leadership`, and `/api/comments` response shapes.
+- **PROPOSED SQL schema** *(proposal only — not used in this repo)*:
+  ```sql
+  -- PROPOSAL: Core tables for production replacement
+  CREATE TABLE product_hierarchy (id TEXT PRIMARY KEY, parent_id TEXT, level INT, name TEXT);
+  CREATE TABLE forecast_fact (
+    fu_id TEXT REFERENCES product_hierarchy(id),
+    apg TEXT,
+    week_start DATE,
+    actual_units NUMERIC,
+    plan_units NUMERIC,
+    selected_units NUMERIC,
+    opportunity_units NUMERIC,
+    risk_units NUMERIC,
+    PRIMARY KEY (fu_id, apg, week_start)
+  );
+  CREATE TABLE scenarios (id TEXT PRIMARY KEY, name TEXT, status TEXT, created_by TEXT, payload JSONB);
+  ```
+- **Auth**: Replace role-only `POST /api/auth/login` (`authService.ts`) with password/SSO/IdP verification and environment-managed `JWT_SECRET`.
+
+---
+
+## 12. Git Workflow, Known Limitations & Roadmap
+
+- **Git workflow**: Feature/fix branches off main, concise commits per logical change, and PR review before merge (current branch: `charts-theme`).
+- **Known limitations & roadmap**:
+  - `LeadershipPage` currently renders KPIs, `AdjustmentsCard`, and `CycleControlsPanel` rather than the full `DemandPlannerPage` chart/table suite.
+  - Activity creation, scenario edits, and data-review overrides mutate in-memory/JSON state only (non-persistent across server restarts/deployments).
+  - Day-split straddling weeks are computed in `frontend/src/utils/weekSplit.ts` for tooltips, while `scripts/generateData.mjs` assigns each ISO week to its Thursday's month without splitting.
+  - Real ERP/planning system integrations and persistent database storage are not implemented yet.
