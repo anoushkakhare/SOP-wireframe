@@ -51,6 +51,20 @@ const SERIES_COLORS: Record<string, string> = {
 
 export const getSeriesColor = (id: string): string => SERIES_COLORS[id] ?? 'var(--color-line-baseline)';
 
+const SERIES_LINE_STYLES: Record<string, { strokeWidth: number; strokeDasharray?: string }> = {
+  af: { strokeWidth: 3 },
+  actualsPY1: { strokeWidth: 2 },
+  selected: { strokeWidth: 2, strokeDasharray: '5 4' },
+  priorCycle: { strokeWidth: 2, strokeDasharray: '5 4' },
+  baseline: { strokeWidth: 2, strokeDasharray: '2 3' },
+  totalAhead: { strokeWidth: 2, strokeDasharray: '7 3 2 3' },
+  cd: { strokeWidth: 2, strokeDasharray: '5 4' },
+  actualsPY2: { strokeWidth: 1.5 },
+};
+
+export const getSeriesLineStyle = (id: string) =>
+  SERIES_LINE_STYLES[id] ?? { strokeWidth: 2, strokeDasharray: '5 4' };
+
 const DEFAULT_TREND_SERIES = new Set(['af', 'actualsPY1', 'selected']);
 const isTrendDefaultVisible = (id: string): boolean => DEFAULT_TREND_SERIES.has(id);
 
@@ -949,11 +963,12 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                           ...apiSeries.filter((s) => s.id === 'af' && isSeriesVisible(s.id, isTrendDefaultVisible(s.id))),
                         ].map((s) => {
                           const color = getSeriesColor(s.id);
+                          const lineStyle = getSeriesLineStyle(s.id);
                           const isHero = s.id === 'af';
                           const isHovered = hoveredId === s.id;
                           const isDimmed = hoveredId !== null && !isHovered;
                           const opacity = isDimmed ? 0.25 : 1;
-                          const strokeW = isHero ? (isHovered ? 3.5 : 3) : (isHovered ? 3 : 2.5);
+                          const strokeW = lineStyle.strokeWidth + (isHovered ? 0.5 : 0);
                           const markerR = isHero ? (isHovered ? 3.5 : 2.8) : (isHovered ? 3.2 : 2.6);
                           const isAlwaysActual = s.id === 'actualsPY1' || s.id === 'actualsPY2';
 
@@ -1032,7 +1047,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                                   stroke={color}
                                   strokeWidth={strokeW}
                                   strokeOpacity={opacity}
-                                  strokeDasharray="5 4"
+                                  strokeDasharray={lineStyle.strokeDasharray}
                                   connectNulls={false}
                                   isAnimationActive={false}
                                   onMouseEnter={() => setHoveredId(s.id)}

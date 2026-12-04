@@ -17,7 +17,7 @@ import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
-import { getSeriesColor, renderSeriesMarker } from './ForecastLineChart';
+import { getSeriesColor, getSeriesLineStyle, renderSeriesMarker } from './ForecastLineChart';
 import {
   formatTimeAxisLabels,
   computeTimeAxisScroll,
@@ -597,7 +597,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                       stackId="buildup-stack"
                       fill={b.color}
                       fillOpacity={isDimmed ? 0.25 : 1}
-                      stroke="var(--color-surface)"
+                      stroke="#ffffff"
                       strokeWidth={1}
                       maxBarSize={36}
                       isAnimationActive={false}
@@ -610,11 +610,11 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                 {visibleLines.map((s) => {
                   const key = `line:${s.id}`;
                   const color = getSeriesColor(s.id);
+                  const lineStyle = getSeriesLineStyle(s.id);
                   const isHovered = hoveredKey === key;
                   const isDimmed = hoveredKey !== null && !isHovered;
                   const opacity = isDimmed ? 0.25 : 1;
-                  const strokeW = isHovered ? 3.5 : 3;
-                  const haloW = strokeW + 3;
+                  const strokeW = lineStyle.strokeWidth + (isHovered ? 0.5 : 0);
                   const markerR = isHovered ? 3.8 : 3.2;
                   const isAlwaysActual = s.id === 'actualsPY1' || s.id === 'actualsPY2';
 
@@ -646,23 +646,32 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
 
                   if (isAlwaysActual) {
                     return (
-                      <React.Fragment key={s.id}>
+                      <Line
+                        key={s.id}
+                        name={s.label}
+                        type="monotone"
+                        dataKey={`line_${s.id}`}
+                        stroke={color}
+                        strokeWidth={strokeW}
+                        strokeOpacity={opacity}
+                        connectNulls={false}
+                        isAnimationActive={false}
+                        onMouseEnter={() => setHoveredKey(key)}
+                        onMouseLeave={() => setHoveredKey(null)}
+                        dot={renderActualDot}
+                        activeDot={renderActiveDot}
+                      />
+                    );
+                  }
+
+                  return (
+                    <React.Fragment key={s.id}>
+                      {lastActualIndex >= 0 && (
                         <Line
+                          key={`${s.id}_actual`}
                           name={s.label}
                           type="monotone"
-                          dataKey={`line_${s.id}`}
-                          stroke="var(--color-surface)"
-                          strokeWidth={haloW}
-                          strokeOpacity={opacity}
-                          connectNulls={false}
-                          isAnimationActive={false}
-                          dot={false}
-                          activeDot={false}
-                        />
-                        <Line
-                          name={s.label}
-                          type="monotone"
-                          dataKey={`line_${s.id}`}
+                          dataKey={`line_${s.id}_actual`}
                           stroke={color}
                           strokeWidth={strokeW}
                           strokeOpacity={opacity}
@@ -673,77 +682,24 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                           dot={renderActualDot}
                           activeDot={renderActiveDot}
                         />
-                      </React.Fragment>
-                    );
-                  }
-
-                  return (
-                    <React.Fragment key={s.id}>
-                      {lastActualIndex >= 0 && (
-                        <>
-                          <Line
-                            key={`${s.id}_actual_halo`}
-                            name={s.label}
-                            type="monotone"
-                            dataKey={`line_${s.id}_actual`}
-                            stroke="var(--color-surface)"
-                            strokeWidth={haloW}
-                            strokeOpacity={opacity}
-                            connectNulls={false}
-                            isAnimationActive={false}
-                            dot={false}
-                            activeDot={false}
-                          />
-                          <Line
-                            key={`${s.id}_actual`}
-                            name={s.label}
-                            type="monotone"
-                            dataKey={`line_${s.id}_actual`}
-                            stroke={color}
-                            strokeWidth={strokeW}
-                            strokeOpacity={opacity}
-                            connectNulls={false}
-                            isAnimationActive={false}
-                            onMouseEnter={() => setHoveredKey(key)}
-                            onMouseLeave={() => setHoveredKey(null)}
-                            dot={renderActualDot}
-                            activeDot={renderActiveDot}
-                          />
-                        </>
                       )}
                       {currentPeriodIndex >= 0 && (
-                        <>
-                          <Line
-                            key={`${s.id}_forecast_halo`}
-                            name={s.label}
-                            type="monotone"
-                            dataKey={`line_${s.id}_forecast`}
-                            stroke="var(--color-surface)"
-                            strokeWidth={haloW}
-                            strokeOpacity={opacity}
-                            strokeDasharray="5 4"
-                            connectNulls={false}
-                            isAnimationActive={false}
-                            dot={false}
-                            activeDot={false}
-                          />
-                          <Line
-                            key={`${s.id}_forecast`}
-                            name={s.label}
-                            type="monotone"
-                            dataKey={`line_${s.id}_forecast`}
-                            stroke={color}
-                            strokeWidth={strokeW}
-                            strokeOpacity={opacity}
-                            strokeDasharray="5 4"
-                            connectNulls={false}
-                            isAnimationActive={false}
-                            onMouseEnter={() => setHoveredKey(key)}
-                            onMouseLeave={() => setHoveredKey(null)}
-                            dot={renderForecastDot}
-                            activeDot={renderActiveDot}
-                          />
-                        </>
+                        <Line
+                          key={`${s.id}_forecast`}
+                          name={s.label}
+                          type="monotone"
+                          dataKey={`line_${s.id}_forecast`}
+                          stroke={color}
+                          strokeWidth={strokeW}
+                          strokeOpacity={opacity}
+                          strokeDasharray={lineStyle.strokeDasharray}
+                          connectNulls={false}
+                          isAnimationActive={false}
+                          onMouseEnter={() => setHoveredKey(key)}
+                          onMouseLeave={() => setHoveredKey(null)}
+                          dot={renderForecastDot}
+                          activeDot={renderActiveDot}
+                        />
                       )}
                     </React.Fragment>
                   );
