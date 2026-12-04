@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -52,22 +52,36 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [editingComment, setEditingComment] = useState<{ threadId: string; commentId: string; text: string } | null>(null);
   const [deleteThreadTarget, setDeleteThreadTarget] = useState<CommentThread | null>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const prefilledForRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      prefilledForRef.current = null;
+      return;
+    }
     if (commentsAdjustmentId) {
       setNewAdjustmentId(commentsAdjustmentId);
+      if (prefilledForRef.current !== commentsAdjustmentId) {
+        const adj = adjustments.find((a) => a.id === commentsAdjustmentId);
+        if (adj) {
+          setNewAssigneeId(adj.plannerId && adj.plannerId !== user?.id ? adj.plannerId : '');
+          prefilledForRef.current = commentsAdjustmentId;
+        }
+        requestAnimationFrame(() => composerTextareaRef.current?.focus());
+      }
     } else {
       setNewAdjustmentId('');
+      prefilledForRef.current = null;
     }
-  }, [isOpen, commentsAdjustmentId]);
+  }, [isOpen, commentsAdjustmentId, adjustments, user?.id]);
 
   useEffect(() => {
-    if (!newAssigneeId && users.length > 0) {
+    if (!commentsAdjustmentId && !newAssigneeId && users.length > 0) {
       const other = users.find((u) => u.id !== user?.id) || users[0];
       setNewAssigneeId(other.id);
     }
-  }, [users, user?.id, newAssigneeId]);
+  }, [commentsAdjustmentId, users, user?.id, newAssigneeId]);
 
   const adjustmentNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -149,7 +163,7 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
             {commentsAdjustmentId && (
               <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-card bg-primary-50 border border-primary-200 text-[11px] text-primary-900">
                 <span className="truncate">
-                  Filtered to:{' '}
+                  Filtered:{' '}
                   <strong className="font-semibold">
                     {adjustmentNameById.get(commentsAdjustmentId) || commentsAdjustmentId}
                   </strong>
@@ -416,6 +430,7 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
           <form onSubmit={handleCreateThread} className="p-3.5 border-t border-border bg-bg-subtle space-y-2">
             <div className="text-[11px] font-semibold text-text-primary">New comment</div>
             <textarea
+              ref={composerTextareaRef}
               value={newText}
               onChange={(e) => setNewText(e.target.value)}
               rows={2}
@@ -428,7 +443,10 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
                 value={newAssigneeId}
                 onChange={setNewAssigneeId}
                 labelClassName="block text-[10px] font-medium text-text-muted mb-0.5"
-                options={users.map((u) => ({ value: u.id, label: u.name }))}
+                options={[
+                  { value: '', label: 'Unassigned' },
+                  ...users.map((u) => ({ value: u.id, label: u.name })),
+                ]}
               />
               <SingleFilterSelect
                 label="Adjustment (optional)"

@@ -78,7 +78,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
   const { threads } = useComments();
   const { data: readiness } = useDataReviewReadiness();
   const { measure } = useViewStore();
-  const { addToast } = useUiStore();
+  const { addToast, setCommentsDrawerOpen } = useUiStore();
   const ctx = useExportContext();
 
   useEffect(() => {
@@ -354,9 +354,15 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
                       <button
                         type="button"
                         onClick={() => handleSort(key)}
+                        title={key === 'commentCount' ? label : undefined}
+                        aria-label={key === 'commentCount' ? label : undefined}
                         className="inline-flex items-center gap-1 hover:text-text-primary transition-colors cursor-pointer"
                       >
-                        <span>{label}</span>
+                        {key === 'commentCount' ? (
+                          <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <span>{label}</span>
+                        )}
                         {renderSortIcon(key)}
                       </button>
                     </th>
@@ -421,10 +427,19 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
                         </span>
                       </td>
                       <td className="py-2.5 px-2 whitespace-nowrap text-text-secondary tabular-nums">
-                        <span className="inline-flex items-center gap-1">
-                          <MessageSquare className="w-3.5 h-3.5" />
-                          {adj.commentCount}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCommentsDrawerOpen(true, adj.id);
+                          }}
+                          title="Add or view comments"
+                          aria-label={`Add or view comments for ${adj.name} (${adj.commentCount})`}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1.5 -my-0.5 rounded hover:bg-primary-50 hover:text-primary-700 transition-colors cursor-pointer"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{adj.commentCount}</span>
+                        </button>
                       </td>
                     </tr>
                   );
