@@ -71,8 +71,10 @@
 
     /* Forecast line & band */
     --color-chart-forecast:    #0F0E9A;
-    --color-chart-band-fill:   #E2E2F6;   /* primary-100 @ 60% */
-    --color-chart-band-edge:   #A3A2E2;   /* primary-300, dashed */
+    --color-chart-band-fill:   #E2E2F6;   /* primary-100 @ 60% (legend swatch) */
+    --color-chart-band-edge:   #A3A2E2;   /* primary-300, dashed (legend swatch) */
+    --color-chart-band-area:   #4F4EC6;   /* primary-500 soft indigo for band fill & dashed edges */
+    --color-chart-actuals-bg:  #F1F2F8;   /* very light neutral tint for actuals zone */
 
     /* Trend & build-up overlay lines */
     --color-line-af:           #0F0E9A;   /* Actuals + forecast */

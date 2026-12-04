@@ -10,6 +10,7 @@ import {
   CartesianGrid,
   Legend,
   ReferenceArea,
+  ReferenceLine,
 } from 'recharts';
 import { SlidersHorizontal } from 'lucide-react';
 import { ForecastLinePoint, ForecastLinesResponse, ForecastLineSeriesItem } from '../../types';
@@ -499,11 +500,17 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
       if (pt) {
         if (isForecastPeriod) {
           row.band = [pt.worstCase, pt.bestCase];
+          row.bandUpper = pt.bestCase;
+          row.bandLower = pt.worstCase;
         } else if (idx === lastActualIndex && currentPeriodIndex >= 0) {
           const afVal = afSeries?.values[idx] ?? pt.forecast;
           row.band = afVal != null ? [afVal, afVal] : null;
+          row.bandUpper = afVal ?? null;
+          row.bandLower = afVal ?? null;
         } else {
           row.band = null;
+          row.bandUpper = null;
+          row.bandLower = null;
         }
         row.worstCase = pt.worstCase;
         row.bestCase = pt.bestCase;
@@ -523,6 +530,8 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
       time: d.time,
       forecast: d.forecast,
       band: [d.worstCase, d.bestCase],
+      bandUpper: d.bestCase,
+      bandLower: d.worstCase,
       worstCase: d.worstCase,
       bestCase: d.bestCase,
       seriesA: d.seriesA !== undefined ? d.seriesA : d.forecast,
@@ -828,31 +837,80 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                 </>
               ) : (
                 <>
-                  {/* Forecast zone light tint (~4% opacity) */}
-                  {hasApiSeries && currentPeriodIndex >= 0 && currentPeriodIndex < chartData.length && (
+                  {/* Actuals zone light neutral tint; forecast periods remain plain white */}
+                  {hasApiSeries && lastActualIndex >= 0 && chartData.length > 0 && (
                     <ReferenceArea
-                      x1={chartData[currentPeriodIndex].time}
-                      x2={chartData[chartData.length - 1].time}
-                      fill="var(--color-primary-700)"
-                      fillOpacity={0.04}
+                      x1={chartData[0].time}
+                      x2={chartData[Math.min(lastActualIndex, chartData.length - 1)].time}
+                      fill="var(--color-chart-actuals-bg)"
+                      fillOpacity={1}
                       ifOverflow="extendDomain"
+                      label={{
+                        value: 'Actuals',
+                        position: 'insideTopLeft',
+                        fill: 'var(--color-text-secondary)',
+                        fontSize: 11,
+                      }}
                     />
                   )}
 
-                  {/* Shaded band between worst and best case (forecast periods only, ~0.18 opacity) */}
-                  {bandVisible && hasBandData && (
-                    <Area
-                      name={charts.series.band}
-                      dataKey="band"
-                      stroke={COLORS.bandEdge}
+                  {/* "Today" marker at the actual/forecast boundary */}
+                  {hasApiSeries && lastActualIndex >= 0 && currentPeriodIndex > 0 && currentPeriodIndex < chartData.length && (
+                    <ReferenceLine
+                      x={chartData[lastActualIndex].time}
+                      stroke="var(--color-border-strong)"
+                      strokeDasharray="3 3"
                       strokeWidth={1}
-                      strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.7}
-                      fill={COLORS.bandFill}
-                      fillOpacity={hoveredId === 'band' ? 0.28 : hoveredId ? 0.05 : 0.18}
-                      activeDot={false}
-                      isAnimationActive={false}
-                      connectNulls={false}
+                      label={{
+                        value: 'Today',
+                        position: 'insideTopRight',
+                        fill: 'var(--color-text-secondary)',
+                        fontSize: 10,
+                      }}
                     />
+                  )}
+
+                  {/* Shaded band between worst and best case (~14% soft indigo + 1px dashed indigo edges) */}
+                  {bandVisible && hasBandData && (
+                    <>
+                      <Area
+                        name={charts.series.band}
+                        type="monotone"
+                        dataKey="band"
+                        stroke="none"
+                        fill="var(--color-chart-band-area)"
+                        fillOpacity={hoveredId === 'band' ? 0.22 : hoveredId ? 0.05 : 0.14}
+                        activeDot={false}
+                        isAnimationActive={false}
+                        connectNulls={false}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="bandUpper"
+                        stroke="var(--color-chart-band-area)"
+                        strokeWidth={1}
+                        strokeDasharray="4 3"
+                        strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.75}
+                        dot={false}
+                        activeDot={false}
+                        legendType="none"
+                        isAnimationActive={false}
+                        connectNulls={false}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="bandLower"
+                        stroke="var(--color-chart-band-area)"
+                        strokeWidth={1}
+                        strokeDasharray="4 3"
+                        strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.75}
+                        dot={false}
+                        activeDot={false}
+                        legendType="none"
+                        isAnimationActive={false}
+                        connectNulls={false}
+                      />
+                    </>
                   )}
 
                   {hasApiSeries ? (
