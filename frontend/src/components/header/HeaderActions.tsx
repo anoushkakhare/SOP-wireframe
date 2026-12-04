@@ -1,8 +1,7 @@
-import React from 'react';
-import { Save, CloudUpload, Table, Filter, Menu, Megaphone } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Save, CloudUpload, Table, Filter, Layers, Megaphone, MoreHorizontal, Check } from 'lucide-react';
 import { HeaderIconButton } from './HeaderIconButton';
 import { labels } from '../../constants/labels';
-import { useTableStore } from '../../store/tableStore';
 import { useViewStore } from '../../store/viewStore';
 import { useCycle } from '../../hooks/useCycle';
 
@@ -32,59 +31,44 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
   isReviewMode = false,
 }) => {
   const { actions } = labels.header;
-  const { draftEdits } = useTableStore();
   const { compare, activityMode } = useViewStore();
   const { cycle } = useCycle();
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+
   const isComparing = compare.on;
   const isActivityActive = activityMode !== 'none';
   const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
-  const hasDraft = Object.keys(draftEdits).length > 0;
+
+  useEffect(() => {
+    if (!isMoreOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setIsMoreOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMoreOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isMoreOpen]);
+
+  const saveTooltip = isComparing ? 'Scenario save disabled in compare mode' : actions.saveScenario;
+  const commitTooltip = isCycleFrozen
+    ? labels.leadership.plannerFrozenBanner.commitBlocked
+    : isComparing || isActivityActive
+      ? 'Scenario commit disabled'
+      : actions.commitScenario;
+  const commitDisabled = isComparing || isActivityActive || isCycleFrozen;
 
   return (
     <div className="flex items-center gap-1.5 min-[1500px]:gap-2">
-      {/* Save scenario */}
-      {!isReviewMode && (
-        <HeaderIconButton
-          icon={<Save className="w-4 h-4" />}
-          tooltip={isComparing ? 'Scenario save disabled in compare mode' : actions.saveScenario}
-          onClick={isComparing ? () => { } : onSaveScenario}
-          disabled={isComparing}
-          ariaLabel={actions.saveScenario}
-        />
-      )}
-
-      {/* Commit scenario */}
-      {!isReviewMode && (
-        <HeaderIconButton
-          icon={<CloudUpload className="w-4 h-4" />}
-          tooltip={
-            isCycleFrozen
-              ? labels.leadership.plannerFrozenBanner.commitBlocked
-              : isComparing || isActivityActive
-                ? 'Scenario commit disabled'
-                : actions.commitScenario
-          }
-          onClick={isComparing || isActivityActive || isCycleFrozen ? () => { } : onCommitScenario}
-          disabled={isComparing || isActivityActive || isCycleFrozen}
-          ariaLabel={actions.commitScenario}
-        />
-      )}
-
-      {/* Table view */}
-      <HeaderIconButton
-        icon={<Table className="w-4 h-4" />}
-        tooltip={actions.tableView}
-        onClick={onToggleTable}
-        active={isTableActive}
-        ariaLabel={actions.tableView}
-        badge={
-          hasDraft ? (
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-warning ring-2 ring-white" />
-          ) : undefined
-        }
-      />
-
-      {/* Filters */}
+      {/* Group: [Filter, Table] (Table moves to More below 1280px) */}
       <HeaderIconButton
         icon={<Filter className="w-4 h-4" />}
         tooltip={actions.filters}
@@ -103,24 +87,145 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
         ariaLabel={actions.filters}
       />
 
-      {/* Scenarios & Export menu */}
-      <HeaderIconButton
-        icon={<Menu className="w-4 h-4" />}
-        tooltip={actions.scenarios}
-        onClick={onOpenScenarios}
-        ariaLabel={actions.scenarios}
-      />
-
-      {/* Create activity */}
-      {!isReviewMode && onCreateActivity && (
+      <div className="hidden xl:flex items-center gap-1.5 min-[1500px]:gap-2">
         <HeaderIconButton
-          icon={<Megaphone className="w-4 h-4" />}
-          tooltip={actions.createActivity}
-          onClick={isActivityActive ? () => { } : onCreateActivity}
-          disabled={isActivityActive}
-          active={isActivityActive}
-          ariaLabel={actions.createActivity}
+          icon={<Table className="w-4 h-4" />}
+          tooltip={actions.tableView}
+          onClick={onToggleTable}
+          active={isTableActive}
+          ariaLabel={actions.tableView}
         />
+      </div>
+
+      {/* Divider */}
+      <span className="hidden xl:block w-px h-5 bg-white/20 mx-0.5 shrink-0" aria-hidden="true" />
+
+      {/* Group: [Scenarios, Create activity] (>= 1280px) */}
+      <div className="hidden xl:flex items-center gap-1.5 min-[1500px]:gap-2">
+        <HeaderIconButton
+          icon={<Layers className="w-4 h-4" />}
+          tooltip={actions.scenarios}
+          onClick={onOpenScenarios}
+          ariaLabel={actions.scenarios}
+        />
+
+        {!isReviewMode && onCreateActivity && (
+          <HeaderIconButton
+            icon={<Megaphone className="w-4 h-4" />}
+            tooltip={actions.createActivity}
+            onClick={isActivityActive ? () => {} : onCreateActivity}
+            disabled={isActivityActive}
+            active={isActivityActive}
+            ariaLabel={actions.createActivity}
+          />
+        )}
+      </div>
+
+      {/* Below 1280px: More menu for Table, Scenarios, Create activity */}
+      <div className="relative xl:hidden" ref={moreRef}>
+        <HeaderIconButton
+          icon={<MoreHorizontal className="w-4 h-4" />}
+          tooltip={actions.more}
+          onClick={() => setIsMoreOpen((o) => !o)}
+          active={isMoreOpen}
+          ariaLabel={actions.more}
+        />
+
+        {isMoreOpen && (
+          <div className="absolute right-0 top-full mt-2 w-48 bg-surface border border-border rounded-lg shadow-xl py-1 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <button
+              type="button"
+              onClick={() => {
+                setIsMoreOpen(false);
+                onToggleTable();
+              }}
+              className="w-full px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-page flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <Table className="w-3.5 h-3.5 text-text-secondary" />
+                {actions.tableView}
+              </span>
+              {isTableActive && <Check className="w-3.5 h-3.5 text-primary-700" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsMoreOpen(false);
+                onOpenScenarios();
+              }}
+              className="w-full px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-page flex items-center gap-2 cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5 text-text-secondary" />
+              {actions.scenarios}
+            </button>
+
+            {!isReviewMode && onCreateActivity && (
+              <button
+                type="button"
+                disabled={isActivityActive}
+                onClick={() => {
+                  if (isActivityActive) return;
+                  setIsMoreOpen(false);
+                  onCreateActivity();
+                }}
+                className="w-full px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-page flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Megaphone className="w-3.5 h-3.5 text-text-secondary" />
+                {actions.createActivity}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Group: [Save, Commit] */}
+      {!isReviewMode && (
+        <>
+          <span className="w-px h-5 bg-white/20 mx-0.5 shrink-0" aria-hidden="true" />
+
+          {/* Save scenario: icon-only <1440px, icon + label >=1440px */}
+          <div className="relative group">
+            <button
+              type="button"
+              onClick={isComparing ? () => {} : onSaveScenario}
+              disabled={isComparing}
+              aria-label={actions.saveScenario}
+              className="w-8 h-8 min-[1500px]:h-9 min-[1440px]:w-auto min-[1440px]:px-3 min-[1440px]:gap-1.5 flex items-center justify-center rounded-full border transition-all shadow-sm bg-white/15 text-white border-white/30 hover:bg-white/25 hover:border-white/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Save className="w-4 h-4 shrink-0" />
+              <span className="hidden min-[1440px]:inline text-xs font-medium whitespace-nowrap">
+                {actions.saveShort}
+              </span>
+            </button>
+            <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus-within:block z-50 pointer-events-none">
+              <div className="bg-text-primary text-white text-[11px] font-medium py-1 px-2.5 rounded-card whitespace-nowrap shadow-md">
+                {saveTooltip}
+              </div>
+            </div>
+          </div>
+
+          {/* Commit scenario: icon-only <1440px, primary solid icon + label >=1440px */}
+          <div className="relative group">
+            <button
+              type="button"
+              onClick={commitDisabled ? () => {} : onCommitScenario}
+              disabled={commitDisabled}
+              aria-label={actions.commitScenario}
+              className="w-8 h-8 min-[1500px]:h-9 min-[1440px]:w-auto min-[1440px]:px-3 min-[1440px]:gap-1.5 flex items-center justify-center rounded-full border transition-all shadow-sm bg-white/15 text-white border-white/30 hover:bg-white/25 hover:border-white/50 min-[1440px]:bg-white min-[1440px]:text-primary-700 min-[1440px]:border-white min-[1440px]:hover:bg-primary-50 min-[1440px]:font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <CloudUpload className="w-4 h-4 shrink-0" />
+              <span className="hidden min-[1440px]:inline text-xs whitespace-nowrap">
+                {actions.commitShort}
+              </span>
+            </button>
+            <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus-within:block z-50 pointer-events-none">
+              <div className="bg-text-primary text-white text-[11px] font-medium py-1 px-2.5 rounded-card whitespace-nowrap shadow-md">
+                {commitTooltip}
+              </div>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

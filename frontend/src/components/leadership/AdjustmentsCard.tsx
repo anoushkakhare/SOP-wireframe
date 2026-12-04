@@ -18,6 +18,7 @@ import { labels } from '../../constants/labels';
 import { formatCompactNumber } from '../../utils/formatters';
 import { WaterfallChart } from '../charts/WaterfallChart';
 import { BuildupChart, BuildupSeriesPopover, useBuildupVisibility } from '../charts/BuildupChart';
+import { Modal } from '../layout/Modal';
 import { useChartData } from '../../hooks/useChartData';
 import { useKpis } from '../../hooks/useKpis';
 import { useCycle } from '../../hooks/useCycle';
@@ -59,6 +60,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
   const [sortKey, setSortKey] = useState<SortKey>('createdAt');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const [isPackModalOpen, setIsPackModalOpen] = useState(false);
   const [isExportingPack, setIsExportingPack] = useState(false);
   const [isExportingTable, setIsExportingTable] = useState(false);
   const [isCapturingHiddenCharts, setIsCapturingHiddenCharts] = useState(false);
@@ -78,6 +80,12 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
   const { measure } = useViewStore();
   const { addToast } = useUiStore();
   const ctx = useExportContext();
+
+  useEffect(() => {
+    const onExportEvent = () => setIsPackModalOpen(true);
+    window.addEventListener('app:export-leadership', onExportEvent);
+    return () => window.removeEventListener('app:export-leadership', onExportEvent);
+  }, []);
 
   useEffect(() => {
     if (!isExportMenuOpen) return;
@@ -497,6 +505,52 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
           </div>
         </div>
       )}
+
+      <Modal
+        isOpen={isPackModalOpen}
+        onClose={() => !isExportingPack && setIsPackModalOpen(false)}
+        title="Cycle review pack"
+        maxWidth="max-w-xs"
+      >
+        <div className="p-4 flex flex-col gap-2">
+          <button
+            type="button"
+            disabled={isExportingPack}
+            onClick={() => {
+              setIsPackModalOpen(false);
+              void handleExportPack('xlsx');
+            }}
+            className="w-full px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-page border border-border rounded-card flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>Excel (.xlsx)</span>
+          </button>
+          <button
+            type="button"
+            disabled={isExportingPack}
+            onClick={() => {
+              setIsPackModalOpen(false);
+              void handleExportPack('pdf');
+            }}
+            className="w-full px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-page border border-border rounded-card flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+          >
+            <FileText className="w-4 h-4 text-red-600 shrink-0" />
+            <span>PDF (.pdf)</span>
+          </button>
+          <button
+            type="button"
+            disabled={isExportingPack}
+            onClick={() => {
+              setIsPackModalOpen(false);
+              void handleExportPack('pptx');
+            }}
+            className="w-full px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-page border border-border rounded-card flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+          >
+            <Presentation className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>PowerPoint (.pptx)</span>
+          </button>
+        </div>
+      </Modal>
     </section>
   );
 };

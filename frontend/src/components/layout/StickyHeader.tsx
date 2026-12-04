@@ -86,7 +86,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   const commentsButton = onOpenComments ? (
     <HeaderIconButton
       icon={<MessageSquare className="w-4 h-4" />}
-      tooltip="Comments"
+      tooltip={labels.header.actions.comments}
       onClick={onOpenComments}
       badge={
         openCommentCount > 0 ? (
@@ -95,7 +95,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
           </span>
         ) : null
       }
-      ariaLabel="Comments"
+      ariaLabel={labels.header.actions.comments}
     />
   ) : null;
 
@@ -172,15 +172,21 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
       />
       {/* Reset header */}
       {onResetHeaderOnly && (
-        <button
-          type="button"
-          onClick={onResetHeaderOnly}
-          title={selects.resetView}
-          className="p-1 min-[1500px]:p-1.5 rounded text-white/70 hover:text-white hover:bg-white/10 transition-colors shrink-0"
-          aria-label={selects.resetView}
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-        </button>
+        <div className="relative group shrink-0">
+          <button
+            type="button"
+            onClick={onResetHeaderOnly}
+            className="p-1 min-[1500px]:p-1.5 rounded text-white/70 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+            aria-label={selects.resetView}
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+          <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus-within:block z-50 pointer-events-none">
+            <div className="bg-text-primary text-white text-[11px] font-medium py-1 px-2.5 rounded-card whitespace-nowrap shadow-md">
+              {selects.resetView}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   ) : (
@@ -228,7 +234,12 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                   }
                   ariaLabel={labels.header.actions.filters}
                 />
-                {commentsButton}
+                {commentsButton && (
+                  <>
+                    <span className="w-px h-5 bg-white/20 mx-0.5 shrink-0" aria-hidden="true" />
+                    {commentsButton}
+                  </>
+                )}
               </div>
             )}
 
@@ -245,7 +256,12 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                   activeFilterCount={activeFilterCount}
                   isReviewMode={isReviewMode}
                 />
-                {commentsButton}
+                {commentsButton && (
+                  <>
+                    <span className="w-px h-5 bg-white/20 mx-0.5 shrink-0" aria-hidden="true" />
+                    {commentsButton}
+                  </>
+                )}
               </div>
             )}
 

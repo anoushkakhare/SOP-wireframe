@@ -71,8 +71,8 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
   const { addToast } = useUiStore();
   const ctx = useExportContext();
 
-  const handleExportReadiness = async (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleExportReadiness = async (e?: React.MouseEvent) => {
+    e?.stopPropagation();
     if (!readiness || isExporting) return;
     setIsExporting(true);
     try {
@@ -84,6 +84,17 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
       setIsExporting(false);
     }
   };
+
+  const exportReadinessRef = React.useRef(handleExportReadiness);
+  exportReadinessRef.current = handleExportReadiness;
+
+  React.useEffect(() => {
+    const onExportEvent = () => {
+      void exportReadinessRef.current();
+    };
+    window.addEventListener('app:export-readiness', onExportEvent);
+    return () => window.removeEventListener('app:export-readiness', onExportEvent);
+  }, []);
 
   const isSignedOff = readiness?.signedOff ?? false;
   const checklist = readiness?.checklist ?? [];

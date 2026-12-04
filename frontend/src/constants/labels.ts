@@ -78,11 +78,16 @@ export const labels = {
     /** Icon-button tooltips & aria-labels */
     actions: {
       saveScenario:   'Save scenario',
+      saveShort:      'Save',
       commitScenario: 'Commit scenario',
+      commitShort:    'Commit',
       tableView:      'Table view',
       filters:        'Filters',
       scenarios:      'Scenarios',
       createActivity: 'Create activity',
+      comments:       'Comments',
+      more:           'More',
+      calendar:       'Planning cycle calendar',
     },
   },
 
@@ -138,6 +143,7 @@ export const labels = {
 
     fullscreenExpand:     'Expand',
     fullscreenExit:       'Exit fullscreen',
+    showTable:            'Show table',
     drillDown:            'Drill down to products',
     drillUp:              'Drill up to brands',
 

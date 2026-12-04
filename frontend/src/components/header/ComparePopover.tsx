@@ -92,21 +92,27 @@ export const ComparePopover: React.FC = () => {
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => !isActivityActive && setIsOpen(!isOpen)}
-          disabled={isActivityActive}
-          aria-label={l.ariaLabel}
-          title={l.button}
-          className={`h-8 min-[1500px]:h-9 px-2 min-[1500px]:px-2.5 flex items-center gap-1.5 rounded-full border transition-all shadow-sm ${
-            isActivityActive
-              ? 'opacity-40 cursor-not-allowed bg-white/10 text-white border-white/20'
-              : 'bg-white/15 text-white border-white/30 hover:bg-white/25 hover:border-white/50'
-          }`}
-        >
-          <GitCompare className="w-3.5 h-3.5 min-[1500px]:w-4 min-[1500px]:h-4 shrink-0" />
-          <span className="text-xs whitespace-nowrap">{l.button}</span>
-        </button>
+        <div className="relative group">
+          <button
+            type="button"
+            onClick={() => !isActivityActive && setIsOpen(!isOpen)}
+            disabled={isActivityActive}
+            aria-label={l.ariaLabel}
+            className={`h-8 min-[1500px]:h-9 px-2 min-[1500px]:px-2.5 flex items-center gap-1.5 rounded-full border transition-all shadow-sm ${
+              isActivityActive
+                ? 'opacity-40 cursor-not-allowed bg-white/10 text-white border-white/20'
+                : 'bg-white/15 text-white border-white/30 hover:bg-white/25 hover:border-white/50'
+            }`}
+          >
+            <GitCompare className="w-3.5 h-3.5 min-[1500px]:w-4 min-[1500px]:h-4 shrink-0" />
+            <span className="text-xs whitespace-nowrap">{l.button}</span>
+          </button>
+          <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus-within:block z-50 pointer-events-none">
+            <div className="bg-text-primary text-white text-[11px] font-medium py-1 px-2.5 rounded-card whitespace-nowrap shadow-md">
+              {l.button}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Popover */}

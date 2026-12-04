@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Maximize2, X } from 'lucide-react';
+import { Maximize2, Table, X } from 'lucide-react';
 import { labels } from '../../constants/labels';
 import { ChartDownloadMenu, ChartExportConfig } from './ChartDownloadMenu';
 
@@ -13,6 +13,7 @@ interface ChartCardProps {
   fullscreenHeight?: string;
   headerAction?: React.ReactNode;
   exportConfig?: ChartExportConfig;
+  onShowTable?: () => void;
 }
 
 /**
@@ -29,6 +30,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   fullscreenHeight = 'w-full h-[540px]',
   headerAction,
   exportConfig,
+  onShowTable,
 }) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const fsLabel = isFullscreen
@@ -57,6 +59,17 @@ export const ChartCard: React.FC<ChartCardProps> = ({
 
         <div className="flex items-center gap-1.5 shrink-0">
           {headerAction}
+          {isFullscreen && onShowTable && (
+            <button
+              type="button"
+              onClick={onShowTable}
+              aria-label={labels.charts.showTable}
+              title={labels.charts.showTable}
+              className="w-7 h-7 flex items-center justify-center rounded-card hover:bg-primary-50 text-text-secondary hover:text-primary-700 transition-colors border border-transparent hover:border-border"
+            >
+              <Table className="w-3.5 h-3.5" />
+            </button>
+          )}
           {exportConfig && (
             <ChartDownloadMenu config={exportConfig} chartContainerRef={chartContainerRef} />
           )}

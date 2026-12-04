@@ -135,6 +135,8 @@ export const DemandPlannerPage: React.FC = () => {
   const prevScrollYRef = React.useRef<number>(0);
   const prevFullscreenIdRef = React.useRef<string | null>(null);
   const pendingCloseFullscreenRef = React.useRef<boolean>(false);
+  const pendingHideFullscreenTableRef = React.useRef<boolean>(false);
+  const [isFullscreenTableVisible, setIsFullscreenTableVisible] = React.useState<boolean>(true);
 
   const handleRequestCloseFullscreen = React.useCallback(() => {
     if (hasUnsavedEdits()) {
@@ -145,6 +147,24 @@ export const DemandPlannerPage: React.FC = () => {
     setFullscreenChartId(null);
   }, [hasUnsavedEdits, setDiscardConfirmModalOpen, setFullscreenChartId]);
 
+  const handleRequestHideFullscreenTable = React.useCallback(() => {
+    if (hasUnsavedEdits()) {
+      pendingHideFullscreenTableRef.current = true;
+      setDiscardConfirmModalOpen(true);
+      return;
+    }
+    setIsFullscreenTableVisible(false);
+  }, [hasUnsavedEdits, setDiscardConfirmModalOpen]);
+
+  const handleShowFullscreenTable = React.useCallback(() => {
+    setIsFullscreenTableVisible(true);
+    if (canEditTable) {
+      setMode('edit');
+    } else if (mode === 'edit') {
+      setMode('view');
+    }
+  }, [canEditTable, mode, setMode]);
+
   const { fullscreenChartId, openFullscreen } = useFullscreen(handleRequestCloseFullscreen);
 
   React.useEffect(() => {
@@ -153,6 +173,7 @@ export const DemandPlannerPage: React.FC = () => {
 
     if (!prev && fullscreenChartId) {
       prevScrollYRef.current = window.scrollY;
+      setIsFullscreenTableVisible(true);
       if (canEditTable) {
         setMode('edit');
       } else if (mode === 'edit') {
@@ -333,6 +354,10 @@ export const DemandPlannerPage: React.FC = () => {
     if (pendingCloseFullscreenRef.current) {
       pendingCloseFullscreenRef.current = false;
       setFullscreenChartId(null);
+    }
+    if (pendingHideFullscreenTableRef.current) {
+      pendingHideFullscreenTableRef.current = false;
+      setIsFullscreenTableVisible(false);
     }
   };
 
@@ -552,6 +577,7 @@ export const DemandPlannerPage: React.FC = () => {
       isDiscardModalOpen={isDiscardConfirmModalOpen}
       onCloseDiscardModal={() => {
         pendingCloseFullscreenRef.current = false;
+        pendingHideFullscreenTableRef.current = false;
         setDiscardConfirmModalOpen(false);
       }}
       onConfirmDiscard={handleConfirmDiscard}
@@ -600,7 +626,7 @@ export const DemandPlannerPage: React.FC = () => {
         {fullscreenChartId ? (
           (() => {
             const visibleRowCount = Math.max(1, ROW_DEFS.length - hiddenRows.length);
-            const fullscreenTableSlot = (
+            const fullscreenTableSlot = isFullscreenTableVisible ? (
               <BottomDockInline
                 tableData={tableData}
                 level={legacyLevel}
@@ -608,9 +634,10 @@ export const DemandPlannerPage: React.FC = () => {
                 isLoading={isTableLoading}
                 isReviewMode={isReviewMode}
                 isFullscreen={true}
-                onClose={handleRequestCloseFullscreen}
+                onClose={handleRequestHideFullscreenTable}
               />
-            );
+            ) : undefined;
+            const showTableHandler = !isFullscreenTableVisible ? handleShowFullscreenTable : undefined;
             return (
           <div className="w-full">
             {fullscreenChartId === 'chart-line' && (
@@ -621,6 +648,7 @@ export const DemandPlannerPage: React.FC = () => {
                 exportConfig={lineExportConfig}
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
+                onShowTable={showTableHandler}
               >
                 <ForecastLineChart
                   data={chartData.forecastLine.data?.points}
@@ -645,6 +673,7 @@ export const DemandPlannerPage: React.FC = () => {
                 exportConfig={stackedExportConfig}
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
+                onShowTable={showTableHandler}
               >
                 {effectiveBarChartMode === 'buildup' ? (
                   <BuildupChart
@@ -677,6 +706,7 @@ export const DemandPlannerPage: React.FC = () => {
                 exportConfig={waterfallExportConfig}
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
+                onShowTable={showTableHandler}
               >
                 <WaterfallChart
                   data={chartData.waterfall.data?.steps}
@@ -696,6 +726,7 @@ export const DemandPlannerPage: React.FC = () => {
                 exportConfig={treemapExportConfig}
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
+                onShowTable={showTableHandler}
               >
                 <TreemapChart
                   data={chartData.treemap.data?.data}

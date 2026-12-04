@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Database, Lock, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, Database, Lock, ShieldCheck, FileDown } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useViewStore } from '../../store/viewStore';
 import { useTableStore } from '../../store/tableStore';
+import { useUiStore } from '../../store/uiStore';
 import { labels } from '../../constants/labels';
 import { ROUTES } from '../../constants/routes';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -34,8 +35,25 @@ export const LeftIconRail: React.FC = () => {
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
 
   const isDataReview = location.pathname.startsWith('/data-review');
+  const isLeadership = location.pathname.startsWith('/leadership');
   const activeSectionId = useDataReviewNavStore((s) => s.activeSectionId);
   const { statuses } = useSectionStatus();
+
+  const exportTooltip = isDataReview
+    ? 'Export readiness report'
+    : isLeadership
+      ? 'Cycle review pack'
+      : labels.exports.reportMenu.button;
+
+  const handleExportClick = () => {
+    if (isDataReview) {
+      window.dispatchEvent(new CustomEvent('app:export-readiness'));
+    } else if (isLeadership) {
+      window.dispatchEvent(new CustomEvent('app:export-leadership'));
+    } else {
+      useUiStore.getState().setExportReportModalOpen(true);
+    }
+  };
 
   const defaultPages: NavPageItem[] = [
     {
@@ -315,6 +333,35 @@ export const LeftIconRail: React.FC = () => {
             );
           })}
         </div>
+
+        {/* Pinned bottom Export action */}
+        <div
+          className="relative flex items-center justify-center w-full px-1.5 py-2 border-t border-[#E0E3EC] shrink-0"
+          onMouseEnter={() => setHoveredId('__export__')}
+          onMouseLeave={() => setHoveredId(null)}
+        >
+          <button
+            type="button"
+            onClick={handleExportClick}
+            aria-label={exportTooltip}
+            className="w-full min-h-[56px] py-1 rounded-lg flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer text-[#5A6078] hover:bg-[#F3F3FB] hover:text-[#0F0E9A] focus-visible:ring-2 focus-visible:ring-[#0F0E9A] focus:outline-none"
+          >
+            <FileDown className="w-[22px] h-[22px] transition-colors shrink-0" />
+            <span
+              className="text-[10.5px] font-medium leading-[1.15] text-center px-1"
+              style={{ fontSize: '10.5px', fontWeight: 500, lineHeight: 1.15 }}
+            >
+              Export
+            </span>
+          </button>
+
+          {hoveredId === '__export__' && (
+            <div className="absolute left-[76px] top-1/2 -translate-y-1/2 px-2.5 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-md shadow-lg whitespace-nowrap z-50 pointer-events-none animate-in fade-in slide-in-from-left-1 duration-150">
+              {exportTooltip}
+              <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-gray-900" />
+            </div>
+          )}
+        </div>
       </aside>
 
       {/* Mobile Bottom Tab Bar */}
@@ -346,6 +393,15 @@ export const LeftIconRail: React.FC = () => {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={handleExportClick}
+          className="flex flex-col items-center justify-center flex-1 py-1 transition-colors text-[#5A6078] hover:bg-[#F3F3FB]"
+          aria-label={exportTooltip}
+        >
+          <FileDown className="w-[22px] h-[22px] shrink-0" />
+          <span className="text-[10px] mt-0.5 tracking-tight">Export</span>
+        </button>
       </nav>
 
       <ConfirmDialog
