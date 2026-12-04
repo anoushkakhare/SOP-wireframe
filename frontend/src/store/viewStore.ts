@@ -30,6 +30,7 @@ interface ViewState {
   compare: CompareState;
   activityMode: ActivityMode;
   activityDraft: ActivityDraft | null;
+  tableVisible: boolean;
 
   setProductLevel: (level: ProductLevelNum) => void;
   setScope: (ids: string[]) => void;
@@ -46,6 +47,8 @@ interface ViewState {
   updateActivityDraft: (partial: Partial<ActivityDraft>) => void;
   confirmActivityScope: (scope: ActivityScope, inputLevel: ProductLevelNum) => void;
   resetActivity: () => void;
+  setTableVisible: (visible: boolean) => void;
+  toggleTableVisible: () => void;
   resetAll: () => void;
 }
 
@@ -69,6 +72,7 @@ export const useViewStore = create<ViewState>()(
       compare: { on: false, b: '' },
       activityMode: 'none',
       activityDraft: null,
+      tableVisible: false,
 
       setProductLevel: (level) => set({ productLevel: level }),
       setScope: (ids) => set({ scope: ids }),
@@ -138,6 +142,8 @@ export const useViewStore = create<ViewState>()(
             : null,
         })),
       resetActivity: () => set({ activityMode: 'none', activityDraft: null }),
+      setTableVisible: (visible) => set({ tableVisible: visible }),
+      toggleTableVisible: () => set((state) => ({ tableVisible: !state.tableVisible })),
       resetAll: () => {
         try {
           localStorage.removeItem('view-store-v4');
@@ -153,6 +159,7 @@ export const useViewStore = create<ViewState>()(
           compare: { on: false, b: '' },
           activityMode: 'none',
           activityDraft: null,
+          tableVisible: false,
         });
       },
     }),

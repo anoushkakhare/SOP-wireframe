@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { formatCompactNumber } from '../../utils/formatters';
+import { TableScale, formatScaledNumber, formatExactNumber } from '../../utils/tableScale';
 
 interface EditableCellProps {
   value: number;
@@ -12,11 +13,12 @@ interface EditableCellProps {
   className?: string;
   isNegative?: boolean;
   measure?: string;
+  scale?: TableScale;
 }
 
 /**
- * EditableCell – displays a number in view mode; switches to an <input>
- * in edit mode.
+ * EditableCell – displays a scaled number in view mode (and when blurred in edit mode);
+ * switches to an <input> showing the exact full number while focused in edit mode.
  *
  * Cell commit occurs on Enter, Tab or blur with no keystroke updates.
  */
@@ -31,13 +33,19 @@ export const EditableCell: React.FC<EditableCellProps> = ({
   className = '',
   isNegative = false,
   measure,
+  scale,
 }) => {
   const [localVal, setLocalVal] = useState(value.toString());
+  const [isFocused, setIsFocused] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
 
   useEffect(() => {
     setLocalVal(value.toString());
   }, [value]);
+
+  useEffect(() => {
+    if (!isEditable) setIsFocused(false);
+  }, [isEditable]);
 
   useEffect(() => {
     if (inlineError) {
@@ -46,19 +54,53 @@ export const EditableCell: React.FC<EditableCellProps> = ({
     }
   }, [inlineError]);
 
-  if (!isEditable) {
-    const formatted = formatCompactNumber(value, {
-      isNeutral: !isNegative,
-      withSign: isNegative || rowType === 'opportunity',
-      measure,
-    });
+  const signOpts = {
+    isNeutral: !isNegative,
+    withSign: isNegative || rowType === 'opportunity',
+  };
+  const exactTitle = formatExactNumber(value, { ...signOpts, measure });
+
+  if (!isEditable || !isFocused) {
+    const formatted = scale
+      ? formatScaledNumber(value, scale, signOpts)
+      : formatCompactNumber(value, { ...signOpts, measure });
+
+    if (!isEditable) {
+      return (
+        <span title={exactTitle} className={`relative inline-block select-none tabular-nums ${className}`}>
+          {formatted}
+          {hasEdit && (
+            <span className="absolute -top-1 -right-1.5 w-1.5 h-1.5 rounded-full bg-primary-600" />
+          )}
+        </span>
+      );
+    }
+
     return (
-      <span className={`relative inline-block select-none tabular-nums ${className}`}>
+      <div
+        role="textbox"
+        tabIndex={0}
+        title={exactTitle}
+        onFocus={() => {
+          setLocalVal(value.toString());
+          setIsFocused(true);
+        }}
+        onClick={() => {
+          setLocalVal(value.toString());
+          setIsFocused(true);
+        }}
+        className={`relative w-full text-center font-semibold bg-surface text-text-primary border rounded px-1 py-0.5 text-xs tabular-nums cursor-text focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 ${inlineError
+            ? 'border-negative ring-1 ring-negative'
+            : hasEdit
+              ? 'border-primary-500 font-bold'
+              : 'border-primary-300'
+          }`}
+      >
         {formatted}
         {hasEdit && (
-          <span className="absolute -top-1 -right-1.5 w-1.5 h-1.5 rounded-full bg-primary-600" />
+          <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-primary-600 pointer-events-none" />
         )}
-      </span>
+      </div>
     );
   }
 
@@ -120,20 +162,24 @@ export const EditableCell: React.FC<EditableCellProps> = ({
     <div className="relative w-full flex items-center justify-center">
       <input
         type="number"
+        step="any"
+        autoFocus
         value={localVal}
         onChange={(e) => {
           setLocalVal(e.target.value);
           if (inlineError) setInlineError(null);
         }}
-        onBlur={commitValue}
+        onBlur={() => {
+          commitValue();
+          setIsFocused(false);
+        }}
         onKeyDown={handleKeyDown}
-        className={`w-full text-center font-semibold bg-surface text-text-primary border rounded px-1 py-0.5 focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 text-xs tabular-nums ${
-          inlineError
+        className={`w-full text-center font-semibold bg-surface text-text-primary border rounded px-1 py-0.5 focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 text-xs tabular-nums ${inlineError
             ? 'border-negative ring-1 ring-negative'
             : hasEdit
-            ? 'border-primary-500 font-bold'
-            : 'border-primary-300'
-        }`}
+              ? 'border-primary-500 font-bold'
+              : 'border-primary-300'
+          }`}
       />
       {hasEdit && (
         <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-primary-600 pointer-events-none" />

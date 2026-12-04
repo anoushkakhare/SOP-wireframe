@@ -126,7 +126,10 @@ export const FullscreenChartFrame: React.FC<FullscreenChartFrameProps> = ({
       </div>
 
       {tableSlot && (
-        <div className="w-full border border-t-0 border-border rounded-b-card overflow-hidden bg-surface shadow-card flex flex-col shrink-0">
+        <div
+          data-fullscreen-table="true"
+          className="w-full border border-t-0 border-border rounded-b-card overflow-hidden bg-surface shadow-card flex flex-col shrink-0"
+        >
           <DockResizeHandle
             height={effectiveTableHeight}
             minHeight={MIN_TABLE_HEIGHT}

@@ -16,6 +16,7 @@ import { useActivities } from '../../hooks/useActivities';
 import { useActivityPreview } from '../../hooks/useActivityPreview';
 import { ActivityWarningsDialog } from '../activities/ActivityWarningsDialog';
 import { ActivitySaveDialog } from '../activities/ActivitySaveDialog';
+import { computeTableScale } from '../../utils/tableScale';
 
 interface BottomDockProps {
   tableData?: TableResponse;
@@ -37,7 +38,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   isReviewMode = false,
 }) => {
   const {
-    isDockOpen,
     mode,
     draftEdits,
     isDesegregated,
@@ -46,7 +46,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     revertCellEdit,
     saveEdits,
     discardEdits,
-    closeDock,
     hasUnsavedEdits,
     dockHeight,
     setDockHeight,
@@ -78,7 +77,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   const effectiveHeight = Math.min(maxDockHeight, Math.max(140, dockHeight));
 
-  const { timeGrain, compare, productLevel, measure, activityMode, activityDraft, updateActivityDraft, resetActivity } = useViewStore();
+  const { timeGrain, compare, productLevel, measure, activityMode, activityDraft, updateActivityDraft, resetActivity, tableVisible, setTableVisible } = useViewStore();
   const { cycle } = useCycle();
   const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
   const canEdit = !isReviewMode && !isCycleFrozen && !compare.on && (timeGrain === 'month' || timeGrain === 'week');
@@ -125,7 +124,14 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     }
   }, [isEditActivity, mode, canEdit, setMode]);
 
-  if (!isDockOpen && !isEditActivity) return null;
+  const effectiveTableData = isEditActivity ? (activityTableData || tableData) : tableData;
+  const isComparing = compare.on && Boolean(compare.b);
+  const tableScale = React.useMemo(
+    () => computeTableScale(effectiveTableData?.rows || [], effectiveTableData?.period || [], isComparing),
+    [effectiveTableData?.rows, effectiveTableData?.period, isComparing]
+  );
+
+  if (!tableVisible && !isEditActivity) return null;
 
   const handleToggleEdit = () => {
     if (!canEdit) return;
@@ -152,11 +158,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       if (hasDraft) {
         discardEdits();
       }
-      closeDock();
+      setTableVisible(false);
     }
   };
 
-  const effectiveTableData = isEditActivity ? (activityTableData || tableData) : tableData;
   const activityMonths = effectiveTableData?.period || [];
   const hardError = previewData?.errors?.[0]?.message || previewError || saveError;
 
@@ -168,7 +173,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     setPendingNote('');
     resetActivity();
     setMode('view');
-    closeDock();
+    setTableVisible(false);
   };
 
   const handleSaveActivity = async (acknowledgeWarnings = false, note = '') => {
@@ -200,7 +205,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       setPendingNote('');
       resetActivity();
       setMode('view');
-      closeDock();
+      setTableVisible(false);
     } catch (err: any) {
       const data = err?.data;
       if (data?.requiresAcknowledgement && Array.isArray(data.warnings) && data.warnings.length > 0) {
@@ -230,7 +235,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       {/* Top control bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-primary-50 border-b border-border shrink-0">
         <div className="flex-1 mr-4">
-          <ModeHint mode={mode} isDesegregated={isDesegregated} />
+          <ModeHint mode={mode} isDesegregated={isDesegregated} scale={tableScale} measure={measure} />
         </div>
         <div className="shrink-0 flex items-center gap-3">
           {hasDraft && (
@@ -334,6 +339,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           productLevelNum={effectiveTableData?.productLevelNum ?? productLevelNum}
           rowLabels={effectiveTableData?.rowLabels}
           mode={mode}
+          scale={tableScale}
           draftEdits={isEditActivity ? {} : draftEdits}
           overriddenCells={isEditActivity ? overriddenCells : undefined}
           onCellEdit={(row, defType, month, deltaBase) => {

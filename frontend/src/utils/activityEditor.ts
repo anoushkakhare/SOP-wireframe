@@ -85,6 +85,6 @@ export function loadActivityIntoEditor(
     overrides: (target.overrides || []).map((o) => ({ ...o })),
   });
   view.setActivityMode('edit');
-  table.openDock();
+  view.setTableVisible(true);
   onDone?.();
 }

@@ -122,7 +122,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   reviewAdjustmentId = null,
 }) => {
   const { dialogs: d } = labels;
-  const { isCommentsDrawerOpen, setCommentsDrawerOpen } = useUiStore();
+  const { isCommentsDrawerOpen, setCommentsDrawerOpen, fullscreenChartId } = useUiStore();
 
   return (
     <div className="min-h-screen bg-bg-page flex flex-col font-sans text-text-primary">
@@ -161,7 +161,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         <div className="flex flex-1 min-h-[calc(100vh-56px)] pb-14 md:pb-0 overflow-hidden">
           <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
-            <ScrollRegion hasBottomDock={isTableActive}>
+            <ScrollRegion hasBottomDock={isTableActive && !fullscreenChartId}>
               {children}
             </ScrollRegion>
           </main>

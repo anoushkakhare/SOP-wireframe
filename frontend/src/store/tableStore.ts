@@ -30,7 +30,6 @@ export interface CellEditKey {
 }
 
 interface TableState {
-  isDockOpen: boolean;
   mode: TableMode;
   draftEdits: Record<string, DraftCellEdit>;
   savedEdits: Record<string, DraftCellEdit>;
@@ -44,9 +43,6 @@ interface TableState {
   fitColumnsNonce: number;
   dockHeight: number;
 
-  toggleDock: () => void;
-  openDock: () => void;
-  closeDock: () => void;
   setMode: (mode: TableMode) => void;
   setCellEdit: (key: CellEditKey, deltaBase: number) => void;
   revertCellEdit: (key: CellEditKey) => void;
@@ -165,7 +161,6 @@ export function makeDraftKey(forecastUnit: string, apg: string, period: string):
 export const useTableStore = create<TableState>((set, get) => {
   const initialView = loadViewSettings();
   return {
-    isDockOpen: false,
     mode: 'view',
     draftEdits: {},
     savedEdits: {},
@@ -178,10 +173,6 @@ export const useTableStore = create<TableState>((set, get) => {
     rowDensity: initialView.rowDensity,
     fitColumnsNonce: 0,
     dockHeight: loadDockHeight(),
-
-    toggleDock: () => set((s) => ({ isDockOpen: !s.isDockOpen })),
-    openDock: () => set({ isDockOpen: true }),
-    closeDock: () => set({ isDockOpen: false }),
 
     setMode: (mode) =>
       set((s) => {

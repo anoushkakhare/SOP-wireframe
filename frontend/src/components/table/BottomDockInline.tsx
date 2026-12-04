@@ -16,6 +16,7 @@ import { useUiStore } from '../../store/uiStore';
 import { useViewStore } from '../../store/viewStore';
 import { useCycle } from '../../hooks/useCycle';
 import { labels } from '../../constants/labels';
+import { computeTableScale } from '../../utils/tableScale';
 
 interface BottomDockInlineProps {
   tableData?: TableResponse;
@@ -46,10 +47,14 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
     saveEdits,
     discardEdits,
     hasUnsavedEdits,
-    closeDock,
   } = useTableStore();
 
-  const { timeGrain, compare } = useViewStore();
+  const { timeGrain, compare, measure, setTableVisible } = useViewStore();
+  const isComparing = compare.on && Boolean(compare.b);
+  const tableScale = React.useMemo(
+    () => computeTableScale(tableData?.rows || [], tableData?.period || [], isComparing),
+    [tableData?.rows, tableData?.period, isComparing]
+  );
   const { cycle } = useCycle();
   const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
   const canEdit = !isReviewMode && !isCycleFrozen && !compare.on && (timeGrain === 'month' || timeGrain === 'week');
@@ -90,10 +95,11 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
     if (mode === 'edit') {
       saveEdits();
       addToast(labels.toasts.editSaved, 'success');
+    } else if (onClose) {
+      onClose();
     } else {
       if (hasDraft) discardEdits();
-      if (onClose) onClose();
-      else closeDock();
+      setTableVisible(false);
     }
   };
 
@@ -103,7 +109,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
       {/* Control bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-primary-50 border-b border-border shrink-0">
         <div className="flex-1 mr-4">
-          <ModeHint mode={mode} isDesegregated={isDesegregated} />
+          <ModeHint mode={mode} isDesegregated={isDesegregated} scale={tableScale} measure={measure} />
         </div>
         <div className="shrink-0 flex items-center gap-3">
           {hasDraft && (
@@ -166,6 +172,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
           }}
           isLoading={isLoading}
           isFullscreen={isFullscreen}
+          scale={tableScale}
         />
       </div>
     </div>

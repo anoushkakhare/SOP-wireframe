@@ -270,6 +270,23 @@ export const labels = {
       edit:      'Edit mode',
       delta:     'Change log',
     },
+    scaleChip: {
+      measureLabel: {
+        cases: 'Cases',
+        units: 'Units',
+        value: 'Value (INR)',
+      } as Record<string, string>,
+      scaleLabel: {
+        millions:  'in millions (M)',
+        thousands: 'in thousands (K)',
+        units:     'in units',
+      },
+      format: (measure: string, scale: 'millions' | 'thousands' | 'units') => {
+        const m = labels.table.scaleChip.measureLabel[measure] || labels.table.scaleChip.measureLabel.units;
+        const s = labels.table.scaleChip.scaleLabel[scale];
+        return `${m} ${s}`;
+      },
+    },
     floatingButtons: {
       editForecast:    'Edit forecast',
       switchToView:    'Switch to view',

@@ -4,6 +4,7 @@ import { TableMode, DraftCellEdit, makeDraftKey, useTableStore } from '../../sto
 import { EditableCell } from './EditableCell';
 import { DeltaCell } from './DeltaCell';
 import { formatCompactNumber } from '../../utils/formatters';
+import { TableScale, computeTableScale, formatScaledNumber, formatExactNumber } from '../../utils/tableScale';
 import { labels } from '../../constants/labels';
 import { LEVELS } from '../../constants/hierarchy';
 import { ROW_DEFS, RowDef } from '../../constants/tableRows';
@@ -24,6 +25,7 @@ interface PlanningTableProps {
   onCellRevert?: (row: PlanningTableRow, defType: 'opportunity' | 'actualFcst' | 'risk', month: string) => void;
   isLoading?: boolean;
   isFullscreen?: boolean;
+  scale?: TableScale;
 }
 
 function getLevelValue(row: PlanningTableRow, levelId: number): string {
@@ -79,6 +81,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
   onCellRevert,
   isLoading = false,
   isFullscreen = false,
+  scale,
 }) => {
   const { measure, timeGrain, compare } = useViewStore();
   const {
@@ -122,6 +125,11 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
   const isComparing = compare.on && Boolean(compare.b);
   const nameA = 'Current cycle';
   const nameB = compare.b;
+
+  const effectiveScale = useMemo(
+    () => scale ?? computeTableScale(rows, period, isComparing),
+    [scale, rows, period, isComparing]
+  );
 
   const activeLevel = productLevelNum || (level === 'product' ? 5 : 3);
   const activeLevels = useMemo(
@@ -227,17 +235,17 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
 
   const toMeasure = useCallback(
     (baseUnits: number, upc: number, prc: number) => {
-      if (measure === 'cases') return Math.round(baseUnits / upc);
-      if (measure === 'value') return Math.round(baseUnits * prc);
-      return Math.round(baseUnits);
+      if (measure === 'cases') return baseUnits / upc;
+      if (measure === 'value') return baseUnits * prc;
+      return baseUnits;
     },
     [measure]
   );
 
   const toBase = (valInMeasure: number, upc: number, prc: number) => {
-    if (measure === 'cases') return Math.round(valInMeasure * upc);
-    if (measure === 'value') return Math.round(valInMeasure / prc);
-    return Math.round(valInMeasure);
+    if (measure === 'cases') return valInMeasure * upc;
+    if (measure === 'value') return valInMeasure / prc;
+    return valInMeasure;
   };
 
   const computePeriodAutoFitWidth = useCallback(
@@ -267,14 +275,14 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           if (def.id === 'opportunity' || def.id === 'selected' || def.id === 'risk') {
             if (isPast) {
               const pastVal = def.id === 'selected' ? row.lines?.selected?.[m] : undefined;
-              text = pastVal == null ? '–' : formatCompactNumber(pastVal, { isNeutral: true, measure });
+              text = pastVal == null ? '–' : formatScaledNumber(pastVal, effectiveScale, { isNeutral: true });
             } else {
               const defKey = def.id === 'selected' ? 'actualFcst' : def.id;
               if (isComparing) {
                 const valA = row.definitions[defKey][m] ?? 0;
                 const valB = row.definitionsB?.[defKey]?.[m] ?? 0;
-                const fA = formatCompactNumber(valA, { isNeutral: true, measure });
-                const fB = formatCompactNumber(valB, { isNeutral: true, measure });
+                const fA = formatScaledNumber(valA, effectiveScale, { isNeutral: true });
+                const fB = formatScaledNumber(valB, effectiveScale, { isNeutral: true });
                 const wA = measureTextWidth(fA, '700 9px Inter, system-ui, sans-serif') + 12;
                 const wB = measureTextWidth(fB, '700 9px Inter, system-ui, sans-serif') + 12;
                 if (wA > maxTextW) maxTextW = wA;
@@ -288,13 +296,12 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
               const currentVal = deltaBase !== undefined ? baseVal + toMeasure(deltaBase, upc, prc) : baseVal;
               const diffVal = hasEdit ? toMeasure(deltaBase, upc, prc) : (row.diffs?.[defKey]?.[m] ?? 0);
               if (mode === 'delta') {
-                text = formatCompactNumber(diffVal, { withSign: true, measure });
+                text = formatScaledNumber(diffVal, effectiveScale, { withSign: true });
               } else {
                 font = def.id === 'selected' ? '500 12px Inter, system-ui, sans-serif' : '600 12px Inter, system-ui, sans-serif';
-                text = formatCompactNumber(currentVal, {
+                text = formatScaledNumber(currentVal, effectiveScale, {
                   isNeutral: def.id !== 'risk',
                   withSign: def.id === 'risk' || def.id === 'opportunity',
-                  measure,
                 });
                 if (mode === 'edit') extra = 8;
               }
@@ -302,11 +309,11 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           } else if (def.forecastOnly) {
             const rawVal = (row.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m];
             if (isPast) {
-              text = rawVal == null ? '–' : formatCompactNumber(rawVal, { isNeutral: true, measure });
+              text = rawVal == null ? '–' : formatScaledNumber(rawVal, effectiveScale, { isNeutral: true });
             } else {
               const baseVal = rawVal ?? 0;
               const liveVal = def.id === 'totalAhead' ? baseVal + fcstDeltaMeasure : baseVal;
-              text = formatCompactNumber(liveVal, { isNeutral: true, measure });
+              text = formatScaledNumber(liveVal, effectiveScale, { isNeutral: true });
             }
           } else if (def.format === 'percent') {
             const baseVal = (row.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m] ?? null;
@@ -333,11 +340,11 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
               row.lines?.af?.[m] ??
               (isPast ? (row.pastActuals?.[m] ?? 0) : (row.definitions.actualFcst[m] ?? 0));
             const liveVal = !isPast ? baseVal + fcstDeltaMeasure : baseVal;
-            text = formatCompactNumber(liveVal, { isNeutral: true, measure });
+            text = formatScaledNumber(liveVal, effectiveScale, { isNeutral: true });
             font = '700 12px Inter, system-ui, sans-serif';
           } else {
             const rawVal = (row.lines as Record<string, Record<string, number | null> | undefined> | undefined)?.[def.id]?.[m] ?? null;
-            text = rawVal == null ? '–' : formatCompactNumber(rawVal, { isNeutral: true, measure });
+            text = rawVal == null ? '–' : formatScaledNumber(rawVal, effectiveScale, { isNeutral: true });
           }
 
           const w = measureTextWidth(text, font) + extra;
@@ -347,7 +354,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
 
       return Math.min(PERIOD_AUTOFIT_MAX, Math.max(PERIOD_AUTOFIT_MIN, Math.ceil(maxTextW + 20)));
     },
-    [rows, visibleRowDefs, currentMonthIndex, draftEdits, measure, mode, isComparing, toMeasure]
+    [rows, visibleRowDefs, currentMonthIndex, draftEdits, effectiveScale, mode, isComparing, toMeasure]
   );
 
   const isCompactDefaults = period.length > 12;
@@ -441,11 +448,14 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
     const delta = valB - valA;
     const isPos = delta >= 0;
     const pct = valA !== 0 ? ((delta / Math.abs(valA)) * 100).toFixed(1) : '0.0';
-    const formattedA = formatCompactNumber(valA, { isNeutral: true, measure });
-    const formattedB = formatCompactNumber(valB, { isNeutral: true, measure });
-    const formattedDelta = `${isPos ? '+' : ''}${formatCompactNumber(delta, { measure })} (${isPos ? '+' : ''}${pct}%)`;
-    const ariaLabel = `${periodLabel}: ${nameA} is ${formattedA}, ${nameB} is ${formattedB}, delta is ${formattedDelta}`;
-    const title = `A (${nameA}): ${formattedA}\nB (${nameB}): ${formattedB}\nΔ (B - A): ${formattedDelta}`;
+    const formattedA = formatScaledNumber(valA, effectiveScale, { isNeutral: true });
+    const formattedB = formatScaledNumber(valB, effectiveScale, { isNeutral: true });
+    const exactA = formatExactNumber(valA, { isNeutral: true, measure }) ?? '0';
+    const exactB = formatExactNumber(valB, { isNeutral: true, measure }) ?? '0';
+    const exactDelta = formatExactNumber(delta, { withSign: true, measure }) ?? '0';
+    const formattedDelta = `${exactDelta} (${isPos ? '+' : ''}${pct}%)`;
+    const ariaLabel = `${periodLabel}: ${nameA} is ${exactA}, ${nameB} is ${exactB}, delta is ${formattedDelta}`;
+    const title = `A (${nameA}): ${exactA}\nB (${nameB}): ${exactB}\nΔ (B - A): ${formattedDelta}`;
 
     return (
       <td
@@ -564,11 +574,12 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           <td
             key={m}
             style={wStyle}
+            title={formatExactNumber(pastVal, { isNeutral: true, measure })}
             className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} bg-[#F1F2F7]`}
           >
             {pastVal === null || pastVal === undefined
               ? '–'
-              : formatCompactNumber(pastVal, { isNeutral: true, measure })}
+              : formatScaledNumber(pastVal, effectiveScale, { isNeutral: true })}
           </td>
         );
       }
@@ -591,7 +602,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
       if (mode === 'delta') {
         return (
           <td key={m} style={wStyle} className={`${cellPy} px-1.5 text-center whitespace-nowrap ${boundaryCls} ${topBorderCls}`}>
-            <DeltaCell delta={diffVal} measure={measure} />
+            <DeltaCell delta={diffVal} measure={measure} scale={effectiveScale} />
           </td>
         );
       }
@@ -622,6 +633,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
             isEditable={mode === 'edit'}
             rowType={def.id === 'selected' ? 'forecast' : def.id}
             measure={measure}
+            scale={effectiveScale}
             isNegative={def.id === 'risk'}
             hasEdit={hasEdit}
             onChange={(newVal) => {
@@ -641,11 +653,12 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           <td
             key={m}
             style={wStyle}
+            title={formatExactNumber(rawVal, { isNeutral: true, measure })}
             className={`${cellPy} px-2 text-center text-text-secondary/60 tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} bg-[#F1F2F7]`}
           >
             {rawVal === null || rawVal === undefined
               ? '–'
-              : formatCompactNumber(rawVal, { isNeutral: true, measure })}
+              : formatScaledNumber(rawVal, effectiveScale, { isNeutral: true })}
           </td>
         );
       }
@@ -655,9 +668,10 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         <td
           key={m}
           style={wStyle}
+          title={formatExactNumber(liveVal, { isNeutral: true, measure })}
           className={`${cellPy} px-2 text-center text-text-secondary tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls}`}
         >
-          {formatCompactNumber(liveVal, { isNeutral: true, measure })}
+          {formatScaledNumber(liveVal, effectiveScale, { isNeutral: true })}
         </td>
       );
     }
@@ -703,6 +717,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         <td
           key={m}
           style={wStyle}
+          title={`${val > 0 ? '+' : ''}${pct.toFixed(2)}%`}
           className={`${cellPy} px-2 text-center tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${cellCls}`}
         >
           {formatted}
@@ -719,10 +734,11 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
         <td
           key={m}
           style={wStyle}
+          title={formatExactNumber(liveVal, { isNeutral: true, measure })}
           className={`${cellPy} px-2 text-center font-bold text-text-primary tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
             }`}
         >
-          {formatCompactNumber(liveVal, { isNeutral: true, measure })}
+          {formatScaledNumber(liveVal, effectiveScale, { isNeutral: true })}
         </td>
       );
     }
@@ -732,12 +748,13 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
       <td
         key={m}
         style={wStyle}
+        title={formatExactNumber(rawVal, { isNeutral: true, measure })}
         className={`${cellPy} px-2 text-center text-text-secondary tabular-nums whitespace-nowrap ${boundaryCls} ${topBorderCls} ${isPast ? 'bg-[#F1F2F7]' : ''
           }`}
       >
         {rawVal === null || rawVal === undefined
           ? '–'
-          : formatCompactNumber(rawVal, { isNeutral: true, measure })}
+          : formatScaledNumber(rawVal, effectiveScale, { isNeutral: true })}
       </td>
     );
   };

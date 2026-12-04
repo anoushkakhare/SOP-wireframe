@@ -87,6 +87,8 @@ export const DemandPlannerPage: React.FC = () => {
     resetHeaderOnly,
     confirmActivityScope,
     resetActivity,
+    tableVisible,
+    setTableVisible,
   } = useViewStore();
 
   const [isActivityDetailsOpen, setIsActivityDetailsOpen] = React.useState(false);
@@ -97,9 +99,6 @@ export const DemandPlannerPage: React.FC = () => {
   const { appliedFilters, applyFilters, resetAll, syncWithGrain } = useFilterStore();
   const { activeScenario } = useScenarioStore();
   const {
-    isDockOpen,
-    toggleDock,
-    openDock,
     setDesegregated,
     discardEdits,
     mode,
@@ -134,9 +133,9 @@ export const DemandPlannerPage: React.FC = () => {
   const chartsSectionRef = React.useRef<HTMLElement>(null);
   const prevScrollYRef = React.useRef<number>(0);
   const prevFullscreenIdRef = React.useRef<string | null>(null);
+  const prevTableVisibleRef = React.useRef<boolean>(tableVisible);
   const pendingCloseFullscreenRef = React.useRef<boolean>(false);
-  const pendingHideFullscreenTableRef = React.useRef<boolean>(false);
-  const [isFullscreenTableVisible, setIsFullscreenTableVisible] = React.useState<boolean>(true);
+  const pendingHideTableRef = React.useRef<boolean>(false);
 
   const handleRequestCloseFullscreen = React.useCallback(() => {
     if (hasUnsavedEdits()) {
@@ -147,33 +146,38 @@ export const DemandPlannerPage: React.FC = () => {
     setFullscreenChartId(null);
   }, [hasUnsavedEdits, setDiscardConfirmModalOpen, setFullscreenChartId]);
 
-  const handleRequestHideFullscreenTable = React.useCallback(() => {
+  const handleRequestHideTable = React.useCallback(() => {
     if (hasUnsavedEdits()) {
-      pendingHideFullscreenTableRef.current = true;
+      pendingHideTableRef.current = true;
       setDiscardConfirmModalOpen(true);
       return;
     }
-    setIsFullscreenTableVisible(false);
-  }, [hasUnsavedEdits, setDiscardConfirmModalOpen]);
+    setTableVisible(false);
+  }, [hasUnsavedEdits, setDiscardConfirmModalOpen, setTableVisible]);
 
   const handleShowFullscreenTable = React.useCallback(() => {
-    setIsFullscreenTableVisible(true);
-    if (canEditTable) {
-      setMode('edit');
-    } else if (mode === 'edit') {
-      setMode('view');
+    setTableVisible(true);
+  }, [setTableVisible]);
+
+  const handleToggleTable = React.useCallback(() => {
+    if (tableVisible) {
+      handleRequestHideTable();
+    } else {
+      setTableVisible(true);
     }
-  }, [canEditTable, mode, setMode]);
+  }, [tableVisible, handleRequestHideTable, setTableVisible]);
 
   const { fullscreenChartId, openFullscreen } = useFullscreen(handleRequestCloseFullscreen);
 
   React.useEffect(() => {
     const prev = prevFullscreenIdRef.current;
+    const prevTableVisible = prevTableVisibleRef.current;
     prevFullscreenIdRef.current = fullscreenChartId;
+    prevTableVisibleRef.current = tableVisible;
 
     if (!prev && fullscreenChartId) {
       prevScrollYRef.current = window.scrollY;
-      setIsFullscreenTableVisible(true);
+      setTableVisible(true);
       if (canEditTable) {
         setMode('edit');
       } else if (mode === 'edit') {
@@ -186,6 +190,15 @@ export const DemandPlannerPage: React.FC = () => {
         const targetY = Math.max(0, sectionEl.getBoundingClientRect().top + window.scrollY - headerH - 8);
         window.scrollTo({ top: targetY, behavior: 'smooth' });
       });
+    } else if (prev && fullscreenChartId && !prevTableVisible && tableVisible) {
+      if (canEditTable) {
+        setMode('edit');
+      } else if (mode === 'edit') {
+        setMode('view');
+      }
+      requestAnimationFrame(() => {
+        document.querySelector('[data-fullscreen-table]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
     } else if (prev && !fullscreenChartId) {
       if (mode === 'edit' && !hasUnsavedEdits()) {
         setMode('view');
@@ -195,7 +208,7 @@ export const DemandPlannerPage: React.FC = () => {
         window.scrollTo({ top: savedY, behavior: 'smooth' });
       });
     }
-  }, [fullscreenChartId, canEditTable, mode, setMode, hasUnsavedEdits]);
+  }, [fullscreenChartId, tableVisible, setTableVisible, canEditTable, mode, setMode, hasUnsavedEdits]);
 
   // Data fetching
   const metaQuery = useQuery({
@@ -312,7 +325,7 @@ export const DemandPlannerPage: React.FC = () => {
       },
       productLevel
     );
-    openDock();
+    setTableVisible(true);
   };
 
   const handleCancelActivity = () => {
@@ -355,9 +368,9 @@ export const DemandPlannerPage: React.FC = () => {
       pendingCloseFullscreenRef.current = false;
       setFullscreenChartId(null);
     }
-    if (pendingHideFullscreenTableRef.current) {
-      pendingHideFullscreenTableRef.current = false;
-      setIsFullscreenTableVisible(false);
+    if (pendingHideTableRef.current) {
+      pendingHideTableRef.current = false;
+      setTableVisible(false);
     }
   };
 
@@ -556,8 +569,8 @@ export const DemandPlannerPage: React.FC = () => {
       onTimeGrainChange={handleTimeGrainChange}
       onApgChange={setApg}
       onResetHeaderOnly={handleResetHeader}
-      isTableActive={isDockOpen}
-      onToggleTable={toggleDock}
+      isTableActive={tableVisible}
+      onToggleTable={handleToggleTable}
       activeFilterCount={activeFilterCount}
       isFilterOpen={isFilterDrawerOpen}
       onCloseFilter={() => setFilterDrawerOpen(!isFilterDrawerOpen)}
@@ -577,7 +590,7 @@ export const DemandPlannerPage: React.FC = () => {
       isDiscardModalOpen={isDiscardConfirmModalOpen}
       onCloseDiscardModal={() => {
         pendingCloseFullscreenRef.current = false;
-        pendingHideFullscreenTableRef.current = false;
+        pendingHideTableRef.current = false;
         setDiscardConfirmModalOpen(false);
       }}
       onConfirmDiscard={handleConfirmDiscard}
@@ -626,7 +639,7 @@ export const DemandPlannerPage: React.FC = () => {
         {fullscreenChartId ? (
           (() => {
             const visibleRowCount = Math.max(1, ROW_DEFS.length - hiddenRows.length);
-            const fullscreenTableSlot = isFullscreenTableVisible ? (
+            const fullscreenTableSlot = tableVisible ? (
               <BottomDockInline
                 tableData={tableData}
                 level={legacyLevel}
@@ -634,10 +647,10 @@ export const DemandPlannerPage: React.FC = () => {
                 isLoading={isTableLoading}
                 isReviewMode={isReviewMode}
                 isFullscreen={true}
-                onClose={handleRequestHideFullscreenTable}
+                onClose={handleRequestHideTable}
               />
             ) : undefined;
-            const showTableHandler = !isFullscreenTableVisible ? handleShowFullscreenTable : undefined;
+            const showTableHandler = !tableVisible ? handleShowFullscreenTable : undefined;
             return (
           <div className="w-full">
             {fullscreenChartId === 'chart-line' && (
