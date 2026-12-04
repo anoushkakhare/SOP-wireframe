@@ -112,12 +112,25 @@ export function useBuildupVisibility(data?: BuildupResponse) {
     saveVisibility(next);
   };
 
+  const showAll = () => {
+    const next: Record<string, boolean> = {};
+    for (const b of orderedBars) {
+      next[`bar:${b.id}`] = true;
+    }
+    for (const s of lineSeries) {
+      next[`line:${s.id}`] = true;
+    }
+    setVisibilityMap(next);
+    saveVisibility(next);
+  };
+
   return {
     orderedBars,
     lineSeries,
     isVisible,
     toggleKey,
     resetVisibility,
+    showAll,
     hoveredKey,
     setHoveredKey,
     popoverOpen,
@@ -138,7 +151,18 @@ const BuildupChipsList: React.FC<BuildupChipsListProps> = ({
   lineSeries,
   visibility,
 }) => {
-  const { isVisible, toggleKey, resetVisibility, setHoveredKey } = visibility;
+  const { isVisible, toggleKey, resetVisibility, showAll, setHoveredKey } = visibility;
+  const visibleBarsCount = orderedBars.filter((b) => isVisible(`bar:${b.id}`, true)).length;
+  const visibleLinesCount = lineSeries.filter((s) =>
+    isVisible(`line:${s.id}`, DEFAULT_BUILDUP_LINES.has(s.id))
+  ).length;
+  const totalVisibleCount = visibleBarsCount + visibleLinesCount;
+  const isDefault =
+    orderedBars.every((b) => isVisible(`bar:${b.id}`, true) === true) &&
+    lineSeries.every((s) => isVisible(`line:${s.id}`, DEFAULT_BUILDUP_LINES.has(s.id)) === DEFAULT_BUILDUP_LINES.has(s.id));
+  const isAllVisible =
+    orderedBars.every((b) => isVisible(`bar:${b.id}`, true) === true) &&
+    lineSeries.every((s) => isVisible(`line:${s.id}`, DEFAULT_BUILDUP_LINES.has(s.id)) === true);
 
   return (
     <>
@@ -149,14 +173,16 @@ const BuildupChipsList: React.FC<BuildupChipsListProps> = ({
         {orderedBars.map((b) => {
           const key = `bar:${b.id}`;
           const visible = isVisible(key, true);
+          const isLastVisible = visible && visibleBarsCount <= 1;
           return (
             <button
               key={key}
               type="button"
-              onClick={() => toggleKey(key, true)}
+              onClick={() => { if (!isLastVisible) toggleKey(key, true); }}
               onMouseEnter={() => setHoveredKey(key)}
               onMouseLeave={() => setHoveredKey(null)}
               aria-pressed={visible}
+              title={isLastVisible ? 'At least one series must stay visible' : undefined}
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${visible
                   ? 'bg-surface border-border text-text-primary hover:border-primary-400'
                   : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
@@ -180,15 +206,17 @@ const BuildupChipsList: React.FC<BuildupChipsListProps> = ({
           const key = `line:${s.id}`;
           const defaultVis = DEFAULT_BUILDUP_LINES.has(s.id);
           const visible = isVisible(key, defaultVis);
+          const isLastVisible = visible && totalVisibleCount <= 1;
           const color = getSeriesColor(s.id);
           return (
             <button
               key={key}
               type="button"
-              onClick={() => toggleKey(key, defaultVis)}
+              onClick={() => { if (!isLastVisible) toggleKey(key, defaultVis); }}
               onMouseEnter={() => setHoveredKey(key)}
               onMouseLeave={() => setHoveredKey(null)}
               aria-pressed={visible}
+              title={isLastVisible ? 'At least one series must stay visible' : undefined}
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${visible
                   ? 'bg-surface border-border text-text-primary hover:border-primary-400'
                   : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
@@ -212,10 +240,27 @@ const BuildupChipsList: React.FC<BuildupChipsListProps> = ({
       <div className="ml-auto flex items-center gap-1.5 shrink-0">
         <button
           type="button"
+          disabled={isDefault}
           onClick={resetVisibility}
-          className="px-1.5 py-0.5 rounded text-[11px] font-medium text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
+          title="Back to default series"
+          className={`px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${isDefault
+            ? 'text-text-secondary/50 cursor-not-allowed'
+            : 'text-primary-700 hover:bg-primary-50 cursor-pointer'
+            }`}
         >
           Reset
+        </button>
+        <button
+          type="button"
+          disabled={isAllVisible}
+          onClick={showAll}
+          title="Show every series"
+          className={`px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${isAllVisible
+            ? 'text-text-secondary/50 cursor-not-allowed'
+            : 'text-text-secondary hover:text-text-primary hover:bg-primary-50 cursor-pointer'
+            }`}
+        >
+          Show all
         </button>
       </div>
     </>

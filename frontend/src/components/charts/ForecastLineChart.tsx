@@ -123,15 +123,6 @@ export function useForecastLineVisibility(apiSeries: ForecastLineSeriesItem[] = 
     saveVisibility(next);
   };
 
-  const hideAll = () => {
-    const next: Record<string, boolean> = { band: false };
-    for (const s of apiSeries) {
-      next[s.id] = false;
-    }
-    setVisibilityMap(next);
-    saveVisibility(next);
-  };
-
   return {
     visibilityMap,
     hoveredId,
@@ -142,7 +133,6 @@ export function useForecastLineVisibility(apiSeries: ForecastLineSeriesItem[] = 
     toggleSeries,
     resetVisibility,
     showAll,
-    hideAll,
   };
 }
 
@@ -264,20 +254,31 @@ const SeriesChipsList: React.FC<SeriesChipsListProps> = ({
     toggleSeries,
     resetVisibility,
     showAll,
-    hideAll,
     setHoveredId,
   } = visibility;
   const bandVisible = isSeriesVisible('band', true);
+  const visibleCount =
+    (hasBandData && bandVisible ? 1 : 0) +
+    apiSeries.filter((s) => isSeriesVisible(s.id, isTrendDefaultVisible(s.id))).length;
+  const canTurnOff = visibleCount > 1;
+  const isDefault =
+    (!hasBandData || bandVisible === true) &&
+    apiSeries.every((s) => isSeriesVisible(s.id, isTrendDefaultVisible(s.id)) === isTrendDefaultVisible(s.id));
+  const isAllVisible =
+    (!hasBandData || bandVisible === true) &&
+    apiSeries.every((s) => isSeriesVisible(s.id, isTrendDefaultVisible(s.id)) === true);
+  const bandIsLastVisible = bandVisible && !canTurnOff;
 
   return (
     <>
       {hasBandData && (
         <button
           type="button"
-          onClick={() => toggleSeries('band', true)}
+          onClick={() => { if (!bandIsLastVisible) toggleSeries('band', true); }}
           onMouseEnter={() => setHoveredId('band')}
           onMouseLeave={() => setHoveredId(null)}
           aria-pressed={bandVisible}
+          title={bandIsLastVisible ? 'At least one series must stay visible' : undefined}
           className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${bandVisible
             ? 'bg-surface border-border text-text-primary hover:border-primary-400'
             : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
@@ -294,15 +295,17 @@ const SeriesChipsList: React.FC<SeriesChipsListProps> = ({
       {apiSeries.map((s) => {
         const defaultVis = isTrendDefaultVisible(s.id);
         const visible = isSeriesVisible(s.id, defaultVis);
+        const isLastVisible = visible && !canTurnOff;
         const color = getSeriesColor(s.id);
         return (
           <button
             key={s.id}
             type="button"
-            onClick={() => toggleSeries(s.id, defaultVis)}
+            onClick={() => { if (!isLastVisible) toggleSeries(s.id, defaultVis); }}
             onMouseEnter={() => setHoveredId(s.id)}
             onMouseLeave={() => setHoveredId(null)}
             aria-pressed={visible}
+            title={isLastVisible ? 'At least one series must stay visible' : undefined}
             className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border transition-colors cursor-pointer select-none ${visible
               ? 'bg-surface border-border text-text-primary hover:border-primary-400'
               : 'bg-surface/60 border-border/50 text-text-secondary opacity-55'
@@ -326,24 +329,27 @@ const SeriesChipsList: React.FC<SeriesChipsListProps> = ({
         <div className="ml-auto flex items-center gap-1.5 shrink-0">
           <button
             type="button"
+            disabled={isDefault}
             onClick={resetVisibility}
-            className="px-1.5 py-0.5 rounded text-[11px] font-medium text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
+            title="Back to default series"
+            className={`px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${isDefault
+              ? 'text-text-secondary/50 cursor-not-allowed'
+              : 'text-primary-700 hover:bg-primary-50 cursor-pointer'
+              }`}
           >
             Reset
           </button>
           <button
             type="button"
+            disabled={isAllVisible}
             onClick={showAll}
-            className="px-1.5 py-0.5 rounded text-[11px] font-medium text-text-secondary hover:text-text-primary hover:bg-primary-50 transition-colors cursor-pointer"
+            title="Show every series"
+            className={`px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors ${isAllVisible
+              ? 'text-text-secondary/50 cursor-not-allowed'
+              : 'text-text-secondary hover:text-text-primary hover:bg-primary-50 cursor-pointer'
+              }`}
           >
             Show all
-          </button>
-          <button
-            type="button"
-            onClick={hideAll}
-            className="px-1.5 py-0.5 rounded text-[11px] font-medium text-text-secondary hover:text-text-primary hover:bg-primary-50 transition-colors cursor-pointer"
-          >
-            Hide all
           </button>
         </div>
       )}
