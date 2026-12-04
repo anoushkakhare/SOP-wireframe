@@ -19,6 +19,7 @@ import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
 import { getSeriesColor, renderSeriesMarker } from './ForecastLineChart';
 import { computeAutoThinInterval } from '../../utils/xAxisLabels';
+import { CompactLegendRow, CompactLegendItem } from './CompactLegendRow';
 
 const BAR_COLORS: Record<string, string> = {
   selected: 'var(--color-bu-selected)',
@@ -79,6 +80,7 @@ export function buildOrderedBars(data?: BuildupResponse): BuildupBarEntry[] {
 export function useBuildupVisibility(data?: BuildupResponse) {
   const [visibilityMap, setVisibilityMap] = useState<Record<string, boolean>>(() => loadVisibility());
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [popoverOpen, setPopoverOpen] = useState(false);
 
   const orderedBars = useMemo(() => buildOrderedBars(data), [data]);
   const lineSeries = data?.lines ?? [];
@@ -114,6 +116,8 @@ export function useBuildupVisibility(data?: BuildupResponse) {
     resetVisibility,
     hoveredKey,
     setHoveredKey,
+    popoverOpen,
+    setPopoverOpen,
   };
 }
 
@@ -225,7 +229,7 @@ export const BuildupSeriesPopover: React.FC<BuildupSeriesPopoverProps> = ({
   data,
   visibility,
 }) => {
-  const [open, setOpen] = useState(false);
+  const { popoverOpen: open, setPopoverOpen: setOpen } = visibility;
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -414,8 +418,30 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
   const effectivePlotWidth = needsScroll ? minPlotWidth : plotContainerWidth;
   const xAxisInterval = computeAutoThinInterval(data.x, effectivePlotWidth);
 
+  const compactBarItems: CompactLegendItem[] = visibleBars.map((b) => ({
+    id: `bar:${b.id}`,
+    label: b.label,
+    color: b.color,
+    kind: 'square',
+  }));
+  const compactLineItemsAll: CompactLegendItem[] = visibleLines.map((s) => ({
+    id: `line:${s.id}`,
+    label: s.label,
+    color: getSeriesColor(s.id),
+    kind: s.kind === 'forecast' ? 'dashed-line' : 'line',
+  }));
+  const compactItems = [...compactBarItems, ...compactLineItemsAll.slice(0, 5)];
+  const compactOverflow = Math.max(0, compactLineItemsAll.length - 5);
+
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
+      {!isFullscreen && (
+        <CompactLegendRow
+          items={compactItems}
+          overflowCount={compactOverflow}
+          onOpenSeries={() => visibility.setPopoverOpen(true)}
+        />
+      )}
       <div className="flex-1 flex flex-row relative min-h-0">
         {isZoomed && (
           <div className="absolute top-1 right-8 z-20 flex items-center gap-1.5 px-2 py-0.5 bg-primary-50 border border-primary-200 rounded text-[11px] text-primary-800 shadow-sm">
@@ -442,7 +468,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={chartData}
-                margin={{ top: isFullscreen ? 8 : 16, right: 15, left: 0, bottom: 5 }}
+                margin={{ top: isFullscreen ? 8 : 4, right: 15, left: 0, bottom: 2 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} vertical={false} />
                 <XAxis

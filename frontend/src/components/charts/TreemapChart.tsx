@@ -6,6 +6,7 @@ import { labels } from '../../constants/labels';
 import { LEVELS } from '../../constants/hierarchy';
 import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
+import { CompactLegendRow, CompactLegendItem } from './CompactLegendRow';
 import {
   darkenHex,
   getCategoryBaseColour,
@@ -599,8 +600,23 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
     return <ChartEmptyState />;
   }
 
+  const compactLegendItems: CompactLegendItem[] = isComparing
+    ? [
+        { id: 'dec', label: 'Decrease', color: '#DC2626', kind: 'square' },
+        { id: 'inc', label: 'Increase', color: '#16A34A', kind: 'square' },
+      ]
+    : legendItems.map((item) => ({
+        id: item.name,
+        label: item.name,
+        color: item.color,
+        kind: 'square',
+      }));
+
   return (
-    <div className="w-full h-full flex flex-col justify-between">
+    <div className="w-full h-full flex flex-col justify-between min-h-0">
+      {!isFullscreen && compactLegendItems.length > 0 && (
+        <CompactLegendRow items={compactLegendItems} />
+      )}
       <div className="flex-1 w-full min-h-0">
         <ResponsiveContainer width="100%" height="100%">
           <Treemap

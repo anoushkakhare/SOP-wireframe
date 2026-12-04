@@ -14,6 +14,7 @@ import { formatCompactNumber } from '../../utils/formatters';
 import { labels } from '../../constants/labels';
 import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
+import { CompactLegendRow, CompactLegendItem } from './CompactLegendRow';
 
 // ── Design-system colour constants for Recharts (backed by CSS theme tokens)
 const COLORS = {
@@ -44,6 +45,7 @@ interface WaterfallChartProps {
   statusCode?: number;
   onRetry?: () => void;
   onStepClick?: (step: WaterfallStep, index: number) => void;
+  isFullscreen?: boolean;
 }
 
 export const WaterfallChart: React.FC<WaterfallChartProps> = ({
@@ -53,6 +55,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
   statusCode,
   onRetry,
   onStepClick,
+  isFullscreen = false,
 }) => {
   const { charts } = labels;
   const { measure, compare } = useViewStore();
@@ -125,12 +128,20 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
     };
   });
 
+  const compactLegendItems: CompactLegendItem[] = [
+    { id: 'total', label: 'Baseline / Total', color: COLORS.baseline, kind: 'square' },
+    { id: 'increase', label: 'Increase', color: COLORS.increase, kind: 'square' },
+    { id: 'decrease', label: 'Decrease', color: COLORS.decrease, kind: 'square' },
+  ];
+
   return (
-    <div className="w-full h-full relative">
+    <div className="w-full h-full flex flex-col relative min-h-0">
+      {!isFullscreen && <CompactLegendRow items={compactLegendItems} />}
+      <div className="flex-1 w-full min-h-0">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={processedData}
-          margin={{ top: 14, right: 15, left: 0, bottom: 5 }}
+          margin={isFullscreen ? { top: 14, right: 15, left: 0, bottom: 5 } : { top: 4, right: 15, left: 0, bottom: 2 }}
           barSize={52}
         >
           <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} vertical={false} />
@@ -214,6 +225,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
           </Bar>
         </BarChart>
       </ResponsiveContainer>
+      </div>
     </div>
   );
 };

@@ -683,6 +683,7 @@ export const DemandPlannerPage: React.FC = () => {
                   isLoading={chartData.waterfall.isLoading}
                   isError={chartData.waterfall.isError}
                   onRetry={chartData.waterfall.refetch}
+                  isFullscreen={true}
                 />
               </FullscreenChartFrame>
             )}

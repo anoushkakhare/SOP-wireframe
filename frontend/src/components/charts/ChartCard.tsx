@@ -82,7 +82,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
       <div
         ref={chartContainerRef}
         data-export-chart={exportConfig?.chartId}
-        className={`flex-1 ${isFullscreen ? 'p-2' : 'p-2 sm:p-3'} relative min-h-0 w-full`}
+        className={`flex-1 ${isFullscreen ? 'p-2' : 'px-2 sm:px-3 pt-1 pb-1.5'} relative min-h-0 w-full`}
       >
         {children}
       </div>

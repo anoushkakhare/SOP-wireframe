@@ -20,6 +20,7 @@ import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
 import { computeAutoThinInterval } from '../../utils/xAxisLabels';
+import { CompactLegendRow, CompactLegendItem } from './CompactLegendRow';
 
 // ── Design-system colour constants (backed by CSS theme tokens in index.css)
 const COLORS = {
@@ -72,6 +73,7 @@ function saveVisibility(map: Record<string, boolean>): void {
 export function useForecastLineVisibility(apiSeries: ForecastLineSeriesItem[] = []) {
   const [visibilityMap, setVisibilityMap] = useState<Record<string, boolean>>(() => loadVisibility());
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [popoverOpen, setPopoverOpen] = useState(false);
 
   const isSeriesVisible = (id: string, defaultVisible = true): boolean =>
     visibilityMap[id] ?? defaultVisible;
@@ -115,6 +117,8 @@ export function useForecastLineVisibility(apiSeries: ForecastLineSeriesItem[] = 
     visibilityMap,
     hoveredId,
     setHoveredId,
+    popoverOpen,
+    setPopoverOpen,
     isSeriesVisible,
     toggleSeries,
     resetVisibility,
@@ -339,7 +343,7 @@ export const ForecastLineSeriesPopover: React.FC<ForecastLineSeriesPopoverProps>
   hasBandData,
   visibility,
 }) => {
-  const [open, setOpen] = useState(false);
+  const { popoverOpen: open, setPopoverOpen: setOpen } = visibility;
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -554,8 +558,44 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
     plotContainerWidth
   );
 
+  const compactLegendAll: CompactLegendItem[] = isComparing
+    ? [
+        { id: 'compareA', label: nameA, color: 'var(--color-compare-a)', kind: 'line' },
+        { id: 'compareB', label: nameB, color: 'var(--color-compare-b)', kind: 'line' },
+      ]
+    : hasApiSeries
+      ? [
+          ...(hasBandData && bandVisible
+            ? [{
+                id: 'band',
+                label: charts.series.band,
+                color: COLORS.bandFill,
+                bandEdgeColor: COLORS.bandEdge,
+                kind: 'band' as const,
+              }]
+            : []),
+          ...apiSeries
+            .filter((s) => isSeriesVisible(s.id, isTrendDefaultVisible(s.id)))
+            .map((s) => ({
+              id: s.id,
+              label: s.label,
+              color: getSeriesColor(s.id),
+              kind: (s.kind === 'forecast' ? 'dashed-line' : 'line') as CompactLegendItem['kind'],
+            })),
+        ]
+      : [{ id: 'forecast', label: charts.series.forecastLine, color: COLORS.forecast, kind: 'line' }];
+  const compactLegendItems = compactLegendAll.slice(0, 5);
+  const compactOverflow = Math.max(0, compactLegendAll.length - 5);
+
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
+      {!isFullscreen && (
+        <CompactLegendRow
+          items={compactLegendItems}
+          overflowCount={compactOverflow}
+          onOpenSeries={!isComparing && (hasApiSeries || hasBandData) ? () => activeVisibility.setPopoverOpen(true) : undefined}
+        />
+      )}
       <div className="flex-1 flex flex-row relative min-h-0">
         {/* Zoomed chip */}
         {isZoomed && (
@@ -576,7 +616,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               data={chartData}
-              margin={isFullscreen ? { top: 8, right: 16, left: 0, bottom: 0 } : { top: 12, right: 18, left: 0, bottom: 5 }}
+              margin={isFullscreen ? { top: 8, right: 16, left: 0, bottom: 0 } : { top: 4, right: 18, left: 0, bottom: 2 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} vertical={false} />
               <XAxis

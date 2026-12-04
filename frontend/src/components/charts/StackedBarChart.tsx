@@ -22,6 +22,7 @@ import {
 import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
+import { CompactLegendRow, CompactLegendItem } from './CompactLegendRow';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
 import {
   computeFullscreenBarXAxisLayout,
@@ -269,8 +270,22 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
   const yMin = Math.round((maxTotal * zoomRange[0]) / 100);
   const yMax = Math.max(yMin + 1, Math.round((maxTotal * zoomRange[1]) / 100));
 
+  const compactLegendItems: CompactLegendItem[] = isComparing
+    ? [
+        { id: 'compareA', label: nameA, color: 'var(--color-compare-a)', kind: 'square' },
+        { id: 'compareB', label: nameB, color: 'var(--color-compare-b)', kind: 'square' },
+      ]
+    : APG_DISPLAY_ORDER.map((cg) => ({
+        id: cg,
+        label: cg,
+        color: APG_COLORS[cg] || APG_COLOR_FALLBACK,
+        kind: 'square',
+      }));
+
   return (
-    <div className="w-full h-full flex flex-row relative min-h-0">
+    <div className="w-full h-full flex flex-col relative min-h-0">
+      {!isFullscreen && <CompactLegendRow items={compactLegendItems} />}
+      <div className="flex-1 flex flex-row relative min-h-0">
       {/* Zoomed chip */}
       {isZoomed && (
         <div className="absolute top-1 right-8 z-20 flex items-center gap-1.5 px-2 py-0.5 bg-primary-50 border border-primary-200 rounded text-[11px] text-primary-800 shadow-sm">
@@ -316,7 +331,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
             <BarChart
               data={chartData}
               margin={{
-                top: isFullscreen ? (isComparing ? 26 : 18) : 16,
+                top: isFullscreen ? (isComparing ? 26 : 18) : 4,
                 right: 15,
                 left: 0,
                 bottom: xAxisLayout.bottomMargin,
@@ -460,13 +475,15 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                   return null;
                 }}
               />
-              <Legend
-                verticalAlign="top"
-                align="left"
-                height={24}
-                wrapperStyle={{ fontSize: '11px', paddingBottom: '4px' }}
-                formatter={(value) => <span className="text-text-secondary text-xs">{value}</span>}
-              />
+              {isFullscreen && (
+                <Legend
+                  verticalAlign="top"
+                  align="left"
+                  height={24}
+                  wrapperStyle={{ fontSize: '11px', paddingBottom: '4px' }}
+                  formatter={(value) => <span className="text-text-secondary text-xs">{value}</span>}
+                />
+              )}
 
               {isComparing ? (
                 <>
@@ -555,6 +572,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
       {/* Vertical Y-axis zoom slider */}
       <div className="w-5 shrink-0 h-full flex flex-col items-center justify-center py-2 select-none border-l border-border/40">
         <VerticalZoomSlider zoomRange={zoomRange} onChange={setZoomRange} />
+      </div>
       </div>
     </div>
   );
