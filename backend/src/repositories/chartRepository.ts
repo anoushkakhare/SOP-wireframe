@@ -750,11 +750,32 @@ export class ChartRepository {
     const x = activePeriods.map(p => p.label);
     const dynamicLabels = resolveDynamicLabels(activePeriods, normGrain);
     const overlay = this.resolveOverlayContext(activePeriods, normGrain, baseAggParams, params.planningCycle);
+    const sumPeriods = (
+      sourceGroups: ReturnType<typeof aggregate>,
+      labelsList: string[],
+      getter: (g: (typeof groups)[number], label: string) => number | undefined
+    ): number[] =>
+      labelsList.map(lbl => {
+        let sum = 0;
+        for (const g of sourceGroups) {
+          sum += getter(g, lbl) || 0;
+        }
+        return Math.round(sum);
+      });
+
     return {
       x,
       currentPeriodIndex,
       overlayMode: overlay.overlayMode,
       anchorYear: overlay.anchorYear,
+      opportunity: sumPeriods(groups, x, (g, lbl) => g.periodOpportunity[lbl]),
+      risk: sumPeriods(groups, x, (g, lbl) => g.periodRisk[lbl]),
+      ...(overlay.nyInfo
+        ? {
+            nyOpportunity: sumPeriods(overlay.nyInfo.groups, overlay.nyInfo.labels, (g, lbl) => g.periodOpportunity[lbl]),
+            nyRisk: sumPeriods(overlay.nyInfo.groups, overlay.nyInfo.labels, (g, lbl) => g.periodRisk[lbl]),
+          }
+        : {}),
       series: this.buildForecastLineSeries(
         x,
         groups,

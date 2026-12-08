@@ -148,6 +148,10 @@ export interface ForecastLinesResponse {
   currentPeriodIndex?: number;
   overlayMode?: boolean;
   anchorYear?: number;
+  opportunity?: number[];
+  risk?: number[];
+  nyOpportunity?: number[];
+  nyRisk?: number[];
 }
 
 export interface BuildupBarItem {

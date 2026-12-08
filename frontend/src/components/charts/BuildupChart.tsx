@@ -21,6 +21,7 @@ import {
   getSeriesColor,
   getSeriesLineStyle,
   getTrendSeriesLabel,
+  getTrendSeriesShortLabel,
   renderSeriesMarker,
 } from './ForecastLineChart';
 import {
@@ -491,24 +492,25 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
 
   const compactBarItems: CompactLegendItem[] = visibleBars.map((b) => ({
     id: `bar:${b.id}`,
-    label: b.label,
+    label: labels.charts.buildupBarShort[b.id] ?? b.label,
     color: b.color,
     kind: 'square',
   }));
   const compactLineItemsAll: CompactLegendItem[] = visibleLines.map((s) => ({
     id: `line:${s.id}`,
-    label: getTrendSeriesLabel(s, overlayMode, anchorYear),
+    label: getTrendSeriesShortLabel(s, overlayMode, anchorYear),
     color: getSeriesColor(s.id),
     kind: s.kind === 'forecast' ? 'dashed-line' : 'line',
   }));
-  const compactItems = [...compactBarItems, ...compactLineItemsAll.slice(0, 5)];
+  const compactLineItems = compactLineItemsAll.slice(0, 5);
   const compactOverflow = Math.max(0, compactLineItemsAll.length - 5);
 
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
       {!isFullscreen && (
         <CompactLegendRow
-          items={compactItems}
+          items={compactBarItems}
+          secondaryItems={compactLineItems}
           overflowCount={compactOverflow}
           onOpenSeries={() => visibility.setPopoverOpen(true)}
         />

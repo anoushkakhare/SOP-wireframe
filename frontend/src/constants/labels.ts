@@ -149,20 +149,46 @@ export const labels = {
 
     /** Tooltip labels */
     tooltip: {
-      bestCase:   'Best case (opportunity)',
-      forecast:   'Forecast',
-      worstCase:  'Worst case (risk)',
-      total:      'Total',
-      value:      'Value',
-      brand:      'Brand',
-      yoyGrowth:  (targetYear: number, baseYear: number) => `${targetYear} vs ${baseYear}`,
+      bestCase:     'Best case (opportunity)',
+      forecast:     'Forecast',
+      worstCase:    'Worst case (risk)',
+      total:        'Total',
+      value:        'Value',
+      brand:        'Brand',
+      yoyGrowth:    (targetYear: number, baseYear: number) => `${targetYear} vs ${baseYear}`,
+      yearActual:   (year: number) => `${year} Actual`,
+      yearForecast: (year: number) => `${year} Forecast`,
+      oppRisk:      (opp: string, risk: string) => `Opp +${opp} / Risk -${risk}`,
     },
+
+    lastActual: 'Last actual',
 
     /** Legend / series names */
     series: {
       band:            'Opportunity / risk band',
       forecastLine:    'Forecast',
     },
+
+    /** Short legend labels for compact build-up / overlay legends */
+    buildupBarShort: {
+      selected:         'Selected fcst',
+      totalAssumptions: 'Assumptions',
+      mixedBrand:       'Mixed brand',
+      specialPack:      'Special pack',
+    } as Record<string, string>,
+
+    trendSeriesShort: (anchorYear: number): Record<string, string> => ({
+      actualsPY1:   `${anchorYear - 1} Act`,
+      af:           `${anchorYear} A+F`,
+      selected:     `Sel ${anchorYear}`,
+      selectedNY:   `${anchorYear + 1} Fcst`,
+      totalAheadNY: `${anchorYear + 1} Fcst`,
+      priorCycle:   `Prior ${anchorYear}`,
+      baseline:     `Base ${anchorYear}`,
+      totalAhead:   `Hdr ${anchorYear}`,
+      cd:           `CD ${anchorYear}`,
+      actualsPY2:   `${anchorYear - 2} Act`,
+    }),
 
     /** Year-on-year overlay legend labels built from anchor year */
     trendSeries: (anchorYear: number): Record<string, string> => ({

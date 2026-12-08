@@ -11,6 +11,7 @@ import {
   Legend,
   ReferenceArea,
   ReferenceLine,
+  ReferenceDot,
 } from 'recharts';
 import { SlidersHorizontal } from 'lucide-react';
 import { ForecastLinePoint, ForecastLinesResponse, ForecastLineSeriesItem } from '../../types';
@@ -60,6 +61,17 @@ export const getTrendSeriesLabel = (
 ): string => {
   if (overlayMode && anchorYear) {
     return labels.charts.trendSeries(anchorYear)[s.id] ?? s.label;
+  }
+  return s.label;
+};
+
+export const getTrendSeriesShortLabel = (
+  s: Pick<ForecastLineSeriesItem, 'id' | 'label'>,
+  overlayMode?: boolean,
+  anchorYear?: number
+): string => {
+  if (overlayMode && anchorYear) {
+    return labels.charts.trendSeriesShort(anchorYear)[s.id] ?? getTrendSeriesLabel(s, overlayMode, anchorYear);
   }
   return s.label;
 };
@@ -549,6 +561,8 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
 
   const currentPeriodIndex = forecastLines?.currentPeriodIndex ?? -1;
   const lastActualIndex = currentPeriodIndex > 0 ? currentPeriodIndex - 1 : currentPeriodIndex === 0 ? -1 : (forecastLines?.x.length ?? 0) - 1;
+  const overlayMode = Boolean(forecastLines?.overlayMode);
+  const anchorYear = forecastLines?.anchorYear;
 
   const bandByTime = new Map(data.map((d) => [d.time, d]));
   const afSeries = apiSeries.find((s) => s.id === 'af');
@@ -586,6 +600,47 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
           row[`${s.id}_actual`] = idx <= lastActualIndex ? v : null;
           row[`${s.id}_forecast`] = idx >= Math.max(0, lastActualIndex) && currentPeriodIndex >= 0 ? v : null;
         }
+
+        if (overlayMode && s.kind === 'forecast') {
+          const isNY = s.id === 'selectedNY' || s.id === 'totalAheadNY';
+          const oppVal = isNY
+            ? (forecastLines?.nyOpportunity?.[idx] ?? null)
+            : isForecastPeriod
+              ? (forecastLines?.opportunity?.[idx] ?? (pt ? pt.bestCase - pt.forecast : null))
+              : null;
+          const riskVal = isNY
+            ? (forecastLines?.nyRisk?.[idx] ?? null)
+            : isForecastPeriod
+              ? (forecastLines?.risk?.[idx] ?? (pt ? pt.worstCase - pt.forecast : null))
+              : null;
+
+          row[`opp_${s.id}`] = oppVal;
+          row[`risk_${s.id}`] = riskVal;
+
+          if (isNY) {
+            if (v != null && oppVal != null && riskVal != null) {
+              row[`band_${s.id}`] = [v + riskVal, v + oppVal];
+              row[`bandUpper_${s.id}`] = v + oppVal;
+              row[`bandLower_${s.id}`] = v + riskVal;
+            } else {
+              row[`band_${s.id}`] = null;
+              row[`bandUpper_${s.id}`] = null;
+              row[`bandLower_${s.id}`] = null;
+            }
+          } else if (isForecastPeriod && v != null && oppVal != null && riskVal != null) {
+            row[`band_${s.id}`] = [v + riskVal, v + oppVal];
+            row[`bandUpper_${s.id}`] = v + oppVal;
+            row[`bandLower_${s.id}`] = v + riskVal;
+          } else if (idx === lastActualIndex && currentPeriodIndex >= 0 && v != null) {
+            row[`band_${s.id}`] = [v, v];
+            row[`bandUpper_${s.id}`] = v;
+            row[`bandLower_${s.id}`] = v;
+          } else {
+            row[`band_${s.id}`] = null;
+            row[`bandUpper_${s.id}`] = null;
+            row[`bandLower_${s.id}`] = null;
+          }
+        }
       }
       return row;
     })
@@ -604,8 +659,17 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
 
   const allVals = hasApiSeries
     ? [
-      ...(bandVisible
+      ...(bandVisible && !overlayMode
         ? data.flatMap((d) => [d.worstCase, d.bestCase].filter((v): v is number => typeof v === 'number'))
+        : []),
+      ...(bandVisible && overlayMode
+        ? apiSeries
+            .filter((s) => s.kind === 'forecast' && isSeriesVisible(s.id, isTrendDefaultVisible(s.id)))
+            .flatMap((s) =>
+              chartData.flatMap((r) =>
+                [r[`bandLower_${s.id}`], r[`bandUpper_${s.id}`]].filter((v): v is number => typeof v === 'number')
+              )
+            )
         : []),
       ...apiSeries
         .filter((s) => isSeriesVisible(s.id, isTrendDefaultVisible(s.id)))
@@ -626,8 +690,6 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
   const yMax = Math.max(yMin + 1, Math.round(naturalMin + (naturalMax - naturalMin) * (zoomRange[1] / 100)));
 
   const timeLabels = chartData.map((d) => String(d.time ?? ''));
-  const overlayMode = Boolean(forecastLines?.overlayMode);
-  const anchorYear = forecastLines?.anchorYear;
   const formattedLabels = formatTimeAxisLabels(timeLabels, { hideYear: overlayMode });
   const { needsScroll, minPlotWidth } = computeTimeAxisScroll(
     chartData.length,
@@ -654,7 +716,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
           .filter((s) => isSeriesVisible(s.id, isTrendDefaultVisible(s.id)))
           .map((s) => ({
             id: s.id,
-            label: getTrendSeriesLabel(s, overlayMode, anchorYear),
+            label: getTrendSeriesShortLabel(s, overlayMode, anchorYear),
             color: getSeriesColor(s.id),
             kind: (s.kind === 'forecast' ? 'dashed-line' : 'line') as CompactLegendItem['kind'],
           })),
@@ -799,14 +861,16 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                             <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5">
                                 <span>{displayLabel}</span>
-                                <span
-                                  className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${item.isForecastPeriod
-                                    ? 'bg-primary-50 text-primary-700 border-primary-200'
-                                    : 'bg-slate-100 text-slate-700 border-slate-200'
-                                    }`}
-                                >
-                                  {item.isForecastPeriod ? 'Forecast' : 'Actual'}
-                                </span>
+                                {!overlayMode && (
+                                  <span
+                                    className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${item.isForecastPeriod
+                                      ? 'bg-primary-50 text-primary-700 border-primary-200'
+                                      : 'bg-slate-100 text-slate-700 border-slate-200'
+                                      }`}
+                                  >
+                                    {item.isForecastPeriod ? 'Forecast' : 'Actual'}
+                                  </span>
+                                )}
                               </div>
                               {straddlingTooltip && (
                                 <span className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-medium">
@@ -822,20 +886,55 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                             {visibleSeries.map((s) => {
                               const val = item[s.id];
                               const color = getSeriesColor(s.id);
+                              const isNY = s.id === 'selectedNY' || s.id === 'totalAheadNY';
+                              let rowLabel = getTrendSeriesLabel(s, overlayMode, anchorYear);
+                              if (overlayMode && anchorYear) {
+                                if (s.id === 'actualsPY1') {
+                                  rowLabel = charts.tooltip.yearActual(anchorYear - 1);
+                                } else if (s.id === 'actualsPY2') {
+                                  rowLabel = charts.tooltip.yearActual(anchorYear - 2);
+                                } else if (isNY) {
+                                  rowLabel = charts.tooltip.yearForecast(anchorYear + 1);
+                                } else if (s.id === 'af') {
+                                  rowLabel = item.isForecastPeriod
+                                    ? charts.tooltip.yearForecast(anchorYear)
+                                    : charts.tooltip.yearActual(anchorYear);
+                                } else {
+                                  rowLabel = `${rowLabel} ${item.isForecastPeriod ? 'Forecast' : 'Actual'}`;
+                                }
+                              }
+                              const rowOpp = item[`opp_${s.id}`];
+                              const rowRisk = item[`risk_${s.id}`];
+                              const showOppRisk =
+                                overlayMode &&
+                                s.kind === 'forecast' &&
+                                (isNY || item.isForecastPeriod) &&
+                                typeof rowOpp === 'number' &&
+                                typeof rowRisk === 'number';
                               return (
-                                <div key={s.id} className="flex justify-between gap-4 items-center">
-                                  <span className="flex items-center gap-1.5 text-text-primary">
-                                    <span
-                                      className="w-2 h-2 rounded-full inline-block shrink-0"
-                                      style={{ backgroundColor: color }}
-                                    />
-                                    <span>{getTrendSeriesLabel(s, overlayMode, anchorYear)}:</span>
-                                  </span>
-                                  <span className="font-semibold tabular-nums">
-                                    {val !== null && val !== undefined
-                                      ? formatCompactNumber(val, { isNeutral: true, measure })
-                                      : '–'}
-                                  </span>
+                                <div key={s.id} className="space-y-0.5">
+                                  <div className="flex justify-between gap-4 items-center">
+                                    <span className="flex items-center gap-1.5 text-text-primary">
+                                      <span
+                                        className="w-2 h-2 rounded-full inline-block shrink-0"
+                                        style={{ backgroundColor: color }}
+                                      />
+                                      <span>{rowLabel}:</span>
+                                    </span>
+                                    <span className="font-semibold tabular-nums">
+                                      {val !== null && val !== undefined
+                                        ? formatCompactNumber(val, { isNeutral: true, measure })
+                                        : '–'}
+                                    </span>
+                                  </div>
+                                  {showOppRisk && (
+                                    <div className="pl-3.5 text-[11px] text-text-secondary tabular-nums">
+                                      {charts.tooltip.oppRisk(
+                                        formatCompactNumber(rowOpp, { isNeutral: true, measure }),
+                                        formatCompactNumber(Math.abs(rowRisk), { isNeutral: true, measure })
+                                      )}
+                                    </div>
+                                  )}
                                 </div>
                               );
                             })}
@@ -867,7 +966,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                                 )}
                               </div>
                             )}
-                            {bandVisible && item.isForecastPeriod && item.bestCase !== undefined && item.worstCase !== undefined && (
+                            {!overlayMode && bandVisible && item.isForecastPeriod && item.bestCase !== undefined && item.worstCase !== undefined && (
                               <div className="pt-1 border-t border-border/60 space-y-1">
                                 <div className="flex justify-between gap-4">
                                   <span style={{ color: COLORS.positive }}>{charts.tooltip.bestCase}:</span>
@@ -955,8 +1054,8 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                   </>
                 ) : (
                   <>
-                    {/* Actuals zone light neutral tint; forecast periods remain plain white */}
-                    {hasApiSeries && lastActualIndex >= 0 && chartData.length > 0 && (
+                    {/* Actuals zone light neutral tint; forecast periods remain plain white (non-overlay only) */}
+                    {!overlayMode && hasApiSeries && lastActualIndex >= 0 && chartData.length > 0 && (
                       <ReferenceArea
                         x1={chartData[0].time}
                         x2={chartData[Math.min(lastActualIndex, chartData.length - 1)].time}
@@ -972,8 +1071,8 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                       />
                     )}
 
-                    {/* "Today" marker at the actual/forecast boundary */}
-                    {hasApiSeries && lastActualIndex >= 0 && currentPeriodIndex > 0 && currentPeriodIndex < chartData.length && (
+                    {/* "Today" marker at the actual/forecast boundary (non-overlay only) */}
+                    {!overlayMode && hasApiSeries && lastActualIndex >= 0 && currentPeriodIndex > 0 && currentPeriodIndex < chartData.length && (
                       <ReferenceLine
                         x={chartData[lastActualIndex].time}
                         stroke="var(--color-border-strong)"
@@ -988,47 +1087,125 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                       />
                     )}
 
-                    {/* Shaded band between worst and best case (~14% soft indigo + 1px dashed indigo edges) */}
+                    {/* "Last actual" marker on 2026 A+F line in overlay mode */}
+                    {overlayMode &&
+                      hasApiSeries &&
+                      lastActualIndex >= 0 &&
+                      isSeriesVisible('af', isTrendDefaultVisible('af')) &&
+                      chartData[lastActualIndex]?.af != null && (
+                        <ReferenceDot
+                          x={chartData[lastActualIndex].time}
+                          y={chartData[lastActualIndex].af}
+                          r={4.5}
+                          fill={getSeriesColor('af')}
+                          stroke="#ffffff"
+                          strokeWidth={1.5}
+                          ifOverflow="extendDomain"
+                          label={{
+                            value: charts.lastActual,
+                            position: 'top',
+                            fill: 'var(--color-text-secondary)',
+                            fontSize: 10,
+                            fontWeight: 500,
+                            dy: -4,
+                          }}
+                        />
+                      )}
+
+                    {/* Shaded band between worst and best case */}
                     {bandVisible && hasBandData && (
-                      <>
-                        <Area
-                          name={charts.series.band}
-                          type="monotone"
-                          dataKey="band"
-                          stroke="none"
-                          fill="var(--color-chart-band-area)"
-                          fillOpacity={hoveredId === 'band' ? 0.22 : hoveredId ? 0.05 : 0.14}
-                          activeDot={false}
-                          isAnimationActive={false}
-                          connectNulls={false}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="bandUpper"
-                          stroke="var(--color-chart-band-area)"
-                          strokeWidth={1}
-                          strokeDasharray="4 3"
-                          strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.75}
-                          dot={false}
-                          activeDot={false}
-                          legendType="none"
-                          isAnimationActive={false}
-                          connectNulls={false}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="bandLower"
-                          stroke="var(--color-chart-band-area)"
-                          strokeWidth={1}
-                          strokeDasharray="4 3"
-                          strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.75}
-                          dot={false}
-                          activeDot={false}
-                          legendType="none"
-                          isAnimationActive={false}
-                          connectNulls={false}
-                        />
-                      </>
+                      overlayMode && hasApiSeries ? (
+                        <>
+                          {apiSeries
+                            .filter((s) => s.kind === 'forecast' && isSeriesVisible(s.id, isTrendDefaultVisible(s.id)))
+                            .map((s) => {
+                              const bandColor = getSeriesColor(s.id);
+                              const isHighlighted = hoveredId === 'band' || hoveredId === s.id;
+                              const isDimmed = hoveredId !== null && !isHighlighted;
+                              return (
+                                <React.Fragment key={`band_${s.id}`}>
+                                  <Area
+                                    name={`${getTrendSeriesLabel(s, overlayMode, anchorYear)} ${charts.series.band}`}
+                                    type="monotone"
+                                    dataKey={`band_${s.id}`}
+                                    stroke="none"
+                                    fill={bandColor}
+                                    fillOpacity={isHighlighted ? 0.18 : isDimmed ? 0.04 : 0.10}
+                                    activeDot={false}
+                                    isAnimationActive={false}
+                                    connectNulls={false}
+                                  />
+                                  <Line
+                                    type="monotone"
+                                    dataKey={`bandUpper_${s.id}`}
+                                    stroke={bandColor}
+                                    strokeWidth={1}
+                                    strokeDasharray="4 3"
+                                    strokeOpacity={isDimmed ? 0.2 : 0.5}
+                                    dot={false}
+                                    activeDot={false}
+                                    legendType="none"
+                                    isAnimationActive={false}
+                                    connectNulls={false}
+                                  />
+                                  <Line
+                                    type="monotone"
+                                    dataKey={`bandLower_${s.id}`}
+                                    stroke={bandColor}
+                                    strokeWidth={1}
+                                    strokeDasharray="4 3"
+                                    strokeOpacity={isDimmed ? 0.2 : 0.5}
+                                    dot={false}
+                                    activeDot={false}
+                                    legendType="none"
+                                    isAnimationActive={false}
+                                    connectNulls={false}
+                                  />
+                                </React.Fragment>
+                              );
+                            })}
+                        </>
+                      ) : (
+                        <>
+                          <Area
+                            name={charts.series.band}
+                            type="monotone"
+                            dataKey="band"
+                            stroke="none"
+                            fill="var(--color-chart-band-area)"
+                            fillOpacity={hoveredId === 'band' ? 0.22 : hoveredId ? 0.05 : 0.14}
+                            activeDot={false}
+                            isAnimationActive={false}
+                            connectNulls={false}
+                          />
+                          <Line
+                            type="monotone"
+                            dataKey="bandUpper"
+                            stroke="var(--color-chart-band-area)"
+                            strokeWidth={1}
+                            strokeDasharray="4 3"
+                            strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.75}
+                            dot={false}
+                            activeDot={false}
+                            legendType="none"
+                            isAnimationActive={false}
+                            connectNulls={false}
+                          />
+                          <Line
+                            type="monotone"
+                            dataKey="bandLower"
+                            stroke="var(--color-chart-band-area)"
+                            strokeWidth={1}
+                            strokeDasharray="4 3"
+                            strokeOpacity={hoveredId && hoveredId !== 'band' ? 0.25 : 0.75}
+                            dot={false}
+                            activeDot={false}
+                            legendType="none"
+                            isAnimationActive={false}
+                            connectNulls={false}
+                          />
+                        </>
+                      )
                     )}
 
                     {hasApiSeries ? (
