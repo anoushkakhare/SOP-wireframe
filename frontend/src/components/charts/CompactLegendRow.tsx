@@ -11,6 +11,7 @@ export interface CompactLegendItem {
 interface CompactLegendRowProps {
   items: CompactLegendItem[];
   secondaryItems?: CompactLegendItem[];
+  forceTwoRows?: boolean;
   overflowCount?: number;
   onOpenSeries?: () => void;
 }
@@ -52,16 +53,20 @@ const LegendItemView: React.FC<{ item: CompactLegendItem }> = ({ item }) => (
 export const CompactLegendRow: React.FC<CompactLegendRowProps> = ({
   items,
   secondaryItems,
+  forceTwoRows = false,
   overflowCount = 0,
   onOpenSeries,
 }) => {
   const hasSecondary = Boolean(secondaryItems && secondaryItems.length > 0);
   const containerRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
-  const [fitsOneRow, setFitsOneRow] = useState(true);
+  const [fitsOneRow, setFitsOneRow] = useState(!forceTwoRows);
 
   useEffect(() => {
-    if (!hasSecondary) return;
+    if (!hasSecondary || forceTwoRows) {
+      if (forceTwoRows) setFitsOneRow(false);
+      return;
+    }
     const container = containerRef.current;
     const measure = measureRef.current;
     if (!container || !measure) return;
@@ -74,7 +79,7 @@ export const CompactLegendRow: React.FC<CompactLegendRowProps> = ({
     const ro = new ResizeObserver(update);
     ro.observe(container);
     return () => ro.disconnect();
-  }, [hasSecondary, items, secondaryItems, overflowCount]);
+  }, [hasSecondary, forceTwoRows, items, secondaryItems, overflowCount]);
 
   const allItems = hasSecondary ? [...items, ...(secondaryItems ?? [])] : items;
 
@@ -83,7 +88,7 @@ export const CompactLegendRow: React.FC<CompactLegendRowProps> = ({
       ref={containerRef}
       className={`${hasSecondary ? 'h-9' : 'h-6'} shrink-0 relative flex items-center gap-[10px] min-w-0 text-[11px] leading-none text-text-secondary select-none overflow-hidden`}
     >
-      {hasSecondary && (
+      {hasSecondary && !forceTwoRows && (
         <div
           ref={measureRef}
           aria-hidden="true"
@@ -96,7 +101,7 @@ export const CompactLegendRow: React.FC<CompactLegendRowProps> = ({
       )}
 
       <div className="flex flex-col justify-center gap-1.5 min-w-0 flex-1 overflow-hidden">
-        {!hasSecondary || fitsOneRow ? (
+        {!hasSecondary || (!forceTwoRows && fitsOneRow) ? (
           <div className="flex items-center gap-[10px] min-w-0 whitespace-nowrap">
             {allItems.map((item) => (
               <LegendItemView key={item.id} item={item} />

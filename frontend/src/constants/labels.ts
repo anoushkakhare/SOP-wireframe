@@ -166,42 +166,30 @@ export const labels = {
     /** Legend / series names */
     series: {
       band:            'Opportunity / risk band',
+      bandYear:        (year: number) => `${year} Opportunity / risk`,
       forecastLine:    'Forecast',
     },
 
-    /** Short legend labels for compact build-up / overlay legends */
-    buildupBarShort: {
-      selected:         'Selected fcst',
-      totalAssumptions: 'Assumptions',
+    /** Full bar legend labels for build-up chart */
+    buildupBar: {
+      selected:         'Selected forecast',
+      totalAssumptions: 'Total assumptions',
       mixedBrand:       'Mixed brand',
       specialPack:      'Special pack',
     } as Record<string, string>,
 
-    trendSeriesShort: (anchorYear: number): Record<string, string> => ({
-      actualsPY1:   `${anchorYear - 1} Act`,
-      af:           `${anchorYear} A+F`,
-      selected:     `Sel ${anchorYear}`,
-      selectedNY:   `${anchorYear + 1} Fcst`,
-      totalAheadNY: `${anchorYear + 1} Fcst`,
-      priorCycle:   `Prior ${anchorYear}`,
-      baseline:     `Base ${anchorYear}`,
-      totalAhead:   `Hdr ${anchorYear}`,
-      cd:           `CD ${anchorYear}`,
-      actualsPY2:   `${anchorYear - 2} Act`,
-    }),
-
     /** Year-on-year overlay legend labels built from anchor year */
     trendSeries: (anchorYear: number): Record<string, string> => ({
-      actualsPY1:   `Actuals ${anchorYear - 1}`,
-      af:           `Act+Fcst ${anchorYear}`,
-      selected:     `Selected ${anchorYear}`,
-      selectedNY:   `Forecast ${anchorYear + 1}`,
-      totalAheadNY: `Total header ${anchorYear + 1}`,
-      priorCycle:   `Prior cycle ${anchorYear}`,
-      baseline:     `Baseline ${anchorYear}`,
-      totalAhead:   `Total header ${anchorYear}`,
-      cd:           `CD ${anchorYear}`,
-      actualsPY2:   `Actuals ${anchorYear - 2}`,
+      actualsPY1:   `${anchorYear - 1} Actuals`,
+      af:           `${anchorYear} Actuals + forecast`,
+      selected:     `${anchorYear} Selected forecast`,
+      selectedNY:   `${anchorYear + 1} Forecast`,
+      totalAheadNY: `${anchorYear + 1} Forecast`,
+      priorCycle:   `${anchorYear} Prior cycle`,
+      baseline:     `${anchorYear} Baseline`,
+      totalAhead:   `${anchorYear} Total header`,
+      cd:           `${anchorYear} CD`,
+      actualsPY2:   `${anchorYear - 2} Actuals`,
     }),
 
     /** Waterfall step labels */

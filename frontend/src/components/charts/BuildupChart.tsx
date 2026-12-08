@@ -21,7 +21,6 @@ import {
   getSeriesColor,
   getSeriesLineStyle,
   getTrendSeriesLabel,
-  getTrendSeriesShortLabel,
   renderSeriesMarker,
 } from './ForecastLineChart';
 import {
@@ -82,7 +81,7 @@ export function buildOrderedBars(data?: BuildupResponse): BuildupBarEntry[] {
   const barMap = new Map((data?.bars ?? []).map((b) => [b.id, b]));
   return BAR_ORDER.map(({ id, defaultLabel }) => ({
     id,
-    label: barMap.get(id)?.label ?? defaultLabel,
+    label: labels.charts.buildupBar[id] ?? barMap.get(id)?.label ?? defaultLabel,
     values: barMap.get(id)?.values ?? [],
     color: BAR_COLORS[id] ?? 'var(--color-cg-5)',
   }));
@@ -492,13 +491,13 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
 
   const compactBarItems: CompactLegendItem[] = visibleBars.map((b) => ({
     id: `bar:${b.id}`,
-    label: labels.charts.buildupBarShort[b.id] ?? b.label,
+    label: b.label,
     color: b.color,
     kind: 'square',
   }));
   const compactLineItemsAll: CompactLegendItem[] = visibleLines.map((s) => ({
     id: `line:${s.id}`,
-    label: getTrendSeriesShortLabel(s, overlayMode, anchorYear),
+    label: getTrendSeriesLabel(s, overlayMode, anchorYear),
     color: getSeriesColor(s.id),
     kind: s.kind === 'forecast' ? 'dashed-line' : 'line',
   }));
@@ -511,6 +510,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
         <CompactLegendRow
           items={compactBarItems}
           secondaryItems={compactLineItems}
+          forceTwoRows
           overflowCount={compactOverflow}
           onOpenSeries={() => visibility.setPopoverOpen(true)}
         />
