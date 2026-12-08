@@ -8,10 +8,15 @@ export interface CompactLegendItem {
   bandEdgeColor?: string;
 }
 
-interface CompactLegendRowProps {
+export interface CompactLegendTier {
   items: CompactLegendItem[];
-  secondaryItems?: CompactLegendItem[];
-  forceTwoRows?: boolean;
+  fontSizePx?: number;
+  gapPx?: number;
+}
+
+interface CompactLegendRowProps {
+  items?: CompactLegendItem[];
+  tiers?: CompactLegendTier[];
   overflowCount?: number;
   onOpenSeries?: () => void;
 }
@@ -45,82 +50,87 @@ const LegendItemView: React.FC<{ item: CompactLegendItem }> = ({ item }) => (
 );
 
 /**
- * Compact non-scrolling legend at the top-left of normal-view chart cards.
- * Font 11px, symbol 8px, item gap 10px, no scroll.
- * When `secondaryItems` is provided (Build-up chart), reserves 2-row height (36px)
- * and renders in 1 row if it fits, or 2 fixed rows (primary row, secondary row) if not.
+ * Compact non-scrolling single-row legend at the top-left of normal-view chart cards.
+ * Default font 11px, symbol 8px, item gap 10px, no scroll, no wrapping.
+ * When `tiers` is provided, measures each tier against container width via ResizeObserver
+ * and picks the first tier that fits.
  */
 export const CompactLegendRow: React.FC<CompactLegendRowProps> = ({
   items,
-  secondaryItems,
-  forceTwoRows = false,
+  tiers,
   overflowCount = 0,
   onOpenSeries,
 }) => {
-  const hasSecondary = Boolean(secondaryItems && secondaryItems.length > 0);
+  const activeTiers: CompactLegendTier[] =
+    tiers && tiers.length > 0 ? tiers : [{ items: items ?? [] }];
+
   const containerRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
-  const [fitsOneRow, setFitsOneRow] = useState(!forceTwoRows);
+  const measureRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [tierIndex, setTierIndex] = useState(0);
 
   useEffect(() => {
-    if (!hasSecondary || forceTwoRows) {
-      if (forceTwoRows) setFitsOneRow(false);
+    if (activeTiers.length <= 1) {
+      setTierIndex(0);
       return;
     }
     const container = containerRef.current;
-    const measure = measureRef.current;
-    if (!container || !measure) return;
+    if (!container) return;
 
     const update = () => {
       const avail = container.clientWidth - (overflowCount > 0 ? 32 : 0);
-      setFitsOneRow(measure.scrollWidth <= avail);
+      if (avail <= 0) return;
+      let picked = activeTiers.length - 1;
+      for (let i = 0; i < activeTiers.length; i++) {
+        const el = measureRefs.current[i];
+        if (el && el.scrollWidth <= avail) {
+          picked = i;
+          break;
+        }
+      }
+      setTierIndex(picked);
     };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(container);
     return () => ro.disconnect();
-  }, [hasSecondary, forceTwoRows, items, secondaryItems, overflowCount]);
+  }, [tiers, items, overflowCount, activeTiers.length]);
 
-  const allItems = hasSecondary ? [...items, ...(secondaryItems ?? [])] : items;
+  const activeTier = activeTiers[Math.min(tierIndex, activeTiers.length - 1)] ?? { items: [] };
+  const fontSizePx = activeTier.fontSizePx ?? 11;
+  const gapPx = activeTier.gapPx ?? 10;
 
   return (
     <div
       ref={containerRef}
-      className={`${hasSecondary ? 'h-9' : 'h-6'} shrink-0 relative flex items-center gap-[10px] min-w-0 text-[11px] leading-none text-text-secondary select-none overflow-hidden`}
+      className="h-6 shrink-0 relative flex items-center gap-[10px] min-w-0 leading-none text-text-secondary select-none overflow-hidden"
     >
-      {hasSecondary && !forceTwoRows && (
-        <div
-          ref={measureRef}
-          aria-hidden="true"
-          className="absolute invisible pointer-events-none whitespace-nowrap flex items-center gap-[10px]"
-        >
-          {allItems.map((item) => (
-            <LegendItemView key={item.id} item={item} />
-          ))}
-        </div>
-      )}
-
-      <div className="flex flex-col justify-center gap-1.5 min-w-0 flex-1 overflow-hidden">
-        {!hasSecondary || (!forceTwoRows && fitsOneRow) ? (
-          <div className="flex items-center gap-[10px] min-w-0 whitespace-nowrap">
-            {allItems.map((item) => (
+      {activeTiers.length > 1 &&
+        activeTiers.map((tier, idx) => (
+          <div
+            key={idx}
+            ref={(el) => {
+              measureRefs.current[idx] = el;
+            }}
+            aria-hidden="true"
+            className="absolute invisible pointer-events-none whitespace-nowrap flex items-center"
+            style={{
+              fontSize: `${tier.fontSizePx ?? 11}px`,
+              gap: `${tier.gapPx ?? 10}px`,
+            }}
+          >
+            {tier.items.map((item) => (
               <LegendItemView key={item.id} item={item} />
             ))}
           </div>
-        ) : (
-          <>
-            <div className="flex items-center gap-[10px] min-w-0 whitespace-nowrap">
-              {items.map((item) => (
-                <LegendItemView key={item.id} item={item} />
-              ))}
-            </div>
-            <div className="flex items-center gap-[10px] min-w-0 whitespace-nowrap">
-              {(secondaryItems ?? []).map((item) => (
-                <LegendItemView key={item.id} item={item} />
-              ))}
-            </div>
-          </>
-        )}
+        ))}
+
+      <div
+        className="flex items-center min-w-0 flex-1 whitespace-nowrap overflow-hidden"
+        style={{ fontSize: `${fontSizePx}px`, gap: `${gapPx}px` }}
+      >
+        {activeTier.items.map((item) => (
+          <LegendItemView key={item.id} item={item} />
+        ))}
       </div>
 
       {overflowCount > 0 && onOpenSeries && (

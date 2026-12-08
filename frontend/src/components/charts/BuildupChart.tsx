@@ -28,7 +28,7 @@ import {
   computeTimeAxisScroll,
   FormattedTimeLabel,
 } from '../../utils/xAxisLabels';
-import { CompactLegendRow, CompactLegendItem } from './CompactLegendRow';
+import { CompactLegendRow, CompactLegendItem, CompactLegendTier } from './CompactLegendRow';
 import { getCategoryBaseColour } from '../../constants/colours';
 
 const BAR_COLORS: Record<string, string> = {
@@ -503,14 +503,37 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
   }));
   const compactLineItems = compactLineItemsAll.slice(0, 5);
   const compactOverflow = Math.max(0, compactLineItemsAll.length - 5);
+  const compactCombinedItems = [...compactBarItems, ...compactLineItems];
+  const compactLegendTiers: CompactLegendTier[] | undefined =
+    overlayMode && anchorYear
+      ? (() => {
+          const baseTiers = labels.charts.buildupLegendTiers(anchorYear).map(({ bars, lines }) => ({
+            items: [
+              ...visibleBars.map((b) => ({
+                id: `bar:${b.id}`,
+                label: bars[b.id] ?? b.label,
+                color: b.color,
+                kind: 'square' as const,
+              })),
+              ...visibleLines.slice(0, 5).map((s) => ({
+                id: `line:${s.id}`,
+                label: lines[s.id] ?? getTrendSeriesLabel(s, overlayMode, anchorYear),
+                color: getSeriesColor(s.id),
+                kind: (s.kind === 'forecast' ? 'dashed-line' : 'line') as CompactLegendItem['kind'],
+              })),
+            ],
+          }));
+          const lastTier = baseTiers[baseTiers.length - 1];
+          return [...baseTiers, { items: lastTier.items, fontSizePx: 10, gapPx: 8 }];
+        })()
+      : undefined;
 
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
       {!isFullscreen && (
         <CompactLegendRow
-          items={compactBarItems}
-          secondaryItems={compactLineItems}
-          forceTwoRows
+          items={compactCombinedItems}
+          tiers={compactLegendTiers}
           overflowCount={compactOverflow}
           onOpenSeries={() => visibility.setPopoverOpen(true)}
         />

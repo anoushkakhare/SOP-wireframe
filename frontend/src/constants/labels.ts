@@ -192,6 +192,74 @@ export const labels = {
       actualsPY2:   `${anchorYear - 2} Actuals`,
     }),
 
+    /** Compact one-row legend tiers for Forecast trend (overlay mode) */
+    trendLegendTiers: (anchorYear: number): Array<Record<string, string>> => [
+      {
+        af:           `${anchorYear} Actuals + forecast`,
+        actualsPY1:   `${anchorYear - 1} Actuals`,
+        selected:     `${anchorYear} Selected`,
+        selectedNY:   `${anchorYear + 1} Forecast`,
+        totalAheadNY: `${anchorYear + 1} Forecast`,
+        bandAY:       `${anchorYear} Opp / risk`,
+        bandNY:       `${anchorYear + 1} Opp / risk`,
+      },
+      {
+        af:           `${anchorYear} Actuals + fcst`,
+        actualsPY1:   `${anchorYear - 1} Actual`,
+        selected:     `${anchorYear} Selected`,
+        selectedNY:   `${anchorYear + 1} Fcst`,
+        totalAheadNY: `${anchorYear + 1} Fcst`,
+        bandAY:       `${anchorYear} Opp / risk`,
+        bandNY:       `${anchorYear + 1} Opp / risk`,
+      },
+    ],
+
+    /** Compact one-row legend tiers for Forecast build-up (overlay mode) */
+    buildupLegendTiers: (anchorYear: number): Array<{ bars: Record<string, string>; lines: Record<string, string> }> => [
+      {
+        bars: {
+          selected:         'Selected forecast',
+          totalAssumptions: 'Total assumptions',
+          mixedBrand:       'Mixed brand',
+          specialPack:      'Special pack',
+        },
+        lines: {
+          af:           `${anchorYear} Actuals + forecast`,
+          actualsPY1:   `${anchorYear - 1} Actuals`,
+          selectedNY:   `${anchorYear + 1} Forecast`,
+          totalAheadNY: `${anchorYear + 1} Forecast`,
+        },
+      },
+      {
+        bars: {
+          selected:         'Selected',
+          totalAssumptions: 'Assumptions',
+          mixedBrand:       'Mixed brand',
+          specialPack:      'Special pack',
+        },
+        lines: {
+          af:           `${anchorYear} Actuals + forecast`,
+          actualsPY1:   `${anchorYear - 1} Actuals`,
+          selectedNY:   `${anchorYear + 1} Forecast`,
+          totalAheadNY: `${anchorYear + 1} Forecast`,
+        },
+      },
+      {
+        bars: {
+          selected:         'Selected',
+          totalAssumptions: 'Assumptions',
+          mixedBrand:       'Mixed brand',
+          specialPack:      'Special pack',
+        },
+        lines: {
+          af:           `${anchorYear} Act + Fcst`,
+          actualsPY1:   `${anchorYear - 1} Actual`,
+          selectedNY:   `${anchorYear + 1} Fcst`,
+          totalAheadNY: `${anchorYear + 1} Fcst`,
+        },
+      },
+    ],
+
     /** Waterfall step labels */
     waterfall: {
       baseline:          'Baseline',

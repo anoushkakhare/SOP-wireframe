@@ -26,7 +26,7 @@ import {
   computeTimeAxisScroll,
   FormattedTimeLabel,
 } from '../../utils/xAxisLabels';
-import { CompactLegendRow, CompactLegendItem } from './CompactLegendRow';
+import { CompactLegendRow, CompactLegendItem, CompactLegendTier } from './CompactLegendRow';
 
 // ── Design-system colour constants (backed by CSS theme tokens in index.css)
 const COLORS = {
@@ -793,13 +793,23 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
     : [];
   const compactLegendItems = compactLineItemsAll.slice(0, 5);
   const compactOverflow = Math.max(0, compactLineItemsAll.length - 5);
+  const compactCombinedItems = [...compactLegendItems, ...compactBandItems];
+  const compactLegendTiers: CompactLegendTier[] | undefined =
+    !isComparing && hasApiSeries && overlayMode && anchorYear
+      ? charts.trendLegendTiers(anchorYear).map((tierMap) => ({
+          items: compactCombinedItems.map((item) => ({
+            ...item,
+            label: tierMap[item.id] ?? item.label,
+          })),
+        }))
+      : undefined;
 
   return (
     <div className="w-full h-full flex flex-col relative min-h-0">
       {!isFullscreen && (
         <CompactLegendRow
-          items={compactLegendItems}
-          secondaryItems={compactBandItems.length > 0 ? compactBandItems : undefined}
+          items={compactCombinedItems}
+          tiers={compactLegendTiers}
           overflowCount={compactOverflow}
           onOpenSeries={!isComparing && (hasApiSeries || hasBandData) ? () => activeVisibility.setPopoverOpen(true) : undefined}
         />
