@@ -796,12 +796,16 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
   const compactCombinedItems = [...compactLegendItems, ...compactBandItems];
   const compactLegendTiers: CompactLegendTier[] | undefined =
     !isComparing && hasApiSeries && overlayMode && anchorYear
-      ? charts.trendLegendTiers(anchorYear).map((tierMap) => ({
-          items: compactCombinedItems.map((item) => ({
-            ...item,
-            label: tierMap[item.id] ?? item.label,
-          })),
-        }))
+      ? (() => {
+          const baseTiers = charts.trendLegendTiers(anchorYear).map((tierMap) => ({
+            items: compactCombinedItems.map((item) => ({
+              ...item,
+              label: tierMap[item.id] ?? item.label,
+            })),
+          }));
+          const lastTier = baseTiers[baseTiers.length - 1];
+          return [...baseTiers, { items: lastTier.items, gapPx: 8 }];
+        })()
       : undefined;
 
   return (
