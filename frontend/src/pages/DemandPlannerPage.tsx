@@ -500,6 +500,8 @@ export const DemandPlannerPage: React.FC = () => {
       apiSeries={lineSeries}
       hasBandData={hasLineBandData}
       visibility={lineVisibility}
+      overlayMode={chartData.forecastLines.data?.overlayMode}
+      anchorYear={chartData.forecastLines.data?.anchorYear}
     />
   ) : undefined;
 

@@ -148,6 +148,8 @@ export interface ForecastLinesResponse {
   x: string[];
   series: ForecastLineSeriesItem[];
   currentPeriodIndex?: number;
+  overlayMode?: boolean;
+  anchorYear?: number;
 }
 
 export interface BuildupBarItem {
@@ -161,6 +163,8 @@ export interface BuildupResponse {
   bars: BuildupBarItem[];
   lines: ForecastLineSeriesItem[];
   currentPeriodIndex?: number;
+  overlayMode?: boolean;
+  anchorYear?: number;
 }
 
 export interface StackedBarItem {

@@ -27,13 +27,17 @@ export interface FormattedTimeLabel {
  * - Year ("FY26") -> "2026" (single line)
  * Year line is shown only on the first label and when the year changes.
  */
-export function formatTimeAxisLabels(labels: string[]): {
+export function formatTimeAxisLabels(
+  labels: string[],
+  options?: { hideYear?: boolean }
+): {
   map: Map<string, FormattedTimeLabel>;
   hasTwoLines: boolean;
 } {
   const map = new Map<string, FormattedTimeLabel>();
   let prevYear: string | null = null;
   let hasTwoLines = false;
+  const hideYear = Boolean(options?.hideYear);
 
   for (let i = 0; i < labels.length; i++) {
     const raw = String(labels[i] ?? '').trim();
@@ -52,13 +56,13 @@ export function formatTimeAxisLabels(labels: string[]): {
       const periodPart = periodMatch[1];
       const yrRaw = periodMatch[2];
       const yr = yrRaw.length === 2 ? `20${yrRaw}` : yrRaw;
-      const showYear = i === 0 || yr !== prevYear;
+      const showYear = !hideYear && (i === 0 || yr !== prevYear);
       prevYear = yr;
       if (showYear) hasTwoLines = true;
       map.set(raw, {
         line1: periodPart,
         line2: showYear ? yr : undefined,
-        fullLabel: raw,
+        fullLabel: hideYear ? periodPart : raw,
       });
       continue;
     }

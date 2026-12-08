@@ -155,6 +155,7 @@ export const labels = {
       total:      'Total',
       value:      'Value',
       brand:      'Brand',
+      yoyGrowth:  (targetYear: number, baseYear: number) => `${targetYear} vs ${baseYear}`,
     },
 
     /** Legend / series names */
@@ -162,6 +163,20 @@ export const labels = {
       band:            'Opportunity / risk band',
       forecastLine:    'Forecast',
     },
+
+    /** Year-on-year overlay legend labels built from anchor year */
+    trendSeries: (anchorYear: number): Record<string, string> => ({
+      actualsPY1:   `Actuals ${anchorYear - 1}`,
+      af:           `Act+Fcst ${anchorYear}`,
+      selected:     `Selected ${anchorYear}`,
+      selectedNY:   `Forecast ${anchorYear + 1}`,
+      totalAheadNY: `Total header ${anchorYear + 1}`,
+      priorCycle:   `Prior cycle ${anchorYear}`,
+      baseline:     `Baseline ${anchorYear}`,
+      totalAhead:   `Total header ${anchorYear}`,
+      cd:           `CD ${anchorYear}`,
+      actualsPY2:   `Actuals ${anchorYear - 2}`,
+    }),
 
     /** Waterfall step labels */
     waterfall: {

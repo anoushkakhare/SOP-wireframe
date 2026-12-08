@@ -91,8 +91,10 @@
     /* Actuals + forecast */
     --color-line-actuals-py1: #475569;
     /* 2025 Actuals */
-    --color-line-selected: #0F766E;
-    /* Selected forecast */
+    --color-line-selected: #6B6AD4;
+    /* Selected forecast (lighter primary shade) */
+    --color-line-ny: #C2410C;
+    /* Next year forecast (3rd distinct overlay colour) */
     --color-line-prior-cycle: #BE185D;
     /* Prior cycle */
     --color-line-baseline: #6B7280;
@@ -102,7 +104,7 @@
     --color-line-cd: #B45309;
     /* CD forecast */
     --color-line-actuals-py2: #7C3AED;
-    /* 2024-style older actuals */
+    /* Older prior-year actuals */
 
     /* Build-up bars */
     --color-bu-selected: #9FA8DA;

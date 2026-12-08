@@ -17,7 +17,12 @@ import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
 import { VerticalZoomSlider } from './VerticalZoomSlider';
 import { getStraddlingTooltip } from '../../utils/weekSplit';
-import { getSeriesColor, getSeriesLineStyle, renderSeriesMarker } from './ForecastLineChart';
+import {
+  getSeriesColor,
+  getSeriesLineStyle,
+  getTrendSeriesLabel,
+  renderSeriesMarker,
+} from './ForecastLineChart';
 import {
   formatTimeAxisLabels,
   computeTimeAxisScroll,
@@ -40,11 +45,11 @@ const BAR_ORDER: Array<{ id: string; defaultLabel: string }> = [
   { id: 'specialPack', defaultLabel: 'Special pack placeholder' },
 ];
 
-const DEFAULT_BUILDUP_LINES = new Set(['af', 'actualsPY1']);
+const DEFAULT_BUILDUP_LINES = new Set(['actualsPY1', 'totalAheadNY', 'af']);
 
 const AXIS_COLOR = 'var(--color-text-secondary)';
 const GRID_COLOR = 'var(--color-chart-grid)';
-const VISIBILITY_STORAGE_KEY = 'buildup-chart-visibility:v3';
+const VISIBILITY_STORAGE_KEY = 'buildup-chart-visibility:v4';
 
 function loadVisibility(): Record<string, boolean> {
   try {
@@ -145,12 +150,16 @@ interface BuildupChipsListProps {
   orderedBars: BuildupBarEntry[];
   lineSeries: ForecastLineSeriesItem[];
   visibility: BuildupVisibilityState;
+  overlayMode?: boolean;
+  anchorYear?: number;
 }
 
 const BuildupChipsList: React.FC<BuildupChipsListProps> = ({
   orderedBars,
   lineSeries,
   visibility,
+  overlayMode,
+  anchorYear,
 }) => {
   const { isVisible, toggleKey, resetVisibility, showAll, setHoveredKey } = visibility;
   const visibleBarsCount = orderedBars.filter((b) => isVisible(`bar:${b.id}`, true)).length;
@@ -232,7 +241,7 @@ const BuildupChipsList: React.FC<BuildupChipsListProps> = ({
                   }}
                 />
               </span>
-              <span className={visible ? '' : 'line-through'}>{s.label}</span>
+              <span className={visible ? '' : 'line-through'}>{getTrendSeriesLabel(s, overlayMode, anchorYear)}</span>
             </button>
           );
         })}
@@ -313,6 +322,8 @@ export const BuildupSeriesPopover: React.FC<BuildupSeriesPopoverProps> = ({
             orderedBars={visibility.orderedBars}
             lineSeries={visibility.lineSeries}
             visibility={visibility}
+            overlayMode={data.overlayMode}
+            anchorYear={data.anchorYear}
           />
         </div>
       )}
@@ -470,7 +481,9 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
   const yMin = Math.round((maxTotal * zoomRange[0]) / 100);
   const yMax = Math.max(yMin + 1, Math.round((maxTotal * zoomRange[1]) / 100));
 
-  const formattedLabels = formatTimeAxisLabels(data.x);
+  const overlayMode = Boolean(data.overlayMode);
+  const anchorYear = data.anchorYear;
+  const formattedLabels = formatTimeAxisLabels(data.x, { hideYear: overlayMode });
   const { needsScroll, minPlotWidth } = computeTimeAxisScroll(
     data.x.length,
     plotContainerWidth
@@ -484,7 +497,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
   }));
   const compactLineItemsAll: CompactLegendItem[] = visibleLines.map((s) => ({
     id: `line:${s.id}`,
-    label: s.label,
+    label: getTrendSeriesLabel(s, overlayMode, anchorYear),
     color: getSeriesColor(s.id),
     kind: s.kind === 'forecast' ? 'dashed-line' : 'line',
   }));
@@ -556,10 +569,14 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                         0
                       );
 
+                      const displayLabel = overlayMode
+                        ? (formattedLabels.map.get(String(label ?? ''))?.line1 ?? label)
+                        : label;
+
                       return (
                         <div className="bg-surface border border-border p-2.5 text-xs shadow-md rounded-card space-y-1.5 z-50">
                           <div className="font-semibold text-text-primary border-b border-border pb-1 flex items-center justify-between gap-2">
-                            <span>{label}</span>
+                            <span>{displayLabel}</span>
                             {straddlingTooltip && (
                               <span className="text-[10px] px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-medium">
                                 Split week
@@ -612,7 +629,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                                         className="w-2 h-2 rounded-full inline-block shrink-0"
                                         style={{ backgroundColor: color }}
                                       />
-                                      <span>{s.label}:</span>
+                                      <span>{getTrendSeriesLabel(s, overlayMode, anchorYear)}:</span>
                                     </span>
                                     <span className="font-semibold tabular-nums">
                                       {val !== null && val !== undefined
@@ -663,6 +680,9 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                   const strokeW = lineStyle.strokeWidth + (isHovered ? 0.5 : 0);
                   const markerR = isHovered ? 3.8 : 3.2;
                   const isAlwaysActual = s.id === 'actualsPY1' || s.id === 'actualsPY2';
+                  const isAlwaysForecast =
+                    s.id === 'totalAheadNY' || s.id === 'selectedNY' || s.id === 'selected';
+                  const seriesLabel = getTrendSeriesLabel(s, overlayMode, anchorYear);
 
                   const renderActualDot = (dotProps: any) => {
                     if (dotProps.cx == null || dotProps.cy == null || dotProps.value == null) {
@@ -694,7 +714,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                     return (
                       <Line
                         key={s.id}
-                        name={s.label}
+                        name={seriesLabel}
                         type="monotone"
                         dataKey={`line_${s.id}`}
                         stroke={color}
@@ -710,12 +730,33 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                     );
                   }
 
+                  if (isAlwaysForecast) {
+                    return (
+                      <Line
+                        key={s.id}
+                        name={seriesLabel}
+                        type="monotone"
+                        dataKey={`line_${s.id}`}
+                        stroke={color}
+                        strokeWidth={strokeW}
+                        strokeOpacity={opacity}
+                        strokeDasharray={lineStyle.strokeDasharray}
+                        connectNulls={false}
+                        isAnimationActive={false}
+                        onMouseEnter={() => setHoveredKey(key)}
+                        onMouseLeave={() => setHoveredKey(null)}
+                        dot={renderActualDot}
+                        activeDot={renderActiveDot}
+                      />
+                    );
+                  }
+
                   return (
                     <React.Fragment key={s.id}>
                       {lastActualIndex >= 0 && (
                         <Line
                           key={`${s.id}_actual`}
-                          name={s.label}
+                          name={seriesLabel}
                           type="monotone"
                           dataKey={`line_${s.id}_actual`}
                           stroke={color}
@@ -732,7 +773,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                       {currentPeriodIndex >= 0 && (
                         <Line
                           key={`${s.id}_forecast`}
-                          name={s.label}
+                          name={seriesLabel}
                           type="monotone"
                           dataKey={`line_${s.id}_forecast`}
                           stroke={color}
@@ -768,6 +809,8 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
             orderedBars={orderedBars}
             lineSeries={lineSeries}
             visibility={visibility}
+            overlayMode={data.overlayMode}
+            anchorYear={data.anchorYear}
           />
         </div>
       )}

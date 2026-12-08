@@ -2,6 +2,8 @@ export type ForecastLineSeriesId =
   | 'af'
   | 'actualsPY1'
   | 'selected'
+  | 'selectedNY'
+  | 'totalAheadNY'
   | 'priorCycle'
   | 'baseline'
   | 'totalAhead'
@@ -49,6 +51,8 @@ export const FORECAST_LINE_SERIES_CONFIG: readonly ForecastLineSeriesDef[] = [
   { id: 'af', label: 'Actuals + forecast', kind: 'actual', defaultVisible: true },
   { id: 'actualsPY1', label: 'Actuals, prior year', kind: 'actual', defaultVisible: true },
   { id: 'selected', label: 'Selected forecast', kind: 'forecast', defaultVisible: true },
+  { id: 'selectedNY', label: 'Forecast, next year', kind: 'forecast', defaultVisible: true },
+  { id: 'totalAheadNY', label: 'Total header forecast, next year', kind: 'forecast', defaultVisible: true },
   { id: 'priorCycle', label: 'Prior cycle forecast', kind: 'forecast', defaultVisible: false },
   { id: 'baseline', label: 'Baseline forecast', kind: 'forecast', defaultVisible: false },
   { id: 'totalAhead', label: 'Total header forecast', kind: 'forecast', defaultVisible: false },
@@ -98,6 +102,8 @@ export function resolveDynamicLabels(
       labels.actualsPY1 = `${y - 1} Actuals`;
       labels.actualsPY2 = `${y - 2} Actuals`;
       labels.selected = `${y} Selected forecast`;
+      labels.selectedNY = `Forecast ${y + 1}`;
+      labels.totalAheadNY = `Total header ${y + 1}`;
       labels.priorCycle = `${y} Prior cycle forecast`;
       labels.baseline = `${y} Baseline forecast`;
       labels.totalAhead = `${y} Total header forecast`;

@@ -1,4 +1,5 @@
 import { aggregate, getPeriodsForGrain, normalizeGrain } from '../utils/aggregate';
+import { DATA_RANGE } from '../config';
 import masterData from '../data/masterData.json';
 import {
   ForecastLineResponse,
@@ -622,12 +623,50 @@ export class ChartRepository {
     return { level: levelStr, data };
   }
 
+  private resolveOverlayContext(
+    activePeriods: Array<{ label: string; start: string }>,
+    grain: string,
+    baseAggParams: Omit<Parameters<typeof aggregate>[0], 'planningCycle'>,
+    planningCycle?: string
+  ): {
+    overlayMode: boolean;
+    anchorYear?: number;
+    nyInfo?: { groups: ReturnType<typeof aggregate>; labels: string[] };
+  } {
+    if (grain !== 'month' && grain !== 'quarter' && grain !== 'half') {
+      return { overlayMode: false };
+    }
+    const years = new Set(activePeriods.map(p => parseInt(p.start.slice(0, 4), 10)));
+    if (years.size !== 1) {
+      return { overlayMode: false };
+    }
+    const anchorYear = Array.from(years)[0];
+    const ny = anchorYear + 1;
+    const dataStartYear = parseInt(DATA_RANGE.start.split('-')[0], 10);
+    const dataEndYear = parseInt(DATA_RANGE.end.split('-')[0], 10);
+    if (ny < dataStartYear || ny > dataEndYear) {
+      return { overlayMode: true, anchorYear };
+    }
+    const anchorSuffix = String(anchorYear).slice(2);
+    const nySuffix = String(ny).slice(2);
+    const nyLabels = activePeriods.map(p => p.label.replace(new RegExp(`${anchorSuffix}$`), nySuffix));
+    const nyGroups = aggregate({
+      ...baseAggParams,
+      from: nyLabels[0],
+      to: nyLabels[nyLabels.length - 1],
+      planningCycle,
+    });
+    return { overlayMode: true, anchorYear, nyInfo: { groups: nyGroups, labels: nyLabels } };
+  }
+
   private buildForecastLineSeries(
     periodLabels: string[],
     groups: ReturnType<typeof aggregate>,
     priorCycleGroups: ReturnType<typeof aggregate>,
     mrfGroups: ReturnType<typeof aggregate>,
-    dynamicLabels: Record<string, string>
+    dynamicLabels: Record<string, string>,
+    mode: 'forecast-lines' | 'buildup',
+    nyInfo?: { groups: ReturnType<typeof aggregate>; labels: string[] }
   ): ForecastLineSeriesItem[] {
     const sumNullable = (
       sourceGroups: ReturnType<typeof aggregate>,
@@ -656,10 +695,14 @@ export class ChartRepository {
       return Math.round(sum);
     };
 
-    const extractors: Record<ForecastLineSeriesId, (pLabel: string) => number | null> = {
+    const extractors: Record<ForecastLineSeriesId, (pLabel: string, idx: number) => number | null> = {
       af: p => sumNum(groups, g => g.periodAf[p]),
       actualsPY1: p => sumNullable(groups, g => g.periodActualsPY1[p]),
       selected: p => sumNum(groups, g => g.periodSelectedForecast[p]),
+      selectedNY: (_p, idx) =>
+        nyInfo ? sumNum(nyInfo.groups, g => g.periodSelectedForecast[nyInfo.labels[idx]]) : null,
+      totalAheadNY: (_p, idx) =>
+        nyInfo ? sumNum(nyInfo.groups, g => g.periodTotalAhead[nyInfo.labels[idx]]) : null,
       priorCycle: p => sumNum(priorCycleGroups, g => g.periodSelectedForecast[p]),
       baseline: p => sumNum(mrfGroups, g => g.periodForecast[p]),
       totalAhead: p => sumNum(groups, g => g.periodTotalAhead[p]),
@@ -668,17 +711,23 @@ export class ChartRepository {
     };
 
     return FORECAST_LINE_SERIES_CONFIG
+      .filter(def => {
+        if (mode === 'forecast-lines' && def.id === 'totalAheadNY') return false;
+        if (mode === 'buildup' && def.id === 'selectedNY') return false;
+        return true;
+      })
       .map(def => ({
         id: def.id,
         label: dynamicLabels[def.id] || def.label,
         kind: def.kind,
         defaultVisible: def.defaultVisible,
-        values: periodLabels.map(p => extractors[def.id](p)),
+        values: periodLabels.map((p, idx) => extractors[def.id](p, idx)),
       }))
       .filter(s => s.values.some(v => v !== null));
   }
 
   async getForecastLines(params: DataQueryParams = {}): Promise<ForecastLinesResponse> {
+    const normGrain = normalizeGrain(params.timeGrain as string);
     const { activePeriods, currentPeriodIndex } = getPeriodsForGrain(
       params.timeGrain as string,
       params.from,
@@ -699,15 +748,27 @@ export class ChartRepository {
     const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
     const mrfGroups = aggregate({ ...baseAggParams, planningCycle: 'MRF' });
     const x = activePeriods.map(p => p.label);
-    const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain as string));
+    const dynamicLabels = resolveDynamicLabels(activePeriods, normGrain);
+    const overlay = this.resolveOverlayContext(activePeriods, normGrain, baseAggParams, params.planningCycle);
     return {
       x,
       currentPeriodIndex,
-      series: this.buildForecastLineSeries(x, groups, priorCycleGroups, mrfGroups, dynamicLabels),
+      overlayMode: overlay.overlayMode,
+      anchorYear: overlay.anchorYear,
+      series: this.buildForecastLineSeries(
+        x,
+        groups,
+        priorCycleGroups,
+        mrfGroups,
+        dynamicLabels,
+        'forecast-lines',
+        overlay.nyInfo
+      ),
     };
   }
 
   async getBuildup(params: DataQueryParams = {}): Promise<BuildupResponse> {
+    const normGrain = normalizeGrain(params.timeGrain as string);
     const { activePeriods, currentPeriodIndex } = getPeriodsForGrain(
       params.timeGrain as string,
       params.from,
@@ -728,7 +789,8 @@ export class ChartRepository {
     const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
     const mrfGroups = aggregate({ ...baseAggParams, planningCycle: 'MRF' });
     const x = activePeriods.map(p => p.label);
-    const dynamicLabels = resolveDynamicLabels(activePeriods, normalizeGrain(params.timeGrain as string));
+    const dynamicLabels = resolveDynamicLabels(activePeriods, normGrain);
+    const overlay = this.resolveOverlayContext(activePeriods, normGrain, baseAggParams, params.planningCycle);
 
     const barExtractors: Record<BuildupBarId, (pLabel: string) => number> = {
       selected: p => groups.reduce((s, g) => s + (g.periodSelectedForecast[p] || 0), 0),
@@ -746,8 +808,18 @@ export class ChartRepository {
     return {
       x,
       bars,
-      lines: this.buildForecastLineSeries(x, groups, priorCycleGroups, mrfGroups, dynamicLabels),
+      lines: this.buildForecastLineSeries(
+        x,
+        groups,
+        priorCycleGroups,
+        mrfGroups,
+        dynamicLabels,
+        'buildup',
+        overlay.nyInfo
+      ),
       currentPeriodIndex,
+      overlayMode: overlay.overlayMode,
+      anchorYear: overlay.anchorYear,
     };
   }
 }
