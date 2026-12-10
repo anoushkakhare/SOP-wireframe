@@ -134,12 +134,12 @@ describe('Bulk Fix CSV & Validation Helpers', () => {
       ['Column', 'Row / Feed Location', 'Expected Format', 'Corrected value'],
       [
         ['Base Unit Price', 'Row #1,042 (SAP/BW Actuals)', 'Numeric currency > 0', '-10'], // Row 2 error
-        ['Currency Code', 'Row #5,920 (Price Master)', 'ISO-4217 3-letter code', 'GBP'],
+        ['Currency Code', 'Row #5,920 (Price Master)', 'ISO-4217 3-letter code', 'INR'],
       ]
     );
     const nvRes = validateAndMatchBulkFixRows('nulls', parseCsvText(nvCsv), sampleValidation);
     expect(nvRes.valid).toBe(true);
-    expect(nvRes.updates).toEqual([{ id: 'nv-2', correctedValue: 'GBP' }]);
+    expect(nvRes.updates).toEqual([{ id: 'nv-2', correctedValue: 'INR' }]);
     expect(nvRes.errors.length).toBe(1);
     expect(nvRes.errors[0]).toContain('Row 2');
 

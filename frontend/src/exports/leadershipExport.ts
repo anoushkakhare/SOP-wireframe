@@ -1,3 +1,5 @@
+import { CURRENCY_SYMBOL } from '@shared/currency';
+import { formatAuditAction, resolveUserName } from '@shared/display';
 import {
   CommentThread,
   CycleAuditEntry,
@@ -191,7 +193,7 @@ export async function exportAdjustmentsTableExcel(
   const ws = makeSheet(XLSX, headers, rows, {
     5: '+#,##0;-#,##0;0',
     6: '+0.0%;-0.0%;0.0%',
-    7: '+#,##0;-#,##0;0',
+    7: `+${CURRENCY_SYMBOL}#,##,##0;-${CURRENCY_SYMBOL}#,##,##0;${CURRENCY_SYMBOL}0`,
     9: '#,##0',
   });
   XLSX.utils.book_append_sheet(wb, ws, 'Adjustments');
@@ -221,9 +223,10 @@ async function generatePackExcel(input: CycleReviewPackInput): Promise<string> {
       k.pctChange !== undefined && k.pctChange !== null ? k.pctChange / 100 : null,
     ];
   });
+  const kpiNumFmt = input.measure === 'value' ? `${CURRENCY_SYMBOL}#,##,##0` : '#,##0';
   XLSX.utils.book_append_sheet(
     wb,
-    makeSheet(XLSX, kpiHeaders, kpiRows, { 1: '#,##0', 3: '#,##0', 4: '+0.0%;-0.0%;0.0%' }),
+    makeSheet(XLSX, kpiHeaders, kpiRows, { 1: kpiNumFmt, 3: kpiNumFmt, 4: '+0.0%;-0.0%;0.0%' }),
     'KPIs'
   );
 
@@ -257,7 +260,7 @@ async function generatePackExcel(input: CycleReviewPackInput): Promise<string> {
     makeSheet(XLSX, adjHeaders, adjRows, {
       5: '+#,##0;-#,##0;0',
       6: '+0.0%;-0.0%;0.0%',
-      7: '+#,##0;-#,##0;0',
+      7: `+${CURRENCY_SYMBOL}#,##,##0;-${CURRENCY_SYMBOL}#,##,##0;${CURRENCY_SYMBOL}0`,
       9: '#,##0',
     }),
     'Adjustments'
@@ -281,7 +284,7 @@ async function generatePackExcel(input: CycleReviewPackInput): Promise<string> {
     t.createdByName || t.createdById,
     t.comments.length,
     t.comments
-      .map((c) => `[${c.authorName || c.authorId} ${formatDateShort(c.createdAt)}]: ${c.text}`)
+      .map((c) => `[${resolveUserName(c.authorId, c.authorName)} ${formatDateShort(c.createdAt)}]: ${c.text}`)
       .join(' | '),
   ]);
   XLSX.utils.book_append_sheet(wb, makeSheet(XLSX, cmtHeaders, cmtRows, { 5: '#,##0' }), 'Comments');
@@ -293,7 +296,7 @@ async function generatePackExcel(input: CycleReviewPackInput): Promise<string> {
     o.checkId,
     o.systemResult,
     o.reason,
-    o.byUserId,
+    resolveUserName(o.byUserId),
     formatDateDisplay(o.at),
   ]);
   XLSX.utils.book_append_sheet(wb, makeSheet(XLSX, ovHeaders, ovRows), 'Readiness Overrides');
@@ -302,8 +305,8 @@ async function generatePackExcel(input: CycleReviewPackInput): Promise<string> {
   const auditHeaders = ['Timestamp', 'User', 'Action', 'Note'];
   const auditRows = (input.cycle?.auditLog || []).map((e) => [
     formatDateDisplay(e.ts),
-    e.userId,
-    e.action,
+    resolveUserName(e.userId),
+    formatAuditAction(e.action),
     e.note || '',
   ]);
   XLSX.utils.book_append_sheet(wb, makeSheet(XLSX, auditHeaders, auditRows), 'Audit Log');
@@ -518,7 +521,7 @@ async function generatePackPdf(
       t.assigneeName || t.assigneeId,
       t.status,
       t.comments
-        .map((c) => `${c.authorName || c.authorId}: ${c.text}`)
+        .map((c) => `${resolveUserName(c.authorId, c.authorName)}: ${c.text}`)
         .join(' | '),
     ])
   );
@@ -529,7 +532,7 @@ async function generatePackPdf(
     `Readiness Overrides (${overrides.length})`,
     [38, 60, 78, 40, contentW - 216],
     ['Check ID', 'System Result', 'Reason', 'Overridden By', 'When'],
-    overrides.map((o) => [o.checkId, o.systemResult, o.reason, o.byUserId, formatDateDisplay(o.at)])
+    overrides.map((o) => [o.checkId, o.systemResult, o.reason, resolveUserName(o.byUserId), formatDateDisplay(o.at)])
   );
 
   const auditEntries: CycleAuditEntry[] = [...(input.cycle?.auditLog || [])].reverse();
@@ -537,7 +540,7 @@ async function generatePackPdf(
     `Cycle Audit Log (${auditEntries.length})`,
     [42, 42, 42, contentW - 126],
     ['Timestamp', 'User', 'Action', 'Note'],
-    auditEntries.map((e) => [formatDateDisplay(e.ts), e.userId, e.action, e.note || '—'])
+    auditEntries.map((e) => [formatDateDisplay(e.ts), resolveUserName(e.userId), formatAuditAction(e.action), e.note || '—'])
   );
 
   const totalPages = doc.getNumberOfPages();
@@ -731,7 +734,7 @@ async function generatePackPptx(
       t.adjustmentId || 'Cycle',
       t.assigneeName || t.assigneeId,
       t.status,
-      t.comments.map((c) => `${c.authorName || c.authorId}: ${c.text}`).join(' | '),
+      t.comments.map((c) => `${resolveUserName(c.authorId, c.authorName)}: ${c.text}`).join(' | '),
     ]),
     [1.6, 2.0, 1.1, 7.4]
   );
@@ -739,14 +742,14 @@ async function generatePackPptx(
   addTableSlide(
     `Readiness Overrides (${overrides.length})`,
     ['Check ID', 'System Result', 'Reason', 'Overridden By', 'When'],
-    overrides.map((o) => [o.checkId, o.systemResult, o.reason, o.byUserId, formatDateDisplay(o.at)]),
+    overrides.map((o) => [o.checkId, o.systemResult, o.reason, resolveUserName(o.byUserId), formatDateDisplay(o.at)]),
     [1.8, 2.7, 3.8, 1.8, 2.0]
   );
 
   addTableSlide(
     `Cycle Audit Log (${auditEntries.length})`,
     ['Timestamp', 'User', 'Action', 'Note'],
-    auditEntries.map((e) => [formatDateDisplay(e.ts), e.userId, e.action, e.note || '—']),
+    auditEntries.map((e) => [formatDateDisplay(e.ts), resolveUserName(e.userId), formatAuditAction(e.action), e.note || '—']),
     [2.3, 2.1, 1.8, 5.9]
   );
 

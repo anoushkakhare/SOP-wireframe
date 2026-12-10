@@ -1,3 +1,4 @@
+import { CURRENCY_SYMBOL } from '@shared/currency';
 import { PlanningTableRow, ProductLevelNum, TableResponse, Uom } from '../types';
 import { DraftCellEdit, makeDraftKey, TableMode } from '../store/tableStore';
 import { CompareState } from '../store/viewStore';
@@ -88,8 +89,11 @@ function computeCellForNormalOrDelta(
 ): TableExportCell {
   const upc = row.unitsPerCase || 12;
   const prc = row.price || 100;
-  const numFmt = '#,##0';
-  const signedFmt = '+#,##0;-#,##0;0';
+  const numFmt = measure === 'value' ? `${CURRENCY_SYMBOL}#,##,##0` : '#,##0';
+  const signedFmt =
+    measure === 'value'
+      ? `+${CURRENCY_SYMBOL}#,##,##0;-${CURRENCY_SYMBOL}#,##,##0;${CURRENCY_SYMBOL}0`
+      : '+#,##0;-#,##0;0';
   const pctFmt = '+0.0%;-0.0%;0.0%';
 
   if (def.id === 'opportunity' || def.id === 'selected' || def.id === 'risk') {
@@ -235,11 +239,16 @@ export function buildTableExportSheetModel(input: TableExportInput): TableExport
             const valA = row.definitions[defKey][m] ?? 0;
             const valB = row.definitionsB?.[defKey]?.[m] ?? 0;
             const delta = valA - valB;
-            const fmt = def.id === 'opportunity' || def.id === 'risk' ? '+#,##0;-#,##0;0' : '#,##0';
+            const numFmt = measure === 'value' ? `${CURRENCY_SYMBOL}#,##,##0` : '#,##0';
+            const signedFmt =
+              measure === 'value'
+                ? `+${CURRENCY_SYMBOL}#,##,##0;-${CURRENCY_SYMBOL}#,##,##0;${CURRENCY_SYMBOL}0`
+                : '+#,##0;-#,##0;0';
+            const fmt = def.id === 'opportunity' || def.id === 'risk' ? signedFmt : numFmt;
             line.push(
               { v: valA, t: 'n', z: fmt },
               { v: valB, t: 'n', z: fmt },
-              { v: delta, t: 'n', z: '+#,##0;-#,##0;0' }
+              { v: delta, t: 'n', z: signedFmt }
             );
           } else {
             const cellA = computeCellForNormalOrDelta(row, def, m, isPast, measure, 'view', undefined, 0);

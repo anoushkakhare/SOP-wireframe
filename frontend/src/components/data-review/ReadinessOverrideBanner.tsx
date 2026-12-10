@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Square } from 'lucide-react';
 import { ReadinessOverrideCheckId } from '@shared/readiness';
+import { resolveUserName } from '@shared/display';
 import { useAuthStore } from '../../store/authStore';
 import { useDataReviewMutations, useDataReviewReadiness } from '../../hooks/useDataReview';
 import { labels } from '../../constants/labels';
@@ -63,7 +64,7 @@ export const ReadinessOverrideBanner: React.FC<ReadinessOverrideBannerProps> = (
         <div className="text-xs text-amber-900">
           <span className="font-bold">{l.manualReviewPrefix}</span>{' '}
           {isOverridden && override
-            ? `${l.bannerOverridden(override.byUserId, formatShort(override.at), override.reason)} (System: ${systemResult})`
+            ? `${l.bannerOverridden(resolveUserName(override.byUserId), formatShort(override.at), override.reason)} (System: ${systemResult})`
             : hasIssues
               ? l.bannerPending(issueLabel)
               : l.bannerPassed}

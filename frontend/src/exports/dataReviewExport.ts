@@ -1,3 +1,4 @@
+import { formatAuditAction, resolveUserName } from '@shared/display';
 import {
   CycleAuditEntry,
   DataReviewFeed,
@@ -387,7 +388,7 @@ export async function exportReadinessReportPdf(
   drawTableHeader(chkCols, ['Check Item', 'Type', 'System Result / Details', 'Status', 'Override (Reason, Who, When)']);
   for (const item of readiness.checklist) {
     const overrideText = item.override
-      ? `${item.override.reason} — ${item.override.byUserId} (${formatIsoDisplay(item.override.at)})`
+      ? `${item.override.reason} — ${resolveUserName(item.override.byUserId)} (${formatIsoDisplay(item.override.at)})`
       : '—';
     const detailLines = doc.splitTextToSize(item.details || '—', chkCols[2] - 4);
     const ovLines = doc.splitTextToSize(overrideText, chkCols[4] - 4);
@@ -425,7 +426,7 @@ export async function exportReadinessReportPdf(
     y += 5;
     for (const item of activeOverrides) {
       const ov = item.override!;
-      const line = `• ${item.label}: "${ov.reason}" — by ${ov.byUserId} on ${formatIsoDisplay(ov.at)}`;
+      const line = `• ${item.label}: "${ov.reason}" — by ${resolveUserName(ov.byUserId)} on ${formatIsoDisplay(ov.at)}`;
       const wrapped = doc.splitTextToSize(line, contentW);
       ensureSpace(wrapped.length * 4.5 + 2);
       doc.setFont('helvetica', 'normal');
@@ -467,9 +468,9 @@ export async function exportReadinessReportPdf(
       let x = margin + 2;
       doc.text(formatIsoDisplay(entry.ts), x, y + 4.5);
       x += auditCols[0];
-      doc.text(entry.userId, x, y + 4.5);
+      doc.text(resolveUserName(entry.userId), x, y + 4.5);
       x += auditCols[1];
-      doc.text(entry.action, x, y + 4.5);
+      doc.text(formatAuditAction(entry.action), x, y + 4.5);
       x += auditCols[2];
       doc.text(noteLines, x, y + 4.5);
       y += rowH;

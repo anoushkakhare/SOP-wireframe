@@ -1,3 +1,5 @@
+import { CURRENCY_SYMBOL } from '@shared/currency';
+
 /**
  * Formats a numeric value into a concise human-readable string (e.g. 1.82M, +42K, -96K, +2.8%)
  */
@@ -19,12 +21,12 @@ export function formatCompactNumber(
 
   if (value === 0 || isNaN(value)) {
     if (format === 'percent') return '0.0%';
-    if (isCurrency) return '₹0';
+    if (isCurrency) return `${CURRENCY_SYMBOL}0`;
     return '0';
   }
 
   const sign = value > 0 ? (withSign && !isNeutral ? '+' : '') : '-';
-  const sym = isCurrency ? '₹' : '';
+  const sym = isCurrency ? CURRENCY_SYMBOL : '';
   const abs = Math.abs(value);
 
   if (format === 'percent') {

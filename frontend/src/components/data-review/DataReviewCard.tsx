@@ -26,6 +26,7 @@ import {
   TransactionDataRow,
   DockedTableData,
 } from './DockedDataTable';
+import { CURRENCY_SYMBOL } from '@shared/currency';
 import { metaService } from '../../services/metaService';
 import { useDataReviewTransactions } from '../../hooks/useDataReview';
 import { LEVELS, LEVEL_MAP } from '../../constants/hierarchy';
@@ -439,7 +440,7 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
       const gLabel =
         txGroupBy === 'sop' ? 'S&OP group' : txGroupBy === 'brand' ? 'Brand' : txGroupBy === 'units' ? 'Units' : 'Category';
       const mLabel =
-        txMeasure === 'cases' ? 'Cases' : txMeasure === 'units' ? 'Units' : 'Value';
+        txMeasure === 'cases' ? 'Cases' : txMeasure === 'units' ? 'Units' : `Value (${CURRENCY_SYMBOL})`;
       const cLabel = txChartType === 'bar' ? 'Stacked Bar' : 'Trend Line';
       return `Transactional review — ${cLabel} by ${gLabel} (${mLabel})`;
     }
@@ -848,7 +849,7 @@ export const DataReviewCard: React.FC<DataReviewCardProps> = ({
                   >
                     <option value="cases">Cases</option>
                     <option value="units">Units</option>
-                    <option value="value">Value ($)</option>
+                    <option value="value">Value ({CURRENCY_SYMBOL})</option>
                   </select>
                 </div>
 

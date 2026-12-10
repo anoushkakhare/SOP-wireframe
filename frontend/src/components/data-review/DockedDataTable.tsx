@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronDown, ChevronUp, Search, Table, AlertTriangle, AlertCircle } from 'lucide-react';
+import { CURRENCY_SYMBOL, formatCurrency } from '@shared/currency';
 import { formatCompactNumber } from '../../utils/formatters';
 
 export interface MasterDataRow {
@@ -188,7 +189,13 @@ export const DockedDataTable: React.FC<DockedDataTableProps> = ({
                   <th className="py-1.5 px-3">Period</th>
                   <th className="py-1.5 px-3">Group</th>
                   <th className="py-1.5 px-3 text-right">
-                    Value {data.measure ? `(${data.measure})` : ''}
+                    {data.measure === 'value'
+                      ? `Value (${CURRENCY_SYMBOL})`
+                      : data.measure === 'cases'
+                      ? 'Cases'
+                      : data.measure === 'units'
+                      ? 'Units'
+                      : 'Value'}
                   </th>
                   <th className="py-1.5 px-3 text-right">Row Count</th>
                 </tr>
@@ -229,7 +236,9 @@ export const DockedDataTable: React.FC<DockedDataTableProps> = ({
                         )}
                       </td>
                       <td className="py-1.5 px-3 text-right font-mono tabular-nums text-text-primary font-semibold">
-                        {row.value.toLocaleString()}
+                        {data.measure === 'value'
+                          ? formatCurrency(row.value)
+                          : row.value.toLocaleString('en-IN')}
                       </td>
                       <td className="py-1.5 px-3 text-right font-mono tabular-nums text-text-secondary">
                         {row.rowCount.toLocaleString()}

@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { resolveUserName } from '@shared/display';
 import { Drawer } from '../layout/Drawer';
 import { ConfirmDialog } from '../layout/ConfirmDialog';
 import { SingleFilterSelect } from '../filters/FilterSelect';
@@ -101,11 +102,11 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
 
       if (!q) return true;
       const adjName = t.adjustmentId ? (adjustmentNameById.get(t.adjustmentId) || t.adjustmentId).toLowerCase() : '';
-      const assignee = (t.assigneeName || t.assigneeId).toLowerCase();
+      const assignee = resolveUserName(t.assigneeId, t.assigneeName).toLowerCase();
       const commentHit = t.comments.some(
         (c) =>
           c.text.toLowerCase().includes(q) ||
-          (c.authorName || c.authorId).toLowerCase().includes(q)
+          resolveUserName(c.authorId, c.authorName).toLowerCase().includes(q)
       );
       return adjName.includes(q) || assignee.includes(q) || commentHit;
     });
@@ -322,7 +323,7 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="font-semibold text-text-primary truncate">
-                                  {c.authorName || c.authorId}
+                                  {resolveUserName(c.authorId, c.authorName)}
                                 </span>
                                 <span className="text-[10px] text-text-muted shrink-0">
                                   {formatRelativeTime(c.createdAt)}

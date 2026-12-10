@@ -12,6 +12,7 @@ import {
   Unlock,
   FileDown,
 } from 'lucide-react';
+import { resolveUserName } from '@shared/display';
 import { DataReviewReadinessResponse, ReadinessOverrideCheckId } from '../../types';
 import { useAuthStore } from '../../store/authStore';
 import { useDataReviewMutations } from '../../hooks/useDataReview';
@@ -255,7 +256,7 @@ export const SignoffCard: React.FC<SignoffCardProps> = ({
               const canToggleOverride =
                 !isManual && isPlanner && !isSignedOff && (!isChecked || isOverridden);
               const overrideTooltip = override
-                ? `${override.byUserId} • ${formatSignoffDate(override.at)}\n${override.reason}`
+                ? `${resolveUserName(override.byUserId)} • ${formatSignoffDate(override.at)}\n${override.reason}`
                 : undefined;
 
               return (

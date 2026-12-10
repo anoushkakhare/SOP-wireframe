@@ -19,6 +19,7 @@ import { MappingGapRow, NullValueRow } from '../../types';
 import { BulkFixMenu } from './BulkFixMenu';
 import { ValidationExportMenu } from './ValidationExportMenu';
 import { ValidationTabKey } from '../../utils/bulkFixFile';
+import { formatCurrency } from '@shared/currency';
 import { ReadinessOverrideBanner } from './ReadinessOverrideBanner';
 import { labels } from '../../constants/labels';
 
@@ -357,7 +358,7 @@ export const DataValidationCard: React.FC<DataValidationCardProps> = ({
                           {row.period}
                         </td>
                         <td className="py-2.5 px-3 text-right font-medium text-gray-900 whitespace-nowrap">
-                          £{row.value.toLocaleString()}
+                          {formatCurrency(row.value)}
                         </td>
                         <td className="py-2.5 px-3 text-gray-600 max-w-[220px] truncate" title={row.suggestedMaster}>
                           <span className="inline-block px-1.5 py-0.5 rounded bg-gray-100 text-gray-800 text-[11px]">

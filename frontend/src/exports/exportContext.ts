@@ -2,6 +2,7 @@ import { HierarchyNode, ProductLevelNum, TimeGrain, Uom } from '../types';
 import { CompareState } from '../store/viewStore';
 import { LEVEL_MAP } from '../constants/hierarchy';
 import { labels } from '../constants/labels';
+import { CURRENCY_SYMBOL } from '@shared/currency';
 import { formatAppliedRange } from '../utils/dateRange';
 
 export interface ExportContextBlock {
@@ -46,7 +47,7 @@ const GRAIN_LABELS: Partial<Record<TimeGrain, string>> = {
 const MEASURE_LABELS: Partial<Record<Uom, string>> = {
   units: 'Units',
   cases: 'Cases',
-  value: 'Value',
+  value: `Value (${CURRENCY_SYMBOL})`,
   volume: 'Volume',
   revenue: 'Revenue',
 };

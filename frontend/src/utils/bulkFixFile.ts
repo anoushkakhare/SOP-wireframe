@@ -367,7 +367,7 @@ function validateNullReplacementValue(corrected: string, expected: string): stri
     expLower.includes('integer') ||
     expLower.includes('number')
   ) {
-    const cleaned = corrected.replace(/[£$,\s]/g, '');
+    const cleaned = corrected.replace(/[₹£$,\s]/g, '');
     const num = Number(cleaned);
     if (!cleaned || Number.isNaN(num)) {
       return `expected numeric value for "${expected}"`;

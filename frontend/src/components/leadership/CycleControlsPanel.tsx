@@ -12,6 +12,7 @@ import {
   Unlock,
   XCircle,
 } from 'lucide-react';
+import { formatAuditAction, resolveUserName } from '@shared/display';
 import { useCycle } from '../../hooks/useCycle';
 import { useDataReviewReadiness } from '../../hooks/useDataReview';
 import { useUiStore } from '../../store/uiStore';
@@ -310,15 +311,15 @@ export const CycleControlsPanel: React.FC = () => {
                       className="p-2 rounded border border-border bg-bg-page/60 text-xs space-y-0.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-text-primary capitalize">
-                          {entry.action}
+                        <span className="font-semibold text-text-primary">
+                          {formatAuditAction(entry.action)}
                         </span>
                         <span className="text-[11px] text-text-secondary tabular-nums">
                           {formatTs(entry.ts)}
                         </span>
                       </div>
                       <div className="text-[11px] text-text-secondary">
-                        {l.auditWho}: {entry.userId}
+                        {l.auditWho}: {resolveUserName(entry.userId)}
                       </div>
                       {entry.note && (
                         <div className="text-[11px] text-text-primary italic">
@@ -405,7 +406,7 @@ export const CycleControlsPanel: React.FC = () => {
                     {ol.checkNames[ov.checkId] || ov.checkId}
                   </span>
                   <span className="text-[11px] text-text-secondary">
-                    {ov.byUserId} · {formatTs(ov.at)}
+                    {resolveUserName(ov.byUserId)} · {formatTs(ov.at)}
                   </span>
                 </div>
                 <p className="text-text-secondary">{ov.reason}</p>

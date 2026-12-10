@@ -1,3 +1,4 @@
+import { CURRENCY_SYMBOL } from '@shared/currency';
 import { PlanningTableRow } from '../types';
 import { ROW_DEFS } from '../constants/tableRows';
 
@@ -83,10 +84,10 @@ export function formatExactNumber(
 ): string | undefined {
   if (value === null || value === undefined || isNaN(value)) return undefined;
   const { isNeutral = false, withSign = !isNeutral, measure } = options;
-  const sym = measure === 'value' ? '₹' : '';
+  const sym = measure === 'value' ? CURRENCY_SYMBOL : '';
   if (value === 0) return `${sym}0`;
   const sign = value > 0 ? (withSign && !isNeutral ? '+' : '') : '-';
-  const formatted = Math.abs(value).toLocaleString(undefined, { maximumFractionDigits: 6 });
+  const formatted = Math.abs(value).toLocaleString('en-IN', { maximumFractionDigits: 6 });
   return `${sign}${sym}${formatted}`;
 }
 
