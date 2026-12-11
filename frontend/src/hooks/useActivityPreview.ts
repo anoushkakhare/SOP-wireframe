@@ -9,7 +9,7 @@ import { useViewStore } from '../store/viewStore';
 import { useActivities } from './useActivities';
 
 export function useActivityPreview(baseTableData?: TableResponse) {
-  const { activityMode, activityDraft, productLevel, measure } = useViewStore();
+  const { activityMode, activityDraft, productLevel, measure, timeGrain } = useViewStore();
   const { previewActivity, isPreviewing } = useActivities();
 
   const [previewData, setPreviewData] = useState<ActivityPreviewResponse | null>(null);
@@ -35,6 +35,7 @@ export function useActivityPreview(baseTableData?: TableResponse) {
           uplift: activityDraft.uplift,
           overrides: activityDraft.overrides,
           measure,
+          timeGrain,
         });
         setPreviewData(res);
       } catch (err: any) {
@@ -52,18 +53,87 @@ export function useActivityPreview(baseTableData?: TableResponse) {
     activityDraft?.uplift,
     activityDraft?.overrides,
     measure,
+    timeGrain,
     previewActivity,
   ]);
 
   const activityTableData: TableResponse | undefined = useMemo(() => {
     if (!isEditActivity || !previewData) return undefined;
-    const groups = previewData.rollupsByLevel?.[productLevel] || [];
+    const hasErrors = Boolean(previewData.errors?.length);
+    const groups = hasErrors ? [] : (previewData.rollupsByLevel?.[productLevel] || []);
     const period =
       baseTableData?.period?.length
         ? baseTableData.period
         : Object.keys(previewData.delta?.byPeriod || {});
 
     const levelStr: ProductLevel = productLevel >= 4 ? 'product' : 'brand';
+
+    // In demo mode (or when previewData has no rollups without errors), derive scoped rows
+    // from baseTableData and apply the draft uplift/overrides so the table stays populated.
+    if (!hasErrors && groups.length === 0 && baseTableData) {
+      const baseRows = baseTableData.rows || [];
+      const rowCount = Math.max(1, baseRows.length);
+      const uplift = activityDraft?.uplift;
+      const overrides = activityDraft?.overrides || [];
+
+      const rows: PlanningTableRow[] = baseRows.map((row) => {
+        const actualFcst: Record<string, number> = {};
+        const diffFcst: Record<string, number> = {};
+        const selectedLine: Record<string, number> = {};
+        const upliftLine: Record<string, number> = {};
+
+        for (const m of period) {
+          const baseVal = row.definitions?.actualFcst?.[m] ?? row.lines?.selected?.[m] ?? 0;
+          const ov = overrides.find(
+            (o) => o.level === productLevel && o.nodeId === row.id && o.period === m
+          );
+          let delta = 0;
+          if (ov) {
+            delta = ov.value;
+          } else {
+            const rawUplift = uplift?.byPeriod?.[m];
+            if (rawUplift) {
+              delta =
+                uplift?.mode === 'pct'
+                  ? baseVal * (rawUplift / 100)
+                  : rawUplift / rowCount;
+            }
+          }
+          actualFcst[m] = baseVal + delta;
+          diffFcst[m] = delta;
+          selectedLine[m] = baseVal + delta;
+          upliftLine[m] = delta;
+        }
+
+        return {
+          ...row,
+          definitions: {
+            ...row.definitions,
+            actualFcst,
+          },
+          diffs: {
+            ...row.diffs,
+            actualFcst: diffFcst,
+          },
+          ...(row.lines
+            ? {
+                lines: {
+                  ...row.lines,
+                  selected: selectedLine,
+                  activityUplift: upliftLine,
+                },
+              }
+            : {}),
+        };
+      });
+
+      return {
+        ...baseTableData,
+        period,
+        rows,
+      };
+    }
+
     const rows: PlanningTableRow[] = groups.map((g: any) => {
       const sample = g.items?.[0] || {};
       const actualFcst: Record<string, number> = {};
@@ -123,7 +193,15 @@ export function useActivityPreview(baseTableData?: TableResponse) {
       rows,
       rowLabels: baseTableData?.rowLabels,
     };
-  }, [isEditActivity, previewData, productLevel, baseTableData, activityDraft?.scope?.apgs]);
+  }, [
+    isEditActivity,
+    previewData,
+    productLevel,
+    baseTableData,
+    activityDraft?.scope?.apgs,
+    activityDraft?.uplift,
+    activityDraft?.overrides,
+  ]);
 
   // Mark overridden cells (${nodeId}:${period}) for PlanningTable
   const overriddenCells: Set<string> = useMemo(() => {

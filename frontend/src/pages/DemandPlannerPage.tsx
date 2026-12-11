@@ -305,14 +305,15 @@ export const DemandPlannerPage: React.FC = () => {
       scope.length > 0
         ? scope
         : hierarchyNodes.filter((n) => n.level === productLevel).map((n) => n.id);
+    const { start, end } = formatAppliedRange(appliedFilters.startDate, appliedFilters.endDate, timeGrain);
     confirmActivityScope(
       {
         productLevel,
         nodeIds,
         apgs: apg,
         monthRange: {
-          from: appliedFilters.startDate,
-          to: appliedFilters.endDate,
+          from: start,
+          to: end,
         },
       },
       productLevel

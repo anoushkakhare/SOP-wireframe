@@ -696,6 +696,7 @@ export interface ActivityPreviewRequest {
   overrides?: ActivityOverride[];
   measure?: Measure | string;
   planningCycle?: string;
+  timeGrain?: string;
 }
 
 export interface ActivityPreviewResponse {

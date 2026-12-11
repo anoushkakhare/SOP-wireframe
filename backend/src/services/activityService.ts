@@ -471,7 +471,7 @@ export class ActivityService {
         scope: scopeStr,
         apg: apgStr,
         level: lvl,
-        timeGrain: 'month',
+        timeGrain: req.timeGrain || 'month',
         measure,
         from: fromParsed.label,
         to: toParsed.label,
