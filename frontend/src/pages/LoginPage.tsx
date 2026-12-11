@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Role } from '../types';
 import { UserCheck, Shield, ArrowRight } from 'lucide-react';
@@ -11,15 +11,11 @@ import { roleHomeRoute, clearSavedRedirectState } from '../constants/routes';
  * Uses design-system tokens: primary-700 brand, white surface, indigo button.
  */
 export const LoginPage: React.FC = () => {
-  const { isAuthenticated, user, login, isLoading, error } = useAuth();
+  const { login, isLoading, error } = useAuth();
   const navigate = useNavigate();
 
   const [selectedRole, setSelectedRole] = React.useState<Role>('demand_planner');
   const { auth: l } = labels;
-
-  if (isAuthenticated && user) {
-    return <Navigate to={roleHomeRoute(user.role)} replace />;
-  }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

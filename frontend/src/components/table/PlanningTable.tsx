@@ -25,6 +25,7 @@ interface PlanningTableProps {
   onCellRevert?: (row: PlanningTableRow, defType: 'opportunity' | 'actualFcst' | 'risk', month: string) => void;
   isLoading?: boolean;
   isFullscreen?: boolean;
+  readOnly?: boolean;
   scale?: TableScale;
 }
 
@@ -81,8 +82,10 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
   onCellRevert,
   isLoading = false,
   isFullscreen = false,
+  readOnly = false,
   scale,
 }) => {
+  const effectiveMode: TableMode = readOnly ? 'view' : mode;
   const { measure, timeGrain, compare } = useViewStore();
   const {
     hiddenRows,
@@ -295,7 +298,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
               const hasEdit = deltaBase !== undefined && deltaBase !== 0;
               const currentVal = deltaBase !== undefined ? baseVal + toMeasure(deltaBase, upc, prc) : baseVal;
               const diffVal = hasEdit ? toMeasure(deltaBase, upc, prc) : (row.diffs?.[defKey]?.[m] ?? 0);
-              if (mode === 'delta') {
+              if (effectiveMode === 'delta') {
                 text = formatScaledNumber(diffVal, effectiveScale, { withSign: true });
               } else {
                 font = def.id === 'selected' ? '500 12px Inter, system-ui, sans-serif' : '600 12px Inter, system-ui, sans-serif';
@@ -303,7 +306,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
                   isNeutral: def.id !== 'risk',
                   withSign: def.id === 'risk' || def.id === 'opportunity',
                 });
-                if (mode === 'edit') extra = 8;
+                if (effectiveMode === 'edit') extra = 8;
               }
             }
           } else if (def.forecastOnly) {
@@ -354,7 +357,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
 
       return Math.min(PERIOD_AUTOFIT_MAX, Math.max(PERIOD_AUTOFIT_MIN, Math.ceil(maxTextW + 20)));
     },
-    [rows, visibleRowDefs, currentMonthIndex, draftEdits, effectiveScale, mode, isComparing, toMeasure]
+    [rows, visibleRowDefs, currentMonthIndex, draftEdits, effectiveScale, effectiveMode, isComparing, toMeasure]
   );
 
   const isCompactDefaults = period.length > 12;
@@ -599,7 +602,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
       const currentVal = deltaBase !== undefined ? baseVal + toMeasure(deltaBase, upc, prc) : baseVal;
       const diffVal = (deltaBase !== undefined && deltaBase !== 0) ? toMeasure(deltaBase, upc, prc) : (row.diffs?.[defKey]?.[m] ?? 0);
 
-      if (mode === 'delta') {
+      if (effectiveMode === 'delta') {
         return (
           <td key={m} style={wStyle} className={`${cellPy} px-1.5 text-center whitespace-nowrap ${boundaryCls} ${topBorderCls}`}>
             <DeltaCell delta={diffVal} measure={measure} scale={effectiveScale} />
@@ -622,7 +625,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
             ? diffVal > 0
               ? 'bg-[#F0FAF5]'
               : 'bg-[#FDF3F2]'
-            : mode === 'edit'
+            : effectiveMode === 'edit'
               ? 'bg-surface border-primary-300'
               : ''
             }`}
@@ -630,7 +633,7 @@ export const PlanningTable: React.FC<PlanningTableProps> = ({
           <EditableCell
             value={currentVal}
             originalValue={baseVal}
-            isEditable={mode === 'edit'}
+            isEditable={effectiveMode === 'edit'}
             rowType={def.id === 'selected' ? 'forecast' : def.id}
             measure={measure}
             scale={effectiveScale}

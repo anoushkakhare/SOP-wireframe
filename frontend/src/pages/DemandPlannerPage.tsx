@@ -179,11 +179,6 @@ export const DemandPlannerPage: React.FC = () => {
     if (!prev && fullscreenChartId) {
       prevScrollYRef.current = window.scrollY;
       setTableVisible(true);
-      if (canEditTable) {
-        setMode('edit');
-      } else if (mode === 'edit') {
-        setMode('view');
-      }
       requestAnimationFrame(() => {
         const sectionEl = chartsSectionRef.current;
         if (!sectionEl) return;
@@ -192,11 +187,6 @@ export const DemandPlannerPage: React.FC = () => {
         window.scrollTo({ top: targetY, behavior: 'smooth' });
       });
     } else if (prev && fullscreenChartId && !prevTableVisible && tableVisible) {
-      if (canEditTable) {
-        setMode('edit');
-      } else if (mode === 'edit') {
-        setMode('view');
-      }
       requestAnimationFrame(() => {
         document.querySelector('[data-fullscreen-table]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
@@ -652,6 +642,7 @@ export const DemandPlannerPage: React.FC = () => {
                 isLoading={isTableLoading}
                 isReviewMode={isReviewMode}
                 isFullscreen={true}
+                readOnly={Boolean(fullscreenChartId)}
                 onClose={handleRequestHideTable}
               />
             ) : undefined;

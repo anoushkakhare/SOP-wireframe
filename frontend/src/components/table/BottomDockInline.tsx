@@ -25,6 +25,7 @@ interface BottomDockInlineProps {
   isLoading?: boolean;
   isReviewMode?: boolean;
   isFullscreen?: boolean;
+  readOnly?: boolean;
   onClose?: () => void;
 }
 
@@ -35,6 +36,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
   isLoading = false,
   isReviewMode = false,
   isFullscreen = false,
+  readOnly = false,
   onClose,
 }) => {
   const {
@@ -69,6 +71,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
 
   const { setDiscardConfirmModalOpen, addToast } = useUiStore();
   const hasDraft = Object.keys(draftEdits).length > 0;
+  const effectiveMode = readOnly ? 'view' : mode;
 
   React.useEffect(() => {
     if (mode === 'edit' && !canEdit) setMode('view');
@@ -115,10 +118,10 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
       {/* Control bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-primary-50 border-b border-border shrink-0">
         <div className="flex-1 mr-4">
-          <ModeHint mode={mode} isDesegregated={isDesegregated} scale={tableScale} measure={measure} />
+          <ModeHint mode={effectiveMode} isDesegregated={isDesegregated} scale={tableScale} measure={measure} readOnly={readOnly} />
         </div>
         <div className="shrink-0 flex items-center gap-3">
-          {hasDraft && (
+          {!readOnly && hasDraft && (
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300 shadow-sm animate-in fade-in">
               Previewing unsaved edits
             </span>
@@ -126,15 +129,17 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
           <TableRowsMenu rowLabels={tableData?.rowLabels} />
           <TableViewMenu />
           <TableExportButton tableData={tableData} />
-          <TableFloatingButtons
-            mode={mode}
-            onToggleEdit={handleToggleEdit}
-            onToggleDelta={handleToggleDelta}
-            onCloseOrSave={handleCloseOrSave}
-            onHideTable={handleHideTable}
-            canEdit={canEdit}
-            disabledTooltip={disabledReason}
-          />
+          {!readOnly && (
+            <TableFloatingButtons
+              mode={mode}
+              onToggleEdit={handleToggleEdit}
+              onToggleDelta={handleToggleDelta}
+              onCloseOrSave={handleCloseOrSave}
+              onHideTable={handleHideTable}
+              canEdit={canEdit}
+              disabledTooltip={disabledReason}
+            />
+          )}
         </div>
       </div>
 
@@ -147,7 +152,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
           level={level}
           productLevelNum={productLevelNum}
           rowLabels={tableData?.rowLabels}
-          mode={mode}
+          mode={effectiveMode}
           draftEdits={draftEdits}
           onCellEdit={(row, defType, month, deltaBase) => {
             const fu = row.forecastUnit || row.product || row.forecastGroup || row.brand || row.id;
@@ -179,6 +184,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
           }}
           isLoading={isLoading}
           isFullscreen={isFullscreen}
+          readOnly={readOnly}
           scale={tableScale}
         />
       </div>
