@@ -15,6 +15,7 @@ export class TableService {
     activity?: string;
     scenarioId?: string;
     itemIds?: string[];
+    excludeCommitted?: boolean;
     userId?: string;
     edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
     filters?: any;

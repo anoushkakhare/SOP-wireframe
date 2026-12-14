@@ -840,6 +840,21 @@ export interface AdjustmentScopeSummary {
   text: string;
 }
 
+export interface ScenarioReviewItem {
+  id: string;
+  version: number;
+  kind: 'activity' | 'adjustment';
+  name: string;
+  driverId?: string;
+  driverLabel?: string;
+  scope: AdjustmentScopeSummary;
+  deltaUnits: number;
+  deltaPct: number;
+  deltaValue: number;
+  direction: 'up' | 'down' | 'neutral';
+  commentCount: number;
+}
+
 export interface LeadershipAdjustment {
   id: string;
   name: string;
@@ -854,6 +869,7 @@ export interface LeadershipAdjustment {
   direction: 'up' | 'down' | 'neutral';
   status: string;
   commentCount: number;
+  items?: ScenarioReviewItem[];
 }
 
 export interface LeadershipWaterfallResponse extends WaterfallResponse {

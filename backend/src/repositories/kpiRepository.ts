@@ -14,6 +14,7 @@ export class KpiRepository {
     to?: string;
     scenarioId?: string;
     itemIds?: string[];
+    excludeCommitted?: boolean;
     planningCycle?: string;
     compareTo?: string;
     activity?: string;
@@ -73,6 +74,7 @@ export class KpiRepository {
       userId: params.userId,
       scenarioId: params.scenarioId,
       itemIds: params.itemIds,
+      excludeCommitted: params.excludeCommitted,
     });
 
     let totalForecast = groups.reduce((s, g) => s + g.totalForecast, 0);

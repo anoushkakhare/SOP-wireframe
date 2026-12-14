@@ -9,10 +9,13 @@ export function useTableData() {
   const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { isDesegregated, desegregatedParent } = useTableStore();
-  const { activeScenario, isBaselineOnly, customMixIds } = useScenarioStore();
+  const { activeScenario, isBaselineOnly, customMixIds, reviewContext } = useScenarioStore();
   const isBaseline = isBaselineOnly || !activeScenario || activeScenario.status === 'committed';
-  const scenarioId = isBaseline ? 'baseline' : activeScenario.id;
-  const itemIds = isBaseline && customMixIds.length > 0 ? customMixIds.join(',') : undefined;
+  const scenarioId = reviewContext ? reviewContext.scenarioId : (isBaseline ? 'baseline' : activeScenario.id);
+  const itemIds = reviewContext
+    ? reviewContext.itemIds.join(',')
+    : (isBaseline && customMixIds.length > 0 ? customMixIds.join(',') : undefined);
+  const excludeCommitted = Boolean(reviewContext);
 
   const scopeStr = scope.join(',') || undefined;
   const apgStr = apg.join(',') || undefined;
@@ -33,12 +36,13 @@ export function useTableData() {
     activity: appliedFilters.activity,
     scenarioId,
     itemIds,
+    excludeCommitted,
     salesBasis,
     packView,
   };
 
   const query = useQuery({
-    queryKey: ['table', productLevel, scopeStr, apgStr, timeGrain, measure, from, to, isDesegregated, appliedFilters.planningCycle, compareTo, appliedFilters.activity, scenarioId, itemIds, salesBasis, packView],
+    queryKey: ['table', productLevel, scopeStr, apgStr, timeGrain, measure, from, to, isDesegregated, appliedFilters.planningCycle, compareTo, appliedFilters.activity, scenarioId, itemIds, excludeCommitted, salesBasis, packView],
     queryFn: () => {
       if (isDesegregated) {
         return tableService.desegregate(desegregatedParent || scopeStr, params);

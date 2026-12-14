@@ -102,11 +102,14 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
   } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { draftEdits, savedEdits } = useTableStore();
-  const { activeScenario, isBaselineOnly, customMixIds } = useScenarioStore();
+  const { activeScenario, isBaselineOnly, customMixIds, reviewContext } = useScenarioStore();
   const { activities } = useActivities();
   const isBaseline = isBaselineOnly || !activeScenario || activeScenario.status === 'committed';
-  const scenarioId = isBaseline ? 'baseline' : activeScenario.id;
-  const itemIds = isBaseline && customMixIds.length > 0 ? customMixIds.join(',') : undefined;
+  const scenarioId = reviewContext ? reviewContext.scenarioId : (isBaseline ? 'baseline' : activeScenario.id);
+  const itemIds = reviewContext
+    ? reviewContext.itemIds.join(',')
+    : (isBaseline && customMixIds.length > 0 ? customMixIds.join(',') : undefined);
+  const excludeCommitted = Boolean(reviewContext);
 
   const edits = Object.keys(draftEdits).length > 0 ? draftEdits : savedEdits;
 
@@ -135,6 +138,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     activity: appliedFilters.activity,
     scenarioId,
     itemIds,
+    excludeCommitted,
     salesBasis,
     packView,
   };
@@ -152,6 +156,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     appliedFilters.activity,
     scenarioId,
     itemIds,
+    excludeCommitted,
     salesBasis,
     packView,
   ];
@@ -188,6 +193,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     appliedFilters.activity,
     scenarioId,
     itemIds,
+    excludeCommitted,
     salesBasis,
     packView,
   ];

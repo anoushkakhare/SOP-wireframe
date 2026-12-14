@@ -59,6 +59,7 @@ export const DemandPlannerPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const reviewId = searchParams.get('review');
+  const reviewItemId = searchParams.get('item');
   const isReviewMode = Boolean(reviewId);
 
   React.useEffect(() => {
@@ -102,7 +103,7 @@ export const DemandPlannerPage: React.FC = () => {
   const [treemapDrillOn, setTreemapDrillOn] = React.useState(false);
 
   const { appliedFilters, applyFilters, resetAll, syncWithGrain } = useFilterStore();
-  const { activeScenario, isBaselineOnly, customMixIds } = useScenarioStore();
+  const { activeScenario, isBaselineOnly, customMixIds, reviewContext, setReviewContext } = useScenarioStore();
   const {
     setDesegregated,
     discardEdits,
@@ -194,13 +195,32 @@ export const DemandPlannerPage: React.FC = () => {
   });
 
   React.useEffect(() => {
+    if (!isReviewMode) {
+      setReviewContext(null);
+      return;
+    }
+    return () => setReviewContext(null);
+  }, [isReviewMode, setReviewContext]);
+
+  React.useEffect(() => {
     if (!reviewQuery.data) return;
     discardEdits();
     resetActivity();
-    const { productNodes, apgs } = reviewQuery.data.scope;
+    const scenarioItems = reviewQuery.data.items || [];
+    const matchedItem = reviewItemId ? scenarioItems.find((i) => i.id === reviewItemId) : undefined;
+    const initialIds = matchedItem ? [matchedItem.id] : scenarioItems.map((i) => i.id);
+    const label = matchedItem ? matchedItem.name : reviewQuery.data.name;
+    setReviewContext({
+      scenarioId: reviewQuery.data.id,
+      scenarioName: reviewQuery.data.name,
+      itemIds: initialIds,
+      label,
+    });
+    const targetScope = matchedItem ? matchedItem.scope : reviewQuery.data.scope;
+    const { productNodes, apgs } = targetScope;
     if (productNodes && productNodes.length > 0) setScope(productNodes);
     if (apgs && apgs.length > 0) setApg(apgs);
-  }, [reviewQuery.data, discardEdits, resetActivity, setScope, setApg]);
+  }, [reviewQuery.data, reviewItemId, discardEdits, resetActivity, setScope, setApg, setReviewContext]);
 
   React.useEffect(() => {
     if (metaQuery.data?.dataRange) {
@@ -547,30 +567,102 @@ export const DemandPlannerPage: React.FC = () => {
       onConfirmDiscard={handleConfirmDiscard}
       selectionRow={<SelectionKpiRow hierarchyNodes={hierarchyNodes} />}
     >
-      {isReviewMode && (
-        <div className="mb-4 px-4 py-2.5 rounded-card bg-primary-50 border border-primary-200 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2 text-xs text-primary-900">
-            <Eye className="w-4 h-4 text-primary-700 shrink-0" />
-            <span>
-              <strong className="font-semibold">
-                Reviewing: {reviewQuery.data?.name || reviewId}
-              </strong>
-              {reviewQuery.data?.plannerName ? ` by ${reviewQuery.data.plannerName}` : ''}
-              <span className="ml-2 px-1.5 py-0.5 rounded bg-surface border border-primary-200 text-[10px] font-medium text-primary-700">
-                Read-only
-              </span>
-            </span>
+      {isReviewMode && (() => {
+        const scenarioItems = reviewQuery.data?.items || [];
+        const matchedItem = reviewItemId ? scenarioItems.find((i) => i.id === reviewItemId) : undefined;
+        const selectedIds = reviewContext?.itemIds ?? scenarioItems.map((i) => i.id);
+        const allSelected = scenarioItems.length > 0 && selectedIds.length === scenarioItems.length;
+
+        const toggleReviewItem = (itemId: string) => {
+          if (!reviewQuery.data) return;
+          const nextIds = selectedIds.includes(itemId)
+            ? selectedIds.filter((id) => id !== itemId)
+            : [...selectedIds, itemId];
+          setReviewContext({
+            scenarioId: reviewQuery.data.id,
+            scenarioName: reviewQuery.data.name,
+            itemIds: nextIds,
+            label: reviewContext?.label || reviewQuery.data.name,
+          });
+        };
+
+        const resetReviewItems = () => {
+          if (!reviewQuery.data) return;
+          setReviewContext({
+            scenarioId: reviewQuery.data.id,
+            scenarioName: reviewQuery.data.name,
+            itemIds: scenarioItems.map((i) => i.id),
+            label: reviewQuery.data.name,
+          });
+        };
+
+        return (
+          <div className="mb-4 px-4 py-2.5 rounded-card bg-primary-50 border border-primary-200 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2 text-xs text-primary-900">
+                <Eye className="w-4 h-4 text-primary-700 shrink-0" />
+                <span>
+                  <strong className="font-semibold">
+                    {matchedItem && reviewQuery.data
+                      ? `Reviewing: ${matchedItem.name} (from ${reviewQuery.data.name})`
+                      : `Reviewing: ${reviewQuery.data?.name || reviewId}`}
+                  </strong>
+                  {!matchedItem && reviewQuery.data?.plannerName ? ` by ${reviewQuery.data.plannerName}` : ''}
+                  <span className="ml-2 px-1.5 py-0.5 rounded bg-surface border border-primary-200 text-[10px] font-medium text-primary-700">
+                    Read-only
+                  </span>
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {scenarioItems.length > 0 && !allSelected && (
+                  <button
+                    type="button"
+                    onClick={resetReviewItems}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-card bg-surface border border-primary-200 text-xs font-medium text-primary-700 hover:bg-primary-100/50 transition-colors cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigate('/leadership')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-card bg-surface border border-border text-xs font-medium text-text-primary hover:bg-bg-subtle transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back to Leadership</span>
+                </button>
+              </div>
+            </div>
+
+            {scenarioItems.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-primary-200/70">
+                <span className="text-[11px] font-medium text-primary-800 mr-1">Items:</span>
+                {scenarioItems.map((item) => {
+                  const active = selectedIds.includes(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => toggleReviewItem(item.id)}
+                      aria-pressed={active}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-primary-700 text-white border-primary-700'
+                          : 'bg-surface text-text-secondary border-border opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      <span className="text-[10px] opacity-80">
+                        {item.kind === 'adjustment' ? 'Adj' : 'Act'}
+                      </span>
+                      <span>{item.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={() => navigate('/leadership')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-card bg-surface border border-border text-xs font-medium text-text-primary hover:bg-bg-subtle transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Leadership</span>
-          </button>
-        </div>
-      )}
+        );
+      })()}
 
       <CycleFrozenBanner className="mb-4" />
 

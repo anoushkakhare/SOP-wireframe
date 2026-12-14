@@ -123,6 +123,7 @@ export class ChartRepository {
       userId: params.userId,
       scenarioId: params.scenarioId,
       itemIds: params.itemIds,
+      excludeCommitted: params.excludeCommitted,
     });
 
     const points = activePeriods.map((p, pIdx) => {
@@ -216,6 +217,7 @@ export class ChartRepository {
       userId: params.userId,
       scenarioId: params.scenarioId,
       itemIds: params.itemIds,
+      excludeCommitted: params.excludeCommitted,
     });
 
     const items: StackedBarItem[] = groups.map(g => ({
@@ -338,6 +340,7 @@ export class ChartRepository {
       userId: params.userId,
       scenarioId: params.scenarioId,
       itemIds: params.itemIds,
+      excludeCommitted: params.excludeCommitted,
     });
 
     const totalScope = groups.reduce((s, g) => s + g.totalForecast, 0);
@@ -556,6 +559,7 @@ export class ChartRepository {
       userId: params.userId,
       scenarioId: params.scenarioId,
       itemIds: params.itemIds,
+      excludeCommitted: params.excludeCommitted,
     });
 
     // Level 1 is flat with no band
@@ -586,6 +590,7 @@ export class ChartRepository {
       userId: params.userId,
       scenarioId: params.scenarioId,
       itemIds: params.itemIds,
+      excludeCommitted: params.excludeCommitted,
     });
 
     const parentMap = new Map<string, typeof parentGroups[0]>();
@@ -752,6 +757,7 @@ export class ChartRepository {
       userId: params.userId,
       scenarioId: params.scenarioId,
       itemIds: params.itemIds,
+      excludeCommitted: params.excludeCommitted,
     };
     const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
     const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
@@ -817,6 +823,7 @@ export class ChartRepository {
       userId: params.userId,
       scenarioId: params.scenarioId,
       itemIds: params.itemIds,
+      excludeCommitted: params.excludeCommitted,
     };
     const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
     const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });

@@ -6,7 +6,7 @@ import { Uom } from '../types';
 export class KpiController {
   async getKpis(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { productLevel, scope, apg, uom, measure, timeGrain, from, to, scenarioId, itemIds, planningCycle, compareTo, activity, salesBasis: _salesBasis, packView: _packView } = req.query;
+      const { productLevel, scope, apg, uom, measure, timeGrain, from, to, scenarioId, itemIds, excludeCommitted, planningCycle, compareTo, activity, salesBasis: _salesBasis, packView: _packView } = req.query;
       const parsedItemIds = typeof itemIds === 'string'
         ? itemIds.split(',').map((s) => s.trim()).filter(Boolean)
         : Array.isArray(itemIds)
@@ -23,7 +23,8 @@ export class KpiController {
         from: from as string,
         to: to as string,
         scenarioId: scenarioId as string,
-        itemIds: parsedItemIds && parsedItemIds.length > 0 ? parsedItemIds : undefined,
+        itemIds: parsedItemIds !== undefined ? parsedItemIds : undefined,
+        excludeCommitted: excludeCommitted === 'true' || excludeCommitted === '1',
         planningCycle: planningCycle as string,
         compareTo: compareTo as string,
         activity: activity as string,

@@ -8,7 +8,7 @@ export const ActiveScenarioChip: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { scenarios } = useScenarios();
-  const { activeScenario, isBaselineOnly, customMixIds, setActiveScenario, setBaselineOnly } = useScenarioStore();
+  const { activeScenario, isBaselineOnly, customMixIds, setActiveScenario, setBaselineOnly, reviewContext } = useScenarioStore();
   const { activityMode, compare, highlightChanges, setHighlightChanges } = useViewStore();
   const isActivityActive = activityMode !== 'none';
   const isCompareActive = compare.on && Boolean(compare.b);
@@ -41,6 +41,23 @@ export const ActiveScenarioChip: React.FC = () => {
   const switchDisabled = isCompareActive || !hasChangeContext;
   const chipTooltip =
     'Choose which scenario layers on top of Baseline (system forecast + committed plan).';
+
+  if (reviewContext) {
+    return (
+      <div className="relative flex items-center shrink-0">
+        <div
+          aria-label={`Reviewing: ${reviewContext.label}`}
+          title="Read-only leadership review"
+          className="h-8 min-[1500px]:h-9 px-2.5 flex items-center gap-1.5 rounded-full border border-white/30 bg-white/15 text-white/95 shadow-sm max-w-[210px] min-[1500px]:max-w-[260px] cursor-default select-none"
+        >
+          <Eye className="w-3.5 h-3.5 shrink-0" />
+          <span className="text-[11px] min-[1500px]:text-xs font-medium truncate">
+            Reviewing: {reviewContext.label}
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex items-center shrink-0" ref={ref}>

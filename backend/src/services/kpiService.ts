@@ -13,6 +13,7 @@ export class KpiService {
     to?: string;
     scenarioId?: string;
     itemIds?: string[];
+    excludeCommitted?: boolean;
     planningCycle?: string;
     compareTo?: string;
     activity?: string;

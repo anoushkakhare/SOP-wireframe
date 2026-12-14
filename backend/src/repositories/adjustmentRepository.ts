@@ -1,10 +1,11 @@
 import masterData from '../data/masterData.json';
 import {
   AdjustmentScopeSummary,
-  AdjustmentType,
   CommentThread,
   DataQueryParams,
+  DEMAND_DRIVERS,
   LeadershipAdjustment,
+  ScenarioReviewItem,
   WaterfallResponse,
   WaterfallStep,
 } from '../types';
@@ -27,167 +28,6 @@ export interface AdjustmentDetail extends LeadershipAdjustment {
   adjustedUnits: number;
 }
 
-const SCENARIO_PROFILES: Record<
-  string,
-  { productNodes: string[]; apgs: string[]; from: string; to: string; deltaUnits: number; deltaPct: number; notes: string }
-> = {
-  scen_1: {
-    productNodes: ['cat_bw'],
-    apgs: ['Modern Trade', 'E-commerce'],
-    from: 'Oct 26',
-    to: 'Dec 26',
-    deltaUnits: 145000,
-    deltaPct: 4.8,
-    notes: 'Festive season promotional uplift across Beauty & Wellbeing in Modern Trade & E-commerce.',
-  },
-  scen_2: {
-    productNodes: ['sop_hc'],
-    apgs: ['General Trade', 'Modern Trade'],
-    from: 'Nov 26',
-    to: 'Mar 27',
-    deltaUnits: 92000,
-    deltaPct: 2.9,
-    notes: 'Statistical baseline refresh incorporating Q3 sell-out run rate.',
-  },
-  scen_3: {
-    productNodes: ['br_dove'],
-    apgs: ['Modern Trade', 'General Trade', 'E-commerce', 'Quick Commerce'],
-    from: 'Jul 26',
-    to: 'Sep 26',
-    deltaUnits: 168000,
-    deltaPct: 5.4,
-    notes: 'Q3 committed demand plan approved for Dove portfolio.',
-  },
-  scen_4: {
-    productNodes: ['cat_bw'],
-    apgs: ['General Trade', 'Quick Commerce'],
-    from: 'Dec 26',
-    to: 'Feb 27',
-    deltaUnits: -47903,
-    deltaPct: -1.6,
-    notes: 'Downside risk from packaging material lead-time extension.',
-  },
-};
-
-const FALLBACK_DUMMY_SEEDS: Array<{
-  id: string;
-  name: string;
-  type: AdjustmentType;
-  productNodes: string[];
-  apgs: string[];
-  from: string;
-  to: string;
-  deltaUnits: number;
-  deltaPct: number;
-  status: string;
-  notes: string;
-}> = [
-  {
-    id: 'adj_seed_1',
-    name: 'Festive Season Upside',
-    type: 'scenario',
-    productNodes: ['cat_bw'],
-    apgs: ['Modern Trade', 'E-commerce'],
-    from: 'Oct 26',
-    to: 'Dec 26',
-    deltaUnits: 112000,
-    deltaPct: 3.9,
-    status: 'committed',
-    notes: 'Festive promotional lift across Modern Trade and E-commerce.',
-  },
-  {
-    id: 'adj_seed_2',
-    name: 'Dove Hair Care Media Blitz',
-    type: 'activity',
-    productNodes: ['br_dove'],
-    apgs: ['E-commerce', 'Quick Commerce'],
-    from: 'Nov 26',
-    to: 'Jan 27',
-    deltaUnits: 74000,
-    deltaPct: 4.2,
-    status: 'committed',
-    notes: 'Digital campaign acceleration for Dove Hair Care.',
-  },
-  {
-    id: 'adj_seed_3',
-    name: 'General Trade Distribution Expansion',
-    type: 'activity',
-    productNodes: ['sop_hc'],
-    apgs: ['General Trade'],
-    from: 'Dec 26',
-    to: 'Mar 27',
-    deltaUnits: 63000,
-    deltaPct: 2.5,
-    status: 'saved',
-    notes: 'Rural and semi-urban outlet coverage expansion.',
-  },
-  {
-    id: 'adj_seed_4',
-    name: 'Raw Material Delay Risk',
-    type: 'scenario',
-    productNodes: ['cat_bw'],
-    apgs: ['General Trade'],
-    from: 'Dec 26',
-    to: 'Feb 27',
-    deltaUnits: -42000,
-    deltaPct: -1.8,
-    status: 'saved',
-    notes: 'Supply constraint risk on selected SKUs.',
-  },
-  {
-    id: 'adj_seed_5',
-    name: 'Quick Commerce Pack Mix Override',
-    type: 'edit',
-    productNodes: ['fg_dove_sh'],
-    apgs: ['Quick Commerce'],
-    from: 'Nov 26',
-    to: 'Dec 26',
-    deltaUnits: 38500,
-    deltaPct: 3.1,
-    status: 'committed',
-    notes: 'Manual override for 200ml & 340ml packs on Q-commerce.',
-  },
-  {
-    id: 'adj_seed_6',
-    name: 'Base Forecast Refresh',
-    type: 'scenario',
-    productNodes: ['sop_hc'],
-    apgs: ['Modern Trade', 'General Trade'],
-    from: 'Jan 27',
-    to: 'Mar 27',
-    deltaUnits: 58000,
-    deltaPct: 2.1,
-    status: 'saved',
-    notes: 'Updated statistical baseline post Q3 actuals.',
-  },
-  {
-    id: 'adj_seed_7',
-    name: 'Post-Promo Dip Adjustment',
-    type: 'edit',
-    productNodes: ['br_dove'],
-    apgs: ['Modern Trade'],
-    from: 'Jan 27',
-    to: 'Feb 27',
-    deltaUnits: -26500,
-    deltaPct: -1.2,
-    status: 'saved',
-    notes: 'Expected pantry loading dip following festive promos.',
-  },
-  {
-    id: 'adj_seed_8',
-    name: 'New Launch Phase-In Uplift',
-    type: 'activity',
-    productNodes: ['cat_bw'],
-    apgs: ['Modern Trade', 'E-commerce', 'Quick Commerce'],
-    from: 'Dec 26',
-    to: 'Apr 27',
-    deltaUnits: 80097,
-    deltaPct: 3.4,
-    status: 'committed',
-    notes: 'NPD phase-in volume across priority channels.',
-  },
-];
-
 const VALUE_PER_UNIT = 4.2;
 
 function monthIndex(label: string): number {
@@ -204,6 +44,18 @@ function buildScopeText(productNodes: string[], apgs: string[], from: string, to
   return `${prodPart} · ${apgPart} · ${from} – ${to}`;
 }
 
+function computeBaselineUnits(productNodes: string[], apgs: string[], from: string, to: string): number {
+  const groups = aggregate({
+    scope: productNodes.length > 0 ? productNodes.join(',') : undefined,
+    apg: apgs.length > 0 ? apgs.join(',') : undefined,
+    from,
+    to,
+    level: 1,
+    includeActivities: false,
+  });
+  return groups.reduce((sum, g) => sum + g.totalForecast, 0);
+}
+
 export class AdjustmentRepository {
   private async buildAll(): Promise<AdjustmentDetail[]> {
     const users = await userRepository.getAll();
@@ -212,30 +64,91 @@ export class AdjustmentRepository {
     const commentCounts = await commentRepository.countByAdjustmentId();
 
     const scenarios = await scenarioRepository.listAll();
-    const activities = activityRepository.getAllSync();
+    const driverLabelById = new Map(DEMAND_DRIVERS.map((d) => [d.id, d.label]));
 
     const items: AdjustmentDetail[] = [];
 
     for (const s of scenarios) {
-      const profile = SCENARIO_PROFILES[s.id] || {
-        productNodes: ['cat_bw'],
-        apgs: ['Modern Trade', 'General Trade'],
-        from: 'Nov 26',
-        to: 'Jan 27',
-        deltaUnits: 50000,
-        deltaPct: 2.0,
-        notes: `Scenario '${s.name}' forecast adjustment.`,
-      };
       const planner = userById.get(s.userId) || defaultPlanner;
       const plannerId = planner?.id || s.userId;
       const plannerName = planner?.name || s.userName;
-      const deltaUnits = profile.deltaUnits;
-      const deltaValue = Math.round(deltaUnits * VALUE_PER_UNIT);
+
+      const reviewItems: ScenarioReviewItem[] = [];
+      const nodeSet = new Set<string>();
+      const apgSet = new Set<string>();
+      let minFromIdx = Infinity;
+      let maxToIdx = -Infinity;
+      let earliestFrom = 'Nov 26';
+      let latestTo = 'Dec 26';
+
+      for (const ref of s.items || []) {
+        const act = activityRepository.findByIdSync(ref.activityId);
+        if (!act) continue;
+        const fuDeltas = activityRepository.getVersionFuDeltasSync(ref.activityId, ref.version) || [];
+        const itemDeltaUnits = fuDeltas.length > 0
+          ? Math.round(fuDeltas.reduce((sum, d) => sum + (d.deltaUnits || 0), 0))
+          : Math.round(act.totalUpliftUnits || 0);
+        const itemDeltaValue = Math.round(itemDeltaUnits * VALUE_PER_UNIT);
+        const productNodes = act.scope?.nodeIds || [];
+        const apgs = act.scope?.apgs || [];
+        const from = act.scope?.monthRange?.from || 'Nov 26';
+        const to = act.scope?.monthRange?.to || 'Dec 26';
+
+        productNodes.forEach((n) => nodeSet.add(n));
+        apgs.forEach((g) => apgSet.add(g));
+        const fIdx = monthIndex(from);
+        const tIdx = monthIndex(to);
+        if (fIdx !== -1 && fIdx < minFromIdx) {
+          minFromIdx = fIdx;
+          earliestFrom = from;
+        }
+        if (tIdx !== -1 && tIdx > maxToIdx) {
+          maxToIdx = tIdx;
+          latestTo = to;
+        }
+
+        let itemDeltaPct = act.version === ref.version && act.totalUpliftPct
+          ? Number(act.totalUpliftPct.toFixed(1))
+          : 0;
+        if (!itemDeltaPct && itemDeltaUnits !== 0) {
+          const itemBase = computeBaselineUnits(productNodes, apgs, from, to);
+          itemDeltaPct = itemBase > 0 ? Number(((itemDeltaUnits / itemBase) * 100).toFixed(1)) : 0;
+        }
+
+        const driverId = act.driverIds?.[0];
+        reviewItems.push({
+          id: act.id,
+          version: ref.version,
+          kind: act.kind === 'adjustment' ? 'adjustment' : 'activity',
+          name: act.name,
+          driverId,
+          driverLabel: driverId ? driverLabelById.get(driverId) : undefined,
+          scope: {
+            productNodes,
+            apgs,
+            period: { from, to },
+            text: buildScopeText(productNodes, apgs, from, to),
+          },
+          deltaUnits: itemDeltaUnits,
+          deltaPct: itemDeltaPct,
+          deltaValue: itemDeltaValue,
+          direction: itemDeltaUnits > 0 ? 'up' : itemDeltaUnits < 0 ? 'down' : 'neutral',
+          commentCount: commentCounts[act.id] || 0,
+        });
+      }
+
+      const productNodes = Array.from(nodeSet);
+      const apgs = Array.from(apgSet);
+      const deltaUnits = reviewItems.reduce((sum, it) => sum + it.deltaUnits, 0);
+      const deltaValue = reviewItems.reduce((sum, it) => sum + it.deltaValue, 0);
+      const baseUnits = computeBaselineUnits(productNodes, apgs, earliestFrom, latestTo);
+      const deltaPct = baseUnits > 0 ? Number(((deltaUnits / baseUnits) * 100).toFixed(1)) : 0;
+
       const scope: AdjustmentScopeSummary = {
-        productNodes: profile.productNodes,
-        apgs: profile.apgs,
-        period: { from: profile.from, to: profile.to },
-        text: buildScopeText(profile.productNodes, profile.apgs, profile.from, profile.to),
+        productNodes,
+        apgs,
+        period: { from: earliestFrom, to: latestTo },
+        text: buildScopeText(productNodes, apgs, earliestFrom, latestTo),
       };
 
       items.push({
@@ -247,88 +160,18 @@ export class AdjustmentRepository {
         createdAt: s.lastModified,
         scope,
         deltaUnits,
-        deltaPct: profile.deltaPct,
+        deltaPct,
         deltaValue,
         direction: deltaUnits > 0 ? 'up' : deltaUnits < 0 ? 'down' : 'neutral',
         status: s.status,
         commentCount: commentCounts[s.id] || 0,
+        items: reviewItems,
         readOnly: true,
         comments: [],
-        notes: profile.notes,
-        baselineUnits: 1200000,
-        adjustedUnits: 1200000 + deltaUnits,
+        notes: `Scenario '${s.name}' (${reviewItems.length} pinned ${reviewItems.length === 1 ? 'item' : 'items'}).`,
+        baselineUnits: Math.round(baseUnits),
+        adjustedUnits: Math.round(baseUnits) + deltaUnits,
       });
-    }
-
-    for (const act of activities) {
-      const planner = userById.get(act.ownerUserId) || defaultPlanner;
-      const plannerId = planner?.id || act.ownerUserId;
-      const plannerName = planner?.name || 'Demand Planner';
-      const deltaUnits = Math.round(act.totalUpliftUnits || 0);
-      const deltaPct = Number((act.totalUpliftPct || 0).toFixed(2));
-      const deltaValue = Math.round(deltaUnits * VALUE_PER_UNIT);
-      const productNodes = act.scope?.nodeIds || [];
-      const apgs = act.scope?.apgs || [];
-      const from = act.scope?.monthRange?.from || 'Nov 26';
-      const to = act.scope?.monthRange?.to || 'Dec 26';
-
-      items.push({
-        id: act.id,
-        name: act.name,
-        type: 'activity',
-        plannerId,
-        plannerName,
-        createdAt: act.createdAt,
-        scope: {
-          productNodes,
-          apgs,
-          period: { from, to },
-          text: buildScopeText(productNodes, apgs, from, to),
-        },
-        deltaUnits,
-        deltaPct,
-        deltaValue,
-        direction: deltaUnits > 0 ? 'up' : deltaUnits < 0 ? 'down' : 'neutral',
-        status: act.status || (act.enabled ? 'committed' : 'saved'),
-        commentCount: commentCounts[act.id] || 0,
-        readOnly: true,
-        comments: [],
-        notes: act.notes,
-        driverIds: act.driverIds,
-        baselineUnits: 1000000,
-        adjustedUnits: 1000000 + deltaUnits,
-      });
-    }
-
-    if (items.length === 0 && defaultPlanner) {
-      for (const seed of FALLBACK_DUMMY_SEEDS) {
-        const deltaValue = Math.round(seed.deltaUnits * VALUE_PER_UNIT);
-        items.push({
-          id: seed.id,
-          name: seed.name,
-          type: seed.type,
-          plannerId: defaultPlanner.id,
-          plannerName: defaultPlanner.name,
-          createdAt: new Date(Date.now() - 86400000).toISOString(),
-          scope: {
-            productNodes: seed.productNodes,
-            apgs: seed.apgs,
-            period: { from: seed.from, to: seed.to },
-            text: buildScopeText(seed.productNodes, seed.apgs, seed.from, seed.to),
-          },
-          deltaUnits: seed.deltaUnits,
-          deltaPct: seed.deltaPct,
-          deltaValue,
-          direction: seed.deltaUnits > 0 ? 'up' : seed.deltaUnits < 0 ? 'down' : 'neutral',
-          status: seed.status,
-          commentCount: commentCounts[seed.id] || 0,
-          readOnly: true,
-          comments: [],
-          notes: seed.notes,
-          baselineUnits: 1200000,
-          adjustedUnits: 1200000 + seed.deltaUnits,
-        });
-      }
     }
 
     return items;
@@ -396,8 +239,63 @@ export class AdjustmentRepository {
 
   async getById(id: string): Promise<AdjustmentDetail | undefined> {
     const all = await this.buildAll();
-    const found = all.find((a) => a.id === id);
-    if (!found) return undefined;
+    let found = all.find((a) => a.id === id);
+    if (!found) {
+      const act = activityRepository.findByIdSync(id);
+      if (!act) return undefined;
+      const productNodes = act.scope?.nodeIds || [];
+      const apgs = act.scope?.apgs || [];
+      const from = act.scope?.monthRange?.from || 'Nov 26';
+      const to = act.scope?.monthRange?.to || 'Dec 26';
+      const deltaUnits = Math.round(act.totalUpliftUnits || 0);
+      const deltaPct = Number((act.totalUpliftPct || 0).toFixed(1));
+      const deltaValue = Math.round(deltaUnits * VALUE_PER_UNIT);
+      const driverId = act.driverIds?.[0];
+      const driverLabel = DEMAND_DRIVERS.find((d) => d.id === driverId)?.label;
+      const scope: AdjustmentScopeSummary = {
+        productNodes,
+        apgs,
+        period: { from, to },
+        text: buildScopeText(productNodes, apgs, from, to),
+      };
+      found = {
+        id: act.id,
+        name: act.name,
+        type: 'activity',
+        plannerId: act.ownerUserId,
+        plannerName: 'Demand Planner',
+        createdAt: act.createdAt,
+        scope,
+        deltaUnits,
+        deltaPct,
+        deltaValue,
+        direction: deltaUnits > 0 ? 'up' : deltaUnits < 0 ? 'down' : 'neutral',
+        status: act.status || 'saved',
+        commentCount: 0,
+        items: [
+          {
+            id: act.id,
+            version: act.version || 1,
+            kind: act.kind === 'adjustment' ? 'adjustment' : 'activity',
+            name: act.name,
+            driverId,
+            driverLabel,
+            scope,
+            deltaUnits,
+            deltaPct,
+            deltaValue,
+            direction: deltaUnits > 0 ? 'up' : deltaUnits < 0 ? 'down' : 'neutral',
+            commentCount: 0,
+          },
+        ],
+        readOnly: true,
+        comments: [],
+        notes: act.notes,
+        driverIds: act.driverIds,
+        baselineUnits: Math.round(computeBaselineUnits(productNodes, apgs, from, to)),
+        adjustedUnits: Math.round(computeBaselineUnits(productNodes, apgs, from, to)) + deltaUnits,
+      };
+    }
     const comments = await commentRepository.list({ adjustmentId: id });
     return {
       ...found,

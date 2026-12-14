@@ -158,6 +158,51 @@ function makeSheet(
   return ws;
 }
 
+function flattenAdjustmentRows(adjustments: LeadershipAdjustment[]) {
+  const rows: Array<{
+    date: string;
+    planner: string;
+    name: string;
+    kind: string;
+    scope: string;
+    deltaUnits: number;
+    deltaPct: number;
+    deltaValue: number;
+    status: string;
+    commentCount: number;
+  }> = [];
+  for (const a of adjustments) {
+    rows.push({
+      date: formatDateShort(a.createdAt),
+      planner: a.plannerName,
+      name: a.name,
+      kind: 'Scenario',
+      scope: a.scope.text,
+      deltaUnits: a.deltaUnits,
+      deltaPct: a.deltaPct,
+      deltaValue: a.deltaValue,
+      status: a.status,
+      commentCount: a.commentCount,
+    });
+    for (const item of a.items || []) {
+      const kindLabel = item.kind === 'adjustment' ? 'Adjustment' : 'Activity';
+      rows.push({
+        date: '',
+        planner: '',
+        name: `  ↳ ${item.name}`,
+        kind: item.driverLabel ? `${kindLabel} · ${item.driverLabel}` : kindLabel,
+        scope: item.scope.text,
+        deltaUnits: item.deltaUnits,
+        deltaPct: item.deltaPct,
+        deltaValue: item.deltaValue,
+        status: `v${item.version}`,
+        commentCount: item.commentCount,
+      });
+    }
+  }
+  return rows;
+}
+
 export async function exportAdjustmentsTableExcel(
   adjustments: LeadershipAdjustment[],
   ctx: ExportContextBlock
@@ -167,8 +212,8 @@ export async function exportAdjustmentsTableExcel(
   const headers = [
     'Date',
     'Planner',
-    'Adjustment',
-    'Type',
+    'Scenario / Item',
+    'Kind / Driver',
     'Scope',
     'Delta Units',
     'Delta %',
@@ -176,17 +221,17 @@ export async function exportAdjustmentsTableExcel(
     'Status',
     'Comments',
   ];
-  const rows = adjustments.map((a) => [
-    formatDateShort(a.createdAt),
-    a.plannerName,
-    a.name,
-    a.type,
-    a.scope.text,
-    a.deltaUnits,
-    a.deltaPct / 100,
-    a.deltaValue,
-    a.status,
-    a.commentCount,
+  const rows = flattenAdjustmentRows(adjustments).map((r) => [
+    r.date,
+    r.planner,
+    r.name,
+    r.kind,
+    r.scope,
+    r.deltaUnits,
+    r.deltaPct / 100,
+    r.deltaValue,
+    r.status,
+    r.commentCount,
   ]);
   const ws = makeSheet(XLSX, headers, rows, {
     5: '+#,##0;-#,##0;0',
@@ -231,8 +276,8 @@ async function generatePackExcel(input: CycleReviewPackInput): Promise<string> {
   const adjHeaders = [
     'Date',
     'Planner',
-    'Adjustment',
-    'Type',
+    'Scenario / Item',
+    'Kind / Driver',
     'Scope',
     'Delta Units',
     'Delta %',
@@ -240,17 +285,17 @@ async function generatePackExcel(input: CycleReviewPackInput): Promise<string> {
     'Status',
     'Comments Count',
   ];
-  const adjRows = input.adjustments.map((a) => [
-    formatDateShort(a.createdAt),
-    a.plannerName,
-    a.name,
-    a.type,
-    a.scope.text,
-    a.deltaUnits,
-    a.deltaPct / 100,
-    a.deltaValue,
-    a.status,
-    a.commentCount,
+  const adjRows = flattenAdjustmentRows(input.adjustments).map((r) => [
+    r.date,
+    r.planner,
+    r.name,
+    r.kind,
+    r.scope,
+    r.deltaUnits,
+    r.deltaPct / 100,
+    r.deltaValue,
+    r.status,
+    r.commentCount,
   ]);
   XLSX.utils.book_append_sheet(
     wb,
@@ -493,17 +538,17 @@ async function generatePackPdf(
   // Adjustments Table
   drawPdfTable(
     `Cycle Adjustments (${input.adjustments.length})`,
-    [22, 34, 52, 22, 54, 34, 24, contentW - 242],
-    ['Date', 'Planner', 'Adjustment', 'Type', 'Scope', 'Delta Units', 'Status', 'Comments'],
-    input.adjustments.map((a) => [
-      formatDateShort(a.createdAt),
-      a.plannerName,
-      a.name,
-      a.type,
-      a.scope.text,
-      `${a.deltaUnits > 0 ? '+' : ''}${a.deltaUnits.toLocaleString()} (${a.deltaPct >= 0 ? '+' : ''}${a.deltaPct.toFixed(1)}%)`,
-      a.status,
-      String(a.commentCount),
+    [22, 34, 52, 26, 50, 34, 24, contentW - 242],
+    ['Date', 'Planner', 'Scenario / Item', 'Kind', 'Scope', 'Delta Units', 'Status', 'Comments'],
+    flattenAdjustmentRows(input.adjustments).map((r) => [
+      r.date,
+      r.planner,
+      r.name,
+      r.kind,
+      r.scope,
+      `${r.deltaUnits > 0 ? '+' : ''}${r.deltaUnits.toLocaleString()} (${r.deltaPct >= 0 ? '+' : ''}${r.deltaPct.toFixed(1)}%)`,
+      r.status,
+      String(r.commentCount),
     ])
   );
 
@@ -710,18 +755,18 @@ async function generatePackPptx(
 
   addTableSlide(
     `Cycle Adjustments (${input.adjustments.length})`,
-    ['Date', 'Planner', 'Adjustment', 'Type', 'Scope', 'Delta Units', 'Status', 'Cmts'],
-    input.adjustments.map((a) => [
-      formatDateShort(a.createdAt),
-      a.plannerName,
-      a.name,
-      a.type,
-      a.scope.text,
-      `${a.deltaUnits > 0 ? '+' : ''}${a.deltaUnits.toLocaleString()}`,
-      a.status,
-      String(a.commentCount),
+    ['Date', 'Planner', 'Scenario / Item', 'Kind', 'Scope', 'Delta Units', 'Status', 'Cmts'],
+    flattenAdjustmentRows(input.adjustments).map((r) => [
+      r.date,
+      r.planner,
+      r.name,
+      r.kind,
+      r.scope,
+      `${r.deltaUnits > 0 ? '+' : ''}${r.deltaUnits.toLocaleString()}`,
+      r.status,
+      String(r.commentCount),
     ]),
-    [0.95, 1.5, 2.3, 0.95, 2.8, 1.4, 1.2, 1.0]
+    [0.95, 1.5, 2.3, 1.15, 2.6, 1.4, 1.2, 1.0]
   );
 
   addTableSlide(

@@ -1,11 +1,20 @@
 import { create } from 'zustand';
 import { Scenario } from '../types';
 
+export interface ReviewContext {
+  scenarioId: string;
+  scenarioName: string;
+  itemIds: string[];
+  label: string;
+}
+
 interface ScenarioState {
   activeScenario: Scenario | null;
   isBaselineOnly: boolean;
   customMixIds: string[];
   scenarios: Scenario[];
+  reviewContext: ReviewContext | null;
+  setReviewContext: (ctx: ReviewContext | null) => void;
   setActiveScenario: (scenario: Scenario | null) => void;
   setBaselineOnly: () => void;
   toggleCustomMixItem: (id: string) => void;
@@ -30,6 +39,9 @@ export const useScenarioStore = create<ScenarioState>((set) => ({
   isBaselineOnly: true,
   customMixIds: [],
   scenarios: [],
+  reviewContext: null,
+
+  setReviewContext: (reviewContext) => set({ reviewContext }),
 
   setActiveScenario: (scenario) => set({ activeScenario: scenario, isBaselineOnly: false, customMixIds: [] }),
   setBaselineOnly: () => set({ activeScenario: null, isBaselineOnly: true }),

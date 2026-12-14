@@ -23,6 +23,7 @@ export interface DataParams {
   activity?: string;
   scenarioId?: string;
   itemIds?: string;
+  excludeCommitted?: boolean;
   salesBasis?: SalesBasis;
   packView?: PackView;
 }
@@ -40,7 +41,8 @@ function toQs(params: DataParams): string {
   if (params.compareTo) p.set('compareTo', params.compareTo);
   if (params.activity) p.set('activity', params.activity);
   if (params.scenarioId) p.set('scenarioId', params.scenarioId);
-  if (params.itemIds) p.set('itemIds', params.itemIds);
+  if (params.itemIds !== undefined) p.set('itemIds', params.itemIds);
+  if (params.excludeCommitted) p.set('excludeCommitted', 'true');
   if (params.salesBasis) p.set('salesBasis', params.salesBasis);
   if (params.packView) p.set('packView', params.packView);
   const s = p.toString();

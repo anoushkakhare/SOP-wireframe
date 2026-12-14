@@ -324,6 +324,7 @@ export interface AggregateParams {
   userId?: string;
   scenarioId?: string;
   itemIds?: string[];
+  excludeCommitted?: boolean;
   includeActivities?: boolean;
   activityOverlay?: Array<{ fuId: string; apg: string; period: string; grain?: string; deltaUnits: number }>;
   overlayKind?: 'activity' | 'adjustment';
@@ -529,17 +530,21 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
 
   if (params.includeActivities !== false) {
     const refs: Array<{ activityId: string; version: number }> = [];
-    const committedScenario = scenarioRepository.listAllSync().find((s) => s.status === 'committed');
-    if (committedScenario) {
-      for (const ref of committedScenario.items || []) {
-        refs.push({ activityId: ref.activityId, version: ref.version });
+    if (!params.excludeCommitted) {
+      const committedScenario = scenarioRepository.listAllSync().find((s) => s.status === 'committed');
+      if (committedScenario) {
+        for (const ref of committedScenario.items || []) {
+          refs.push({ activityId: ref.activityId, version: ref.version });
+        }
       }
     }
 
     if (params.scenarioId && params.scenarioId !== 'baseline') {
       const scenario = scenarioRepository.findByIdSync(params.scenarioId);
       if (scenario) {
+        const allowedIds = params.itemIds !== undefined ? new Set(params.itemIds) : null;
         for (const ref of scenario.items || []) {
+          if (allowedIds && !allowedIds.has(ref.activityId)) continue;
           refs.push({ activityId: ref.activityId, version: ref.version });
         }
       }
@@ -550,7 +555,7 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
           refs.push({ activityId: act.id, version: act.version || 1 });
         }
       }
-    } else if (!params.scenarioId) {
+    } else if (!params.scenarioId && !params.excludeCommitted) {
       for (const act of activityRepository.getEnabledActivitiesSync(params.userId)) {
         refs.push({ activityId: act.id, version: act.version || 1 });
       }

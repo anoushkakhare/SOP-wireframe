@@ -6,12 +6,15 @@ import {
   ArrowUpDown,
   BarChart3,
   ChevronDown,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   FileText,
   MessageSquare,
   Presentation,
+  Search,
   Table2,
+  X,
 } from 'lucide-react';
 import { LeadershipAdjustment, LeadershipWaterfallResponse, WaterfallStep } from '../../types';
 import { labels } from '../../constants/labels';
@@ -33,7 +36,7 @@ import {
   exportCycleReviewPack,
 } from '../../exports/leadershipExport';
 
-type SortKey = 'createdAt' | 'plannerName' | 'name' | 'type' | 'scope' | 'deltaUnits' | 'status' | 'commentCount';
+type SortKey = 'createdAt' | 'plannerName' | 'name' | 'scope' | 'deltaUnits' | 'status' | 'commentCount';
 
 interface AdjustmentsCardProps {
   adjustments: LeadershipAdjustment[];
@@ -59,6 +62,8 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
   const [viewMode, setViewMode] = useState<'table' | 'graph'>('table');
   const [sortKey, setSortKey] = useState<SortKey>('createdAt');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [isPackModalOpen, setIsPackModalOpen] = useState(false);
   const [isExportingPack, setIsExportingPack] = useState(false);
@@ -103,8 +108,17 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
     };
   }, [isExportMenuOpen]);
 
+  const filteredAdjustments = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return adjustments;
+    return adjustments.filter((a) => {
+      if (a.name.toLowerCase().includes(q)) return true;
+      return (a.items || []).some((it) => it.name.toLowerCase().includes(q));
+    });
+  }, [adjustments, searchQuery]);
+
   const sortedAdjustments = useMemo(() => {
-    const copy = [...adjustments];
+    const copy = [...filteredAdjustments];
     copy.sort((a, b) => {
       let cmp = 0;
       switch (sortKey) {
@@ -116,9 +130,6 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
           break;
         case 'name':
           cmp = a.name.localeCompare(b.name);
-          break;
-        case 'type':
-          cmp = a.type.localeCompare(b.type);
           break;
         case 'scope':
           cmp = a.scope.text.localeCompare(b.scope.text);
@@ -136,7 +147,16 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
       return sortDir === 'asc' ? cmp : -cmp;
     });
     return copy;
-  }, [adjustments, sortKey, sortDir]);
+  }, [filteredAdjustments, sortKey, sortDir]);
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -147,8 +167,11 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
     }
   };
 
-  const navigateToReview = (id: string) => {
-    navigate(`/summary?review=${encodeURIComponent(id)}`);
+  const navigateToReview = (id: string, itemId?: string) => {
+    const qs = itemId
+      ? `review=${encodeURIComponent(id)}&item=${encodeURIComponent(itemId)}`
+      : `review=${encodeURIComponent(id)}`;
+    navigate(`/summary?${qs}`);
   };
 
   const handleWaterfallClick = (step: WaterfallStep, index: number) => {
@@ -236,6 +259,30 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {viewMode === 'table' && (
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-text-secondary absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={l.searchPlaceholder}
+                aria-label={l.searchPlaceholder}
+                className="h-8 pl-8 pr-7 w-48 sm:w-56 rounded-card border border-border bg-surface text-xs text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-1 focus:ring-primary-600"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
+
           {viewMode === 'table' && (
             <button
               type="button"
@@ -332,21 +379,23 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
         ) : isError ? (
           <div className="py-10 text-center text-xs text-negative">{labels.generic.error}</div>
         ) : sortedAdjustments.length === 0 ? (
-          <div className="py-10 text-center text-xs text-text-secondary">{l.empty}</div>
+          <div className="py-10 text-center text-xs text-text-secondary">
+            {searchQuery.trim() ? l.emptySearch : l.empty}
+          </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
-            <table className="w-full table-fixed text-left border-collapse text-xs">
+          <div className="flex-1 min-h-0 overflow-auto">
+            <table className="w-full min-w-[760px] table-fixed text-left border-collapse text-xs">
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr className="border-b border-border text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
+                  <th className="py-2 px-1 w-[32px]" aria-label="Expand" />
                   {(
                     [
-                      ['createdAt', l.columns.date, 'w-[78px]'],
-                      ['plannerName', l.columns.planner, 'w-[112px]'],
-                      ['name', l.columns.name, 'w-auto'],
-                      ['type', l.columns.type, 'w-[88px]'],
-                      ['scope', l.columns.scope, 'w-[140px]'],
-                      ['deltaUnits', l.columns.change, 'w-[125px]'],
-                      ['status', l.columns.status, 'w-[78px]'],
+                      ['createdAt', l.columns.date, 'w-[82px]'],
+                      ['plannerName', l.columns.planner, 'w-[120px]'],
+                      ['name', l.columns.name, 'w-[200px]'],
+                      ['scope', l.columns.scope, 'w-auto'],
+                      ['deltaUnits', l.columns.change, 'w-[132px]'],
+                      ['status', l.columns.status, 'w-[84px]'],
                       ['commentCount', l.columns.comments, 'w-[56px]'],
                     ] as Array<[SortKey, string, string]>
                   ).map(([key, label, widthClass]) => (
@@ -380,68 +429,165 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
                       : 'text-text-secondary';
                   const sign = adj.deltaUnits > 0 ? '+' : '';
                   const pctSign = adj.deltaPct > 0 ? '+' : '';
+                  const items = adj.items || [];
+                  const isExpanded = expandedIds.has(adj.id);
 
                   return (
-                    <tr
-                      key={adj.id}
-                      onClick={() => navigateToReview(adj.id)}
-                      className="hover:bg-primary-50/50 cursor-pointer transition-colors"
-                    >
-                      <td className="py-2.5 px-2 whitespace-nowrap text-text-secondary tabular-nums">
-                        {formatDate(adj.createdAt)}
-                      </td>
-                      <td
-                        className="py-2.5 px-2 whitespace-nowrap truncate font-medium text-text-primary"
-                        title={adj.plannerName}
+                    <React.Fragment key={adj.id}>
+                      <tr
+                        onClick={() => navigateToReview(adj.id)}
+                        className="hover:bg-primary-50/50 cursor-pointer transition-colors"
                       >
-                        {adj.plannerName}
-                      </td>
-                      <td
-                        className="py-2.5 px-2 whitespace-nowrap truncate font-semibold text-primary-700 hover:underline"
-                        title={adj.name}
-                      >
-                        {adj.name}
-                      </td>
-                      <td className="py-2.5 px-2 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-bg-page border border-border text-text-secondary">
-                          {l.types[adj.type] || adj.type}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2 text-text-secondary whitespace-nowrap truncate" title={adj.scope.text}>
-                        {adj.scope.text}
-                      </td>
-                      <td className={`py-2.5 px-2 whitespace-nowrap font-semibold tabular-nums ${changeColor}`}>
-                        <div>
-                          {sign}
-                          {formatCompactNumber(adj.deltaUnits, { measure: 'units', withSign: false })} ({pctSign}
-                          {adj.deltaPct.toFixed(1)}%)
-                        </div>
-                        <div className="text-[11px] font-medium opacity-85">
-                          {adj.deltaValue > 0 ? '+' : ''}
-                          {formatCompactNumber(adj.deltaValue, { measure: 'value', withSign: false })}
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-2 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary-50 text-primary-700 capitalize">
-                          {adj.status}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2 whitespace-nowrap text-text-secondary tabular-nums">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setCommentsDrawerOpen(true, adj.id);
-                          }}
-                          title="Add or view comments"
-                          aria-label={`Add or view comments for ${adj.name} (${adj.commentCount})`}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1.5 -my-0.5 rounded hover:bg-primary-50 hover:text-primary-700 transition-colors cursor-pointer"
+                        <td className="py-2.5 px-1 text-center">
+                          {items.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleExpand(adj.id);
+                              }}
+                              aria-expanded={isExpanded}
+                              aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${adj.name}`}
+                              className="p-1 rounded hover:bg-bg-page text-text-secondary hover:text-text-primary cursor-pointer"
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-2 whitespace-nowrap text-text-secondary tabular-nums">
+                          {formatDate(adj.createdAt)}
+                        </td>
+                        <td
+                          className="py-2.5 px-2 whitespace-nowrap truncate font-medium text-text-primary"
+                          title={adj.plannerName}
                         >
-                          <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{adj.commentCount}</span>
-                        </button>
-                      </td>
-                    </tr>
+                          {adj.plannerName}
+                        </td>
+                        <td
+                          className="py-2.5 px-2 whitespace-nowrap truncate font-semibold text-primary-700 hover:underline"
+                          title={adj.name}
+                        >
+                          {adj.name}
+                        </td>
+                        <td className="py-2.5 px-2 text-text-secondary whitespace-nowrap truncate" title={adj.scope.text}>
+                          {adj.scope.text}
+                        </td>
+                        <td className={`py-2.5 px-2 whitespace-nowrap font-semibold tabular-nums ${changeColor}`}>
+                          <div>
+                            {sign}
+                            {formatCompactNumber(adj.deltaUnits, { measure: 'units', withSign: false })} ({pctSign}
+                            {adj.deltaPct.toFixed(1)}%)
+                          </div>
+                          <div className="text-[11px] font-medium opacity-85">
+                            {adj.deltaValue > 0 ? '+' : ''}
+                            {formatCompactNumber(adj.deltaValue, { measure: 'value', withSign: false })}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-2 whitespace-nowrap">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary-50 text-primary-700 capitalize">
+                            {adj.status}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 whitespace-nowrap text-text-secondary tabular-nums">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setCommentsDrawerOpen(true, adj.id);
+                            }}
+                            title="Add or view comments"
+                            aria-label={`Add or view comments for ${adj.name} (${adj.commentCount})`}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1.5 -my-0.5 rounded hover:bg-primary-50 hover:text-primary-700 transition-colors cursor-pointer"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{adj.commentCount}</span>
+                          </button>
+                        </td>
+                      </tr>
+
+                      {isExpanded &&
+                        items.map((item) => {
+                          const itemNeg = item.direction === 'down' || item.deltaUnits < 0;
+                          const itemPos = item.direction === 'up' || item.deltaUnits > 0;
+                          const itemColor = itemNeg
+                            ? 'text-negative'
+                            : itemPos
+                              ? 'text-positive'
+                              : 'text-text-secondary';
+                          const itemSign = item.deltaUnits > 0 ? '+' : '';
+                          const itemPctSign = item.deltaPct > 0 ? '+' : '';
+
+                          return (
+                            <tr
+                              key={`${adj.id}__${item.id}`}
+                              onClick={() => navigateToReview(adj.id, item.id)}
+                              className="bg-bg-page/70 hover:bg-primary-50/40 cursor-pointer transition-colors"
+                            >
+                              <td className="py-2 px-1" />
+                              <td className="py-2 px-2 pl-5 whitespace-nowrap" colSpan={2}>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                                      item.kind === 'adjustment'
+                                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                        : 'bg-sky-50 text-sky-800 border-sky-200'
+                                    }`}
+                                  >
+                                    {l.types[item.kind] || item.kind}
+                                  </span>
+                                  {item.driverLabel && (
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-surface border border-border text-text-secondary truncate max-w-[115px]" title={item.driverLabel}>
+                                      {item.driverLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td
+                                className="py-2 px-2 pl-4 whitespace-nowrap truncate font-medium text-primary-700 hover:underline"
+                                title={item.name}
+                              >
+                                {item.name}
+                              </td>
+                              <td className="py-2 px-2 text-text-secondary whitespace-nowrap truncate" title={item.scope.text}>
+                                {item.scope.text}
+                              </td>
+                              <td className={`py-2 px-2 whitespace-nowrap font-medium tabular-nums ${itemColor}`}>
+                                <div>
+                                  {itemSign}
+                                  {formatCompactNumber(item.deltaUnits, { measure: 'units', withSign: false })} ({itemPctSign}
+                                  {item.deltaPct.toFixed(1)}%)
+                                </div>
+                                <div className="text-[11px] opacity-85">
+                                  {item.deltaValue > 0 ? '+' : ''}
+                                  {formatCompactNumber(item.deltaValue, { measure: 'value', withSign: false })}
+                                </div>
+                              </td>
+                              <td className="py-2 px-2 whitespace-nowrap text-[11px] text-text-secondary">
+                                v{item.version}
+                              </td>
+                              <td className="py-2 px-2 whitespace-nowrap text-text-secondary tabular-nums">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setCommentsDrawerOpen(true, item.id);
+                                  }}
+                                  title="Add or view comments"
+                                  aria-label={`Add or view comments for ${item.name} (${item.commentCount})`}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1.5 -my-0.5 rounded hover:bg-primary-50 hover:text-primary-700 transition-colors cursor-pointer"
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>{item.commentCount}</span>
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </React.Fragment>
                   );
                 })}
               </tbody>
