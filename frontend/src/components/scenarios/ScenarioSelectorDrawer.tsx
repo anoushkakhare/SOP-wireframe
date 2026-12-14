@@ -1,23 +1,28 @@
 import React, { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Drawer } from '../layout/Drawer';
-import { ConfirmDialog } from '../layout/ConfirmDialog';
-import { ScenarioCard } from './ScenarioCard';
+import { OutdatedScenarioItem, ScenarioCard } from './ScenarioCard';
 import { ActivityCard } from './ActivityCard';
 import { CreateScenarioView } from './CreateScenarioView';
 import { ScenarioDetailView } from './ScenarioDetailView';
 import {
-  DEFAULT_SECTION_FILTERS,
-  matchesDateFilter,
+  DEFAULT_SCENARIO_FILTERS,
+  ScenarioFilters,
   SectionFilterBar,
-  SectionFilters,
 } from './SectionFilterBar';
+import { ActivityFilterBar } from './ActivityFilterBar';
+import {
+  ActivityFilterState,
+  DEFAULT_ACTIVITY_FILTERS,
+  filterActivities,
+} from './activityHelpers';
 import { ActivityVersionsModal } from '../activities/ActivityVersionsModal';
 import { DeleteActivityModal } from '../activities/DeleteActivityModal';
 import {
   Activity,
   ActivityVersionSnapshot,
   CreateScenarioDto,
+  HierarchyNode,
   Scenario,
   UpdateScenarioDto,
 } from '../../types';
@@ -32,6 +37,7 @@ import { labels } from '../../constants/labels';
 interface ScenarioSelectorDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  hierarchyNodes?: HierarchyNode[];
 }
 
 type DrawerMode = 'list' | 'create' | 'detail';
@@ -39,6 +45,7 @@ type DrawerMode = 'list' | 'create' | 'detail';
 export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
   isOpen,
   onClose,
+  hierarchyNodes = [],
 }) => {
   const {
     scenarios,
@@ -66,11 +73,10 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
 
   const [mode, setMode] = useState<DrawerMode>('list');
   const [detailScenarioId, setDetailScenarioId] = useState<string | null>(null);
-  const [commitReplaceTarget, setCommitReplaceTarget] = useState<Scenario | null>(null);
 
-  const [scenFilters, setScenFilters] = useState<SectionFilters>(DEFAULT_SECTION_FILTERS);
-  const [actFilters, setActFilters] = useState<SectionFilters>(DEFAULT_SECTION_FILTERS);
-  const [adjFilters, setAdjFilters] = useState<SectionFilters>(DEFAULT_SECTION_FILTERS);
+  const [scenFilters, setScenFilters] = useState<ScenarioFilters>(DEFAULT_SCENARIO_FILTERS);
+  const [actFilters, setActFilters] = useState<ActivityFilterState>(DEFAULT_ACTIVITY_FILTERS);
+  const [adjFilters, setAdjFilters] = useState<ActivityFilterState>(DEFAULT_ACTIVITY_FILTERS);
 
   const [versionsTarget, setVersionsTarget] = useState<Activity | null>(null);
   const [deleteActivityTarget, setDeleteActivityTarget] = useState<{ id: string; name: string } | null>(null);
@@ -87,6 +93,11 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
   const activityById = useMemo(
     () => new Map(activities.map((a) => [a.id, a])),
     [activities]
+  );
+
+  const nodeById = useMemo(
+    () => new Map(hierarchyNodes.map((n) => [n.id, n])),
+    [hierarchyNodes]
   );
 
   const detailScenario = useMemo(
@@ -108,51 +119,42 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
     return scenarios.filter((s) => {
       if (q && !s.name.toLowerCase().includes(q)) return false;
       if (scenFilters.status !== 'all' && s.status !== scenFilters.status) return false;
-      if (!matchesDateFilter(s.lastModified, scenFilters.date)) return false;
-      if (scenFilters.kind !== 'all') {
-        const hasKind = (s.items || []).some((ref) => {
-          const item = activityById.get(ref.activityId);
-          return item && item.kind === scenFilters.kind;
-        });
-        if (!hasKind) return false;
-      }
-      if (scenFilters.driverId !== 'all') {
-        const hasDriver = (s.items || []).some((ref) => {
-          const item = activityById.get(ref.activityId);
-          return item && item.driverIds.includes(scenFilters.driverId as any);
-        });
-        if (!hasDriver) return false;
-      }
       return true;
     });
-  }, [scenarios, scenFilters, activityById]);
-
-  const filterItems = (list: Activity[], f: SectionFilters) => {
-    const q = f.search.trim().toLowerCase();
-    return list.filter((a) => {
-      if (q && !a.name.toLowerCase().includes(q)) return false;
-      if (f.driverId !== 'all' && !a.driverIds.includes(f.driverId as any)) return false;
-      if (f.status === 'enabled' && !a.enabled) return false;
-      if (f.status === 'disabled' && a.enabled) return false;
-      if (!matchesDateFilter(a.updatedAt, f.date)) return false;
-      return true;
-    });
-  };
+  }, [scenarios, scenFilters]);
 
   const filteredActivities = useMemo(
-    () => filterItems(onlyActivities, actFilters),
-    [onlyActivities, actFilters]
+    () => filterActivities(onlyActivities, actFilters, nodeById, drivers),
+    [onlyActivities, actFilters, nodeById, drivers]
   );
   const filteredAdjustments = useMemo(
-    () => filterItems(onlyAdjustments, adjFilters),
-    [onlyAdjustments, adjFilters]
+    () => filterActivities(onlyAdjustments, adjFilters, nodeById, drivers),
+    [onlyAdjustments, adjFilters, nodeById, drivers]
   );
 
-  const scenarioHasUpdates = (scen: Scenario) =>
-    (scen.items || []).some((ref) => {
+  const getOutdatedItems = (scen: Scenario): OutdatedScenarioItem[] => {
+    const list: OutdatedScenarioItem[] = [];
+    for (const ref of scen.items || []) {
       const act = activityById.get(ref.activityId);
-      return Boolean(act && act.version > ref.version);
+      if (act && act.version > ref.version) {
+        list.push({
+          activityId: ref.activityId,
+          name: act.name,
+          fromVersion: ref.version,
+          toVersion: act.version,
+        });
+      }
+    }
+    return list;
+  };
+
+  const handleUpdateOutdatedItems = async (scen: Scenario) => {
+    const nextItems = (scen.items || []).map((ref) => {
+      const act = activityById.get(ref.activityId);
+      return act && act.version > ref.version ? { ...ref, version: act.version } : ref;
     });
+    await handleUpdateScenario(scen.id, { items: nextItems });
+  };
 
   const handleClose = () => {
     setMode('list');
@@ -178,15 +180,6 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
     } catch (err: any) {
       addToast(err?.message || labels.toasts.commitError, 'error');
     }
-  };
-
-  const handleCommitFromCard = (scen: Scenario) => {
-    if (isCycleFrozen) return;
-    if (committedScenario && committedScenario.id !== scen.id) {
-      setCommitReplaceTarget(scen);
-      return;
-    }
-    void runCommit(scen.id);
   };
 
   const handleDeleteScenario = (scenario: Scenario) => {
@@ -248,6 +241,7 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
           <CreateScenarioView
             activities={activities}
             drivers={drivers}
+            hierarchyNodes={hierarchyNodes}
             committedScenario={committedScenario}
             isCycleFrozen={isCycleFrozen}
             isSubmitting={isCreating}
@@ -290,8 +284,6 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
               <SectionFilterBar
                 filters={scenFilters}
                 onChange={setScenFilters}
-                drivers={drivers}
-                showKindFilter
                 placeholder="Search scenarios…"
                 statusOptions={[
                   { value: 'all', label: 'All statuses' },
@@ -317,13 +309,13 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                       key={scen.id}
                       scenario={scen}
                       isActive={activeScenario?.id === scen.id}
-                      hasUpdates={scenarioHasUpdates(scen)}
-                      isCycleFrozen={isCycleFrozen}
+                      outdatedItems={getOutdatedItems(scen)}
+                      isUpdating={isUpdating}
                       onSelect={(s) => {
                         setDetailScenarioId(s.id);
                         setMode('detail');
                       }}
-                      onCommit={handleCommitFromCard}
+                      onUpdateItems={handleUpdateOutdatedItems}
                       onDelete={handleDeleteScenario}
                     />
                   ))}
@@ -337,16 +329,12 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                 Activities ({filteredActivities.length})
               </h3>
 
-              <SectionFilterBar
+              <ActivityFilterBar
                 filters={actFilters}
                 onChange={setActFilters}
+                hierarchyNodes={hierarchyNodes}
                 drivers={drivers}
                 placeholder="Search activities…"
-                statusOptions={[
-                  { value: 'all', label: 'All statuses' },
-                  { value: 'enabled', label: 'Enabled' },
-                  { value: 'disabled', label: 'Disabled' },
-                ]}
               />
 
               {isLoadingActivities ? (
@@ -362,6 +350,7 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                       key={act.id}
                       activity={act}
                       drivers={drivers}
+                      nodeById={nodeById}
                       onToggleEnabled={handleToggleActivity}
                       onEdit={handleEditActivity}
                       onVersions={setVersionsTarget}
@@ -379,16 +368,12 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                 Adjustments ({filteredAdjustments.length})
               </h3>
 
-              <SectionFilterBar
+              <ActivityFilterBar
                 filters={adjFilters}
                 onChange={setAdjFilters}
+                hierarchyNodes={hierarchyNodes}
                 drivers={drivers}
                 placeholder="Search adjustments…"
-                statusOptions={[
-                  { value: 'all', label: 'All statuses' },
-                  { value: 'enabled', label: 'Enabled' },
-                  { value: 'disabled', label: 'Disabled' },
-                ]}
               />
 
               {isLoadingActivities ? (
@@ -404,6 +389,7 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                       key={adj.id}
                       activity={adj}
                       drivers={drivers}
+                      nodeById={nodeById}
                       onToggleEnabled={handleToggleActivity}
                       onEdit={handleEditActivity}
                       onVersions={setVersionsTarget}
@@ -417,25 +403,6 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
           </div>
         )}
       </Drawer>
-
-      <ConfirmDialog
-        isOpen={!!commitReplaceTarget}
-        onClose={() => setCommitReplaceTarget(null)}
-        onConfirm={() => {
-          if (commitReplaceTarget) {
-            const targetId = commitReplaceTarget.id;
-            setCommitReplaceTarget(null);
-            void runCommit(targetId);
-          }
-        }}
-        title="Replace committed scenario?"
-        message={
-          commitReplaceTarget && committedScenario
-            ? `Committing "${commitReplaceTarget.name}" will replace currently committed scenario "${committedScenario.name}".`
-            : ''
-        }
-        confirmLabel="Commit"
-      />
 
       <ActivityVersionsModal
         activity={versionsTarget}

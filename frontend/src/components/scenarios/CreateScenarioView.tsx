@@ -1,10 +1,21 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, Search, Check } from 'lucide-react';
-import { Activity, CreateScenarioDto, DemandDriver, Scenario } from '../../types';
+import { ArrowLeft, Check } from 'lucide-react';
+import { Activity, CreateScenarioDto, DemandDriver, HierarchyNode, Scenario } from '../../types';
+import { ActivityFilterBar } from './ActivityFilterBar';
+import {
+  ActivityFilterState,
+  DEFAULT_ACTIVITY_FILTERS,
+  filterActivities,
+  formatCustomerScope,
+  formatImpact,
+  formatPeriodRange,
+  formatProductScope,
+} from './activityHelpers';
 
 interface CreateScenarioViewProps {
   activities: Activity[];
   drivers: DemandDriver[];
+  hierarchyNodes: HierarchyNode[];
   committedScenario?: Scenario;
   isCycleFrozen: boolean;
   isSubmitting: boolean;
@@ -15,6 +26,7 @@ interface CreateScenarioViewProps {
 export const CreateScenarioView: React.FC<CreateScenarioViewProps> = ({
   activities,
   drivers,
+  hierarchyNodes,
   committedScenario,
   isCycleFrozen,
   isSubmitting,
@@ -22,30 +34,39 @@ export const CreateScenarioView: React.FC<CreateScenarioViewProps> = ({
   onCreate,
 }) => {
   const [name, setName] = useState('');
-  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<ActivityFilterState>(DEFAULT_ACTIVITY_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [commitOnCreate, setCommitOnCreate] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [error, setError] = useState('');
 
   const driverMap = useMemo(() => new Map(drivers.map((d) => [d.id, d.label])), [drivers]);
+  const nodeById = useMemo(
+    () => new Map(hierarchyNodes.map((n) => [n.id, n])),
+    [hierarchyNodes]
+  );
 
-  const filteredItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return activities;
-    return activities.filter(
-      (a) =>
-        a.name.toLowerCase().includes(q) ||
-        a.kind.toLowerCase().includes(q) ||
-        a.driverIds.some((id) => (driverMap.get(id) || id).toLowerCase().includes(q))
-    );
-  }, [activities, search, driverMap]);
+  const filteredItems = useMemo(
+    () => filterActivities(activities, filters, nodeById, drivers),
+    [activities, filters, nodeById, drivers]
+  );
 
   const toggleItem = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
+      return next;
+    });
+    setError('');
+  };
+
+  const handleSelectAllFiltered = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const item of filteredItems) {
+        next.add(item.id);
+      }
       return next;
     });
     setError('');
@@ -111,27 +132,51 @@ export const CreateScenarioView: React.FC<CreateScenarioViewProps> = ({
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-text-primary">
-            Select activities & adjustments ({selectedIds.size})
+            Select activities & adjustments ({selectedIds.size} selected)
           </span>
+          {filteredItems.length > 0 && (
+            <button
+              type="button"
+              onClick={handleSelectAllFiltered}
+              className="text-[11px] font-semibold text-primary-700 hover:underline cursor-pointer shrink-0"
+            >
+              Select all filtered
+            </button>
+          )}
         </div>
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-text-secondary absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search activities & adjustments…"
-            className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-surface border border-border rounded-card focus:outline-none focus:border-primary-700"
-          />
-        </div>
+
+        <ActivityFilterBar
+          filters={filters}
+          onChange={setFilters}
+          hierarchyNodes={hierarchyNodes}
+          drivers={drivers}
+          placeholder="Search activities & adjustments…"
+        />
+
         <div className="max-h-60 overflow-y-auto border border-border rounded-card divide-y divide-border bg-surface">
           {filteredItems.length === 0 ? (
             <div className="p-4 text-center text-xs text-text-secondary">No matching items.</div>
           ) : (
             filteredItems.map((item) => {
               const checked = selectedIds.has(item.id);
+              const productScope = formatProductScope(item.scope?.nodeIds || [], nodeById);
+              const customerScope = formatCustomerScope(item.scope?.apgs || []);
+              const periodRange = formatPeriodRange(
+                item.scope?.monthRange?.from,
+                item.scope?.monthRange?.to
+              );
+              const impact = formatImpact(item.totalUpliftUnits, item.totalUpliftPct);
+              const driverLabel =
+                item.driverIds && item.driverIds.length > 0
+                  ? driverMap.get(item.driverIds[0]) || item.driverIds[0]
+                  : null;
+              const scopeParts = [productScope.label, customerScope.label, periodRange].filter(Boolean);
+              const scopeTooltip = [productScope.tooltip, customerScope.tooltip, periodRange]
+                .filter(Boolean)
+                .join(' · ');
+
               return (
                 <button
                   key={item.id}
@@ -150,17 +195,42 @@ export const CreateScenarioView: React.FC<CreateScenarioViewProps> = ({
                   >
                     {checked && <Check className="w-3 h-3" />}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs font-semibold text-text-primary truncate">
-                        {item.name}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {/* Line 1: Name, kind, version + impact */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-text-primary truncate">
+                          {item.name}
+                        </span>
+                        <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-bg-subtle text-text-secondary border border-border shrink-0">
+                          {item.kind === 'adjustment' ? 'Adjustment' : 'Activity'}
+                        </span>
+                        <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-primary-100 text-primary-900 shrink-0">
+                          v{item.version || 1}
+                        </span>
+                      </div>
+                      <span
+                        className={`text-[11px] font-semibold shrink-0 ${
+                          impact.isNegative ? 'text-negative' : 'text-emerald-700'
+                        }`}
+                      >
+                        {impact.text}
                       </span>
-                      <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-bg-subtle text-text-secondary border border-border">
-                        {item.kind === 'adjustment' ? 'Adjustment' : 'Activity'}
+                    </div>
+
+                    {/* Line 2: Real scope + driver chip */}
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="text-[11px] text-text-secondary truncate"
+                        title={scopeTooltip}
+                      >
+                        {scopeParts.join(' · ')}
                       </span>
-                      <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-primary-100 text-primary-900">
-                        v{item.version || 1}
-                      </span>
+                      {driverLabel && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-bg-subtle text-text-secondary border border-border shrink-0">
+                          {driverLabel}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </button>

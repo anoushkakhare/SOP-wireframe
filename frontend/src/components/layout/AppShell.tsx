@@ -169,7 +169,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         onClose={() => setCommentsDrawerOpen(false)}
       />
 
-      <ScenarioSelectorDrawer isOpen={isScenarioOpen} onClose={onCloseScenario} />
+      <ScenarioSelectorDrawer
+        isOpen={isScenarioOpen}
+        onClose={onCloseScenario}
+        hierarchyNodes={hierarchyNodes}
+      />
 
       <ConfirmDialog
         isOpen={!!deleteTarget}
