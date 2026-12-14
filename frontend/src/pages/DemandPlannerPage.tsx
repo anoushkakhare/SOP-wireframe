@@ -86,6 +86,9 @@ export const DemandPlannerPage: React.FC = () => {
     resetHeaderOnly,
     resetActivity,
     activityMode,
+    activityDraft,
+    highlightChanges,
+    setHighlightChanges,
     tableVisible,
     setTableVisible,
   } = useViewStore();
@@ -99,7 +102,7 @@ export const DemandPlannerPage: React.FC = () => {
   const [treemapDrillOn, setTreemapDrillOn] = React.useState(false);
 
   const { appliedFilters, applyFilters, resetAll, syncWithGrain } = useFilterStore();
-  const { activeScenario } = useScenarioStore();
+  const { activeScenario, isBaselineOnly, customMixIds } = useScenarioStore();
   const {
     setDesegregated,
     discardEdits,
@@ -213,7 +216,7 @@ export const DemandPlannerPage: React.FC = () => {
   const hierarchyNodes = hierarchyQuery.data || [];
 
   const { data: kpis, isLoading: isKpisLoading, isError: isKpisError, error: kpisError, refetch: refetchKpis } = useKpis();
-  const chartData = useChartData();
+  const chartData = useChartData(hierarchyNodes);
   const { data: tableData, isLoading: isTableLoading } = useTableData();
   const { deleteScenario } = useScenarios();
   const { presets, isLoading: isPresetsLoading } = usePresets();
@@ -234,10 +237,11 @@ export const DemandPlannerPage: React.FC = () => {
     } catch {}
   }, [user, isPresetsLoading, presets, hierarchyNodes.length, applyPreset]);
 
-  // Allowed product levels given current scope (all 1..5 in activity edit mode so user can inspect rollups up to Category & override below)
-  const allowed: ProductLevelNum[] = activityMode === 'edit'
-    ? [1, 2, 3, 4, 5]
-    : allowedLevels(scope, hierarchyNodes);
+  // Allowed product levels given current scope (all 1..5 in activity edit mode or highlight-changes mode)
+  const allowed: ProductLevelNum[] =
+    activityMode === 'edit' || highlightChanges
+      ? [1, 2, 3, 4, 5]
+      : allowedLevels(scope, hierarchyNodes);
   // If current level is below min allowed, auto-snap
   React.useEffect(() => {
     if (allowed.length > 0 && !allowed.includes(productLevel)) {
@@ -304,6 +308,42 @@ export const DemandPlannerPage: React.FC = () => {
   const { charts: cl } = labels;
   const levelLabel = LEVEL_MAP[productLevel]?.label || 'Brand';
   const isCompareActive = compare.on && Boolean(compare.b);
+
+  // Auto-ON / Auto-OFF highlightChanges based on entry panel, Viewing selection, and Compare
+  const isEntryPanelOpen = activityMode !== 'none' && Boolean(activityDraft?.scope);
+  const isBaselineSelected = isBaselineOnly || !activeScenario || activeScenario.status === 'committed';
+  const highlightContextKey = isCompareActive
+    ? 'compare'
+    : isEntryPanelOpen
+      ? `entry:${activityDraft?.editingActivityId || 'new'}`
+      : !isBaselineSelected && activeScenario
+        ? `scenario:${activeScenario.id}`
+        : customMixIds.length > 0
+          ? `mix:${customMixIds.slice().sort().join(',')}`
+          : 'none';
+  const prevHighlightContextKeyRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (prevHighlightContextKeyRef.current === highlightContextKey) return;
+    prevHighlightContextKeyRef.current = highlightContextKey;
+    setHighlightChanges(highlightContextKey !== 'compare' && highlightContextKey !== 'none');
+  }, [highlightContextKey, setHighlightChanges]);
+
+  const highlightBanner =
+    highlightChanges && !isCompareActive ? (
+      <div className="px-3.5 py-1 border-b border-border bg-primary-50/50 flex items-center justify-between gap-2 text-[11px] shrink-0">
+        <span className="inline-flex items-center gap-1.5 font-medium text-text-secondary">
+          <span className="w-1.5 h-1.5 rounded-full bg-primary-700 shrink-0" />
+          In context · all products
+        </span>
+        <button
+          type="button"
+          onClick={() => setHighlightChanges(false)}
+          className="text-primary-700 hover:text-primary-900 font-medium underline cursor-pointer"
+        >
+          Back to filtered view
+        </button>
+      </div>
+    ) : undefined;
   const [barChartMode, setBarChartMode] = React.useState<'buildup' | 'byLevel'>(() =>
     isCompareActive ? 'byLevel' : 'buildup',
   );
@@ -597,6 +637,7 @@ export const DemandPlannerPage: React.FC = () => {
                 subtitle={stackedBarSubtitle}
                 onClose={handleRequestCloseFullscreen}
                 headerAction={renderBarHeaderAction(false)}
+                contextBanner={effectiveBarChartMode === 'byLevel' ? highlightBanner : undefined}
                 exportConfig={stackedExportConfig}
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
@@ -650,6 +691,7 @@ export const DemandPlannerPage: React.FC = () => {
                 subtitle={totalRangeText}
                 onClose={handleRequestCloseFullscreen}
                 headerAction={treemapDrillToolbar}
+                contextBanner={highlightBanner}
                 exportConfig={treemapExportConfig}
                 tableSlot={fullscreenTableSlot}
                 visibleRowCount={visibleRowCount}
@@ -697,6 +739,7 @@ export const DemandPlannerPage: React.FC = () => {
               subtitle={stackedBarSubtitle}
               onToggleFullscreen={() => openFullscreen('chart-stacked')}
               headerAction={renderBarHeaderAction(true)}
+              contextBanner={effectiveBarChartMode === 'byLevel' ? highlightBanner : undefined}
               exportConfig={stackedExportConfig}
             >
               {effectiveBarChartMode === 'buildup' ? (
@@ -739,6 +782,7 @@ export const DemandPlannerPage: React.FC = () => {
               subtitle={totalRangeText}
               onToggleFullscreen={() => openFullscreen('chart-treemap')}
               headerAction={treemapDrillToolbar}
+              contextBanner={highlightBanner}
               exportConfig={treemapExportConfig}
             >
               <TreemapChart

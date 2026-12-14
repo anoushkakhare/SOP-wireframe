@@ -182,6 +182,10 @@ export interface StackedBarItem {
   delta?: number;
   segmentsA?: Record<string, number>;
   segmentsB?: Record<string, number>;
+  inScope?: boolean;
+  inScopeSegments?: Record<string, boolean>;
+  changeDelta?: number;
+  changePct?: number;
 }
 
 export interface StackedBarResponse {
@@ -229,6 +233,9 @@ export interface TreemapNode {
   parentName?: string;
   children?: TreemapNode[];
   color?: string;
+  inScope?: boolean;
+  changeDelta?: number;
+  changePct?: number;
 }
 
 export interface TreemapResponse {

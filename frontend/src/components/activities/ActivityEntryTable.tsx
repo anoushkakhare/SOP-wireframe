@@ -224,6 +224,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
     activityDraft,
     updateActivityDraft,
     resetActivity,
+    setActivityPreviewFuLines,
   } = useViewStore();
   const { addToast } = useUiStore();
   const { drivers, previewActivity, isPreviewing, createActivity, isCreating, updateActivity, isUpdating } =
@@ -378,6 +379,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
         });
         if (seq === reqSeqRef.current) {
           setPreviewData(res);
+          setActivityPreviewFuLines(res.fuLines || []);
         }
         return res;
       } catch (err: any) {
@@ -394,6 +396,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
     if (!isOpen) {
       setPreviewData(null);
       setPreviewError(null);
+      setActivityPreviewFuLines([]);
       return;
     }
     const timer = setTimeout(() => {

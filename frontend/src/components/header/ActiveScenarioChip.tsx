@@ -9,8 +9,9 @@ export const ActiveScenarioChip: React.FC = () => {
   const ref = useRef<HTMLDivElement>(null);
   const { scenarios } = useScenarios();
   const { activeScenario, isBaselineOnly, customMixIds, setActiveScenario, setBaselineOnly } = useScenarioStore();
-  const { activityMode } = useViewStore();
+  const { activityMode, compare, highlightChanges, setHighlightChanges } = useViewStore();
   const isActivityActive = activityMode !== 'none';
+  const isCompareActive = compare.on && Boolean(compare.b);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -35,6 +36,9 @@ export const ActiveScenarioChip: React.FC = () => {
       ? `Baseline + ${customMixIds.length} ${customMixIds.length === 1 ? 'item' : 'items'}`
       : 'Baseline'
     : activeScenario.name;
+  const hasChangeContext =
+    isActivityActive || !isBaselineSelected || customMixIds.length > 0;
+  const switchDisabled = isCompareActive || !hasChangeContext;
   const chipTooltip =
     'Choose which scenario layers on top of Baseline (system forecast + committed plan).';
 
@@ -104,6 +108,40 @@ export const ActiveScenarioChip: React.FC = () => {
                 </button>
               );
             })}
+          </div>
+
+          <div className="border-t border-border mt-1 px-3 py-2 flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-text-primary">
+              Highlight changes in charts
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={highlightChanges}
+              aria-label="Highlight changes in charts"
+              disabled={switchDisabled}
+              title={
+                isCompareActive
+                  ? 'Unavailable while Compare is active'
+                  : !hasChangeContext
+                    ? 'Select a scenario or items to highlight changes'
+                    : undefined
+              }
+              onClick={() => setHighlightChanges(!highlightChanges)}
+              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                switchDisabled
+                  ? 'opacity-40 cursor-not-allowed bg-border-strong'
+                  : highlightChanges
+                    ? 'bg-primary-700 cursor-pointer'
+                    : 'bg-border-strong cursor-pointer'
+              }`}
+            >
+              <span
+                className={`inline-block h-3 w-3 transform rounded-full bg-surface shadow-sm transition-transform ${
+                  highlightChanges ? 'translate-x-3.5' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
           </div>
         </div>
       )}
