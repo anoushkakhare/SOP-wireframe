@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
   ClipboardList,
   Plus,
 } from 'lucide-react';
@@ -20,12 +18,6 @@ import {
 import { CatalogRecordDrawer, statusBadgeClass } from './CatalogRecordDrawer';
 import { MasterDataRowActions } from './MasterDataRowActions';
 
-interface CatalogPlanningCardProps {
-  orderNumber?: number;
-  isCollapsed?: boolean;
-  onToggleCollapse?: () => void;
-}
-
 const TABS: MasterDataTabId[] = [
   'new_products',
   'transitions',
@@ -33,15 +25,7 @@ const TABS: MasterDataTabId[] = [
   'end_of_life',
 ];
 
-export const CatalogPlanningCard: React.FC<CatalogPlanningCardProps> = ({
-  orderNumber = 1,
-  isCollapsed: controlledCollapsed,
-  onToggleCollapse,
-}) => {
-  const [internalCollapsed, setInternalCollapsed] = useState(false);
-  const isCollapsed =
-    controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
-
+export const CatalogPlanningCard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<MasterDataTabId>('new_products');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -92,10 +76,6 @@ export const CatalogPlanningCard: React.FC<CatalogPlanningCardProps> = ({
     [allRecords]
   );
 
-  const handleToggle = () => {
-    if (onToggleCollapse) onToggleCollapse();
-    else setInternalCollapsed(!internalCollapsed);
-  };
 
   const handleOpenCreate = () => {
     setEditingId(null);
@@ -192,41 +172,25 @@ export const CatalogPlanningCard: React.FC<CatalogPlanningCardProps> = ({
   return (
     <div className="bg-surface rounded-card border border-border shadow-card overflow-hidden mb-6">
       {/* Card Header */}
-      <button
-        type="button"
-        onClick={handleToggle}
-        className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-bg-page/60 transition-colors cursor-pointer border-b border-border"
-        aria-expanded={!isCollapsed}
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-card bg-primary-50 text-primary-700 flex items-center justify-center font-bold text-sm shrink-0">
-            {orderNumber}
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-text-primary flex items-center gap-2">
-              <ClipboardList className="w-4 h-4 text-primary-700" />
-              <span>{labels.masterData.sections.catalog.label}</span>
-            </h2>
-            <p className="text-xs text-text-secondary">
-              {labels.masterData.sections.catalog.subtitle}
-            </p>
-          </div>
+      <div className="w-full px-5 py-4 flex items-center justify-between border-b border-border">
+        <div>
+          <h2 className="text-base font-bold text-text-primary flex items-center gap-2">
+            <ClipboardList className="w-4 h-4 text-primary-700" />
+            <span>{labels.masterData.sections.catalog.label}</span>
+          </h2>
+          <p className="text-xs text-text-secondary">
+            {labels.masterData.sections.catalog.subtitle}
+          </p>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
           <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-50 text-primary-700 border border-primary-100">
-            {catalogCount} records
+            {labels.masterData.recordCount(catalogCount)}
           </span>
-          {isCollapsed ? (
-            <ChevronDown className="w-5 h-5 text-text-disabled" />
-          ) : (
-            <ChevronUp className="w-5 h-5 text-text-disabled" />
-          )}
         </div>
-      </button>
+      </div>
 
-      {!isCollapsed && (
-        <div className="p-4 sm:p-5 space-y-4">
+      <div className="p-4 sm:p-5 space-y-4">
           {/* 4-Tab Bar + Create Button */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
             <div
@@ -433,7 +397,6 @@ export const CatalogPlanningCard: React.FC<CatalogPlanningCardProps> = ({
             </table>
           </div>
         </div>
-      )}
 
       <CatalogRecordDrawer
         isOpen={isDrawerOpen}

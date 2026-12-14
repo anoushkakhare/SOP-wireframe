@@ -29,12 +29,14 @@ interface SpecialPacksCardProps {
   orderNumber?: number;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  standalone?: boolean;
 }
 
 export const SpecialPacksCard: React.FC<SpecialPacksCardProps> = ({
   orderNumber = 6,
   isCollapsed: controlledCollapsed,
   onToggleCollapse,
+  standalone = false,
 }) => {
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   const isCollapsed = controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
@@ -202,48 +204,65 @@ export const SpecialPacksCard: React.FC<SpecialPacksCardProps> = ({
     }
   };
 
+  const statusBadge = isComboPacksChecked ? (
+    <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-300 flex items-center gap-1">
+      <CheckCircle2 className="w-3.5 h-3.5" />
+      Reviewed
+    </span>
+  ) : (
+    <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-300 flex items-center gap-1">
+      Review Required
+    </span>
+  );
+
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-6">
       {/* Header */}
-      <button
-        type="button"
-        onClick={handleCardToggle}
-        className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-gray-50/60 transition-colors cursor-pointer border-b border-gray-100"
-        aria-expanded={!isCollapsed}
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary-50 text-primary-700 flex items-center justify-center font-bold text-sm">
-            {orderNumber}
-          </div>
+      {standalone ? (
+        <div className="w-full px-5 py-4 flex items-center justify-between border-b border-gray-100">
           <div>
-            <h2 className="text-base font-bold text-gray-900">Special packs</h2>
+            <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+              <Package className="w-4 h-4 text-primary-700" />
+              <span>Special packs</span>
+            </h2>
             <p className="text-xs text-gray-500">
               Promotional bundles, value combo packs, seasonal multipacks &amp; BOM explosion
             </p>
           </div>
+          <div className="flex items-center gap-3">{statusBadge}</div>
         </div>
+      ) : (
+        <button
+          type="button"
+          onClick={handleCardToggle}
+          className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-gray-50/60 transition-colors cursor-pointer border-b border-gray-100"
+          aria-expanded={!isCollapsed}
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-primary-50 text-primary-700 flex items-center justify-center font-bold text-sm">
+              {orderNumber}
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-gray-900">Special packs</h2>
+              <p className="text-xs text-gray-500">
+                Promotional bundles, value combo packs, seasonal multipacks &amp; BOM explosion
+              </p>
+            </div>
+          </div>
 
-        <div className="flex items-center gap-3">
-          {isComboPacksChecked ? (
-            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-300 flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Reviewed
-            </span>
-          ) : (
-            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-300 flex items-center gap-1">
-              Review Required
-            </span>
-          )}
-          {isCollapsed ? (
-            <ChevronDown className="w-5 h-5 text-gray-400" />
-          ) : (
-            <ChevronUp className="w-5 h-5 text-gray-400" />
-          )}
-        </div>
-      </button>
+          <div className="flex items-center gap-3">
+            {statusBadge}
+            {isCollapsed ? (
+              <ChevronDown className="w-5 h-5 text-gray-400" />
+            ) : (
+              <ChevronUp className="w-5 h-5 text-gray-400" />
+            )}
+          </div>
+        </button>
+      )}
 
       {/* Body */}
-      {!isCollapsed && (
+      {(standalone || !isCollapsed) && (
         <div className="p-5 space-y-4">
           {/* Banner: "Combo pack build logic ships in the final delivery" */}
           <div className="flex items-center gap-3 p-3.5 bg-blue-50/80 border border-blue-200 rounded-lg text-blue-900 text-xs shadow-xs">

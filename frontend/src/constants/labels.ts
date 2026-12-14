@@ -800,6 +800,7 @@ export const labels = {
     exportTooltip: 'Master data summary',
     navAriaLabel: 'Master data sections navigation',
     jumpToSection: 'Jump to section',
+    recordCount: (count: number) => `${count} ${count === 1 ? 'record' : 'records'}`,
     sections: {
       catalog: {
         label: 'Catalog planning',

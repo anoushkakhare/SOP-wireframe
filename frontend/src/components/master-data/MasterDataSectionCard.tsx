@@ -1,8 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  ChevronDown,
-  ChevronUp,
   LucideIcon,
   Plus,
 } from 'lucide-react';
@@ -24,26 +22,17 @@ export type SingleTabSectionId = 'customer_planning' | 'uom' | 'list_price';
 
 interface MasterDataSectionCardProps {
   tab: SingleTabSectionId;
-  orderNumber: number;
   title: string;
   subtitle: string;
   icon: LucideIcon;
-  isCollapsed?: boolean;
-  onToggleCollapse?: () => void;
 }
 
 export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
   tab,
-  orderNumber,
   title,
   subtitle,
   icon: Icon,
-  isCollapsed: controlledCollapsed,
-  onToggleCollapse,
 }) => {
-  const [internalCollapsed, setInternalCollapsed] = useState(false);
-  const isCollapsed =
-    controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -74,10 +63,6 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
     [allRecords, editingId]
   );
 
-  const handleToggle = () => {
-    if (onToggleCollapse) onToggleCollapse();
-    else setInternalCollapsed(!internalCollapsed);
-  };
 
   const handleOpenCreate = () => {
     setEditingId(null);
@@ -149,39 +134,23 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
 
   return (
     <div className="bg-surface rounded-card border border-border shadow-card overflow-hidden mb-6">
-      <button
-        type="button"
-        onClick={handleToggle}
-        className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-bg-page/60 transition-colors cursor-pointer border-b border-border"
-        aria-expanded={!isCollapsed}
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-card bg-primary-50 text-primary-700 flex items-center justify-center font-bold text-sm shrink-0">
-            {orderNumber}
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-text-primary flex items-center gap-2">
-              <Icon className="w-4 h-4 text-primary-700" />
-              <span>{title}</span>
-            </h2>
-            <p className="text-xs text-text-secondary">{subtitle}</p>
-          </div>
+      <div className="w-full px-5 py-4 flex items-center justify-between border-b border-border">
+        <div>
+          <h2 className="text-base font-bold text-text-primary flex items-center gap-2">
+            <Icon className="w-4 h-4 text-primary-700" />
+            <span>{title}</span>
+          </h2>
+          <p className="text-xs text-text-secondary">{subtitle}</p>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
           <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-50 text-primary-700 border border-primary-100">
-            {tabRecords.length} records
+            {labels.masterData.recordCount(tabRecords.length)}
           </span>
-          {isCollapsed ? (
-            <ChevronDown className="w-5 h-5 text-text-disabled" />
-          ) : (
-            <ChevronUp className="w-5 h-5 text-text-disabled" />
-          )}
         </div>
-      </button>
+      </div>
 
-      {!isCollapsed && (
-        <div className="p-4 sm:p-5 space-y-4">
+      <div className="p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-end">
             <button
               type="button"
@@ -373,7 +342,6 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
             </table>
           </div>
         </div>
-      )}
 
       <CatalogRecordDrawer
         isOpen={isDrawerOpen}

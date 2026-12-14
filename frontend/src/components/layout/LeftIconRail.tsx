@@ -18,7 +18,7 @@ import {
 import {
   MASTER_DATA_SECTIONS,
   useMasterDataNavStore,
-  scrollToMasterDataSection,
+  selectMasterDataSection,
 } from '../../pages/masterData/sections';
 
 export const NAV_RAIL_WIDTH = 72;
@@ -225,11 +225,11 @@ export const LeftIconRail: React.FC = () => {
                 : page.id === 'master-data' && isMasterData
                   ? MASTER_DATA_SECTIONS.map((s) => ({
                       id: s.id,
-                      n: s.n,
+                      n: null as number | null,
                       label: s.label,
                       short: s.short,
                       icon: s.icon,
-                      onClick: () => scrollToMasterDataSection(s.id),
+                      onClick: () => selectMasterDataSection(s.id),
                       isActive: activeMasterDataSectionId === s.id,
                       status: null,
                     }))
@@ -311,7 +311,7 @@ export const LeftIconRail: React.FC = () => {
                             <button
                               type="button"
                               onClick={section.onClick}
-                              aria-label={`${section.n}. ${section.label}`}
+                              aria-label={section.n != null ? `${section.n}. ${section.label}` : section.label}
                               aria-current={section.isActive ? 'true' : undefined}
                               className={`w-full min-h-[38px] py-1 rounded-lg flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer relative focus-visible:ring-2 focus-visible:ring-primary-700 focus:outline-none ${
                                 section.isActive
@@ -348,7 +348,7 @@ export const LeftIconRail: React.FC = () => {
                               <div className="absolute left-[76px] top-1/2 -translate-y-1/2 px-2.5 py-1.5 bg-text-primary text-white text-xs font-medium rounded-md shadow-lg whitespace-nowrap z-50 pointer-events-none animate-in fade-in slide-in-from-left-1 duration-150">
                                 <div className="flex items-center gap-1.5">
                                   <span>
-                                    {section.n}. {section.label}
+                                    {section.n != null ? `${section.n}. ${section.label}` : section.label}
                                   </span>
                                   {isLocked && <Lock className="w-3 h-3 text-warning" />}
                                 </div>
