@@ -1,4 +1,4 @@
-import { DATA_RANGE } from '../config';
+import { ACTUALS_CUTOFF, DATA_RANGE } from '../config';
 import {
   Activity,
   ActivityFlag,
@@ -230,7 +230,39 @@ export class ActivityService {
     const monthWeights = getWeekWeightsForGrain('month');
     const last6ActualMonths = allMonthPeriods.filter((p) => p.isActual).slice(-SHARE_HISTORY_MONTHS);
 
-    const { activePeriods } = getPeriodsForGrain(grain, fromLabel, toLabel);
+    const { activePeriods: rawActivePeriods } = getPeriodsForGrain(grain, fromLabel, toLabel);
+    const isCoarseGrain = grain === 'quarter' || grain === 'half' || grain === 'year';
+    const firstForecastMonthStart = `${ACTUALS_CUTOFF.slice(0, 7)}-01`;
+    const activePeriods = rawActivePeriods.filter((p) =>
+      isCoarseGrain ? !p.isActual && p.start >= firstForecastMonthStart : !p.isActual
+    );
+    if (activePeriods.length === 0) {
+      errors.push({
+        code: 'NO_FORECAST_PERIODS',
+        severity: 'error',
+        message: isCoarseGrain
+          ? 'Contains actualized months – switch to Month or choose a later range.'
+          : 'No forecast periods remain in the selected range.',
+      });
+      return {
+        preview: {
+          periods: [],
+          fuLines: [],
+          rollupsByLevel: {},
+          rowsByLevel: {},
+          reconciliation: { hasMismatch: false, mismatchCount: 0, mismatchedCells: [] },
+          delta: { total: 0, byPeriod: {} },
+          flags,
+          errors,
+          warnings,
+        },
+        fuDeltas: [],
+        summary: { totalUpliftUnits: 0, totalUpliftPct: 0 },
+        errors,
+        warnings,
+        hasMismatch: false,
+      };
+    }
     const periodLabels = activePeriods.map((p) => p.label);
     const grainWeights = getWeekWeightsForGrain(grain);
 

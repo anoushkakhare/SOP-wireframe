@@ -3,14 +3,14 @@
  * One function ensures KPIs, charts, treemap and table always match.
  */
 import masterData from '../data/masterData.json';
-import { DATA_RANGE } from '../config';
+import { ACTUALS_CUTOFF, DATA_RANGE } from '../config';
 import { DraftEditOverlay } from '../types';
 import { activityRepository } from '../repositories/activityRepository';
 import { scenarioRepository } from '../repositories/scenarioRepository';
 
 export type MasterItem = typeof masterData.items[number];
 
-const TODAY = '2026-11-17';
+const TODAY = ACTUALS_CUTOFF;
 
 export interface PeriodInfo {
   label: string;

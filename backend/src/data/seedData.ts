@@ -54,33 +54,33 @@ export async function seedDefaultData(): Promise<void> {
 
   const priceQ2 = await activityService.createActivity(DEFAULT_PLANNER, {
     kind: 'activity',
-    name: 'Price increase Q2',
+    name: 'Price increase Q1 27',
     driverIds: ['price_change'],
-    notes: 'Q2 pack-price architecture revision on Sunsilk General Trade.',
+    notes: 'Q1 27 pack-price architecture revision on Sunsilk General Trade.',
     scope: {
       productLevel: 3,
       nodeIds: ['br_sunsilk'],
       apgs: ['General Trade'],
       timeGrain: 'month',
-      monthRange: { from: 'Apr 26', to: 'Jun 26' },
+      monthRange: { from: 'Jan 27', to: 'Mar 27' },
     },
     inputLevel: 3,
     uplift: {
       mode: 'abs',
-      byPeriod: { 'Apr 26': 6500, 'May 26': 6500, 'Jun 26': 6500 },
+      byPeriod: { 'Jan 27': 6500, 'Feb 27': 6500, 'Mar 27': 6500 },
       byRow: {
         'br_sunsilk__General Trade': {
           nodeId: 'br_sunsilk',
           apg: 'General Trade',
           sameInAllPeriods: true,
           uniformValue: 6500,
-          byPeriod: { 'Apr 26': 6500, 'May 26': 6500, 'Jun 26': 6500 },
+          byPeriod: { 'Jan 27': 6500, 'Feb 27': 6500, 'Mar 27': 6500 },
         },
       },
     },
     overrides: [],
     measure: 'units',
-    note: 'Q2 price elasticity assumption',
+    note: 'Q1 27 price elasticity assumption',
   });
 
   const rawMaterialRisk = await activityService.createActivity(DEFAULT_PLANNER, {

@@ -1,5 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Megaphone, RotateCcw, Sliders, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  Briefcase,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  CircleDot,
+  DollarSign,
+  Megaphone,
+  Pencil,
+  Rocket,
+  RotateCcw,
+  Sliders,
+  Sparkles,
+  Tag,
+  Target,
+} from 'lucide-react';
 import {
   ActivityEntryTableRow,
   ActivityReconciliationSummary,
@@ -12,6 +28,7 @@ import {
   ActivityPreviewResponse,
   ActivityRowEntry,
   ActivityValidationIssue,
+  DemandDriverId,
   HierarchyNode,
   ProductLevelNum,
 } from '../../types';
@@ -23,8 +40,29 @@ import { useActivities } from '../../hooks/useActivities';
 import { TableScale, formatScaledNumber } from '../../utils/tableScale';
 import { DockResizeHandle } from '../table/DockResizeHandle';
 import { ConfirmDialog } from '../layout/ConfirmDialog';
-import { ActivitySaveDialog } from './ActivitySaveDialog';
 import { ActivityWarningsDialog } from './ActivityWarningsDialog';
+
+function getDriverIcon(driverId?: DemandDriverId) {
+  switch (driverId) {
+    case 'promotion_discount':
+      return Tag;
+    case 'price_change':
+      return DollarSign;
+    case 'trade_scheme':
+      return Briefcase;
+    case 'marketing_campaign':
+      return Megaphone;
+    case 'launch_distribution':
+      return Rocket;
+    case 'competitor_activity':
+      return Target;
+    case 'festive_seasonal':
+      return Sparkles;
+    case 'other':
+    default:
+      return CircleDot;
+  }
+}
 
 function getRowLevelValue(row: ActivityEntryTableRow, levelId: number): string {
   switch (levelId) {
@@ -161,16 +199,15 @@ interface ActivityEntryTableProps {
   onHeightChange?: (height: number) => void;
 }
 
-const MIN_DOCK_HEIGHT = 220;
+const MIN_DOCK_HEIGHT = 110;
 const COLLAPSED_DOCK_HEIGHT = 48;
 
-function getDefaultDockHeight(): number {
-  if (typeof window === 'undefined') return 360;
-  const ratio = window.innerWidth < 1024 ? 0.6 : 0.45;
-  return Math.max(MIN_DOCK_HEIGHT, Math.round(window.innerHeight * ratio));
+function getMaxAutoHeight(): number {
+  if (typeof window === 'undefined') return 450;
+  return Math.max(MIN_DOCK_HEIGHT, Math.floor(window.innerHeight * 0.5));
 }
 
-function getMaxDockHeight(): number {
+function getMaxDragHeight(): number {
   if (typeof window === 'undefined') return 640;
   return Math.max(MIN_DOCK_HEIGHT, Math.floor(window.innerHeight * 0.8));
 }
@@ -189,7 +226,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
     resetActivity,
   } = useViewStore();
   const { addToast } = useUiStore();
-  const { previewActivity, isPreviewing, createActivity, isCreating, updateActivity, isUpdating } =
+  const { drivers, previewActivity, isPreviewing, createActivity, isCreating, updateActivity, isUpdating } =
     useActivities();
 
   const [viewMode, setViewMode] = useState<'edit' | 'delta'>('edit');
@@ -199,14 +236,14 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [pendingWarnings, setPendingWarnings] = useState<ActivityValidationIssue[]>([]);
   const [isWarningsOpen, setIsWarningsOpen] = useState(false);
-  const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
-  const [pendingNote, setPendingNote] = useState('');
   const [isBalancing, setIsBalancing] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [panelHeight, setPanelHeight] = useState<number>(() => getDefaultDockHeight());
-  const [maxHeight, setMaxHeight] = useState<number>(() => getMaxDockHeight());
-  const [defaultHeight, setDefaultHeight] = useState<number>(() => getDefaultDockHeight());
+  const [manualHeight, setManualHeight] = useState<number | null>(null);
+  const [measuredHeight, setMeasuredHeight] = useState<number>(COLLAPSED_DOCK_HEIGHT);
+  const [maxAutoHeight, setMaxAutoHeight] = useState<number>(() => getMaxAutoHeight());
+  const [maxDragHeight, setMaxDragHeight] = useState<number>(() => getMaxDragHeight());
+  const sectionRef = useRef<HTMLElement | null>(null);
   const reqSeqRef = useRef(0);
   const initialDraftSnapshotRef = useRef<string | null>(null);
   const draftSessionKeyRef = useRef<string | null>(null);
@@ -216,11 +253,13 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
 
   useEffect(() => {
     const onResize = () => {
-      const nextMax = getMaxDockHeight();
-      const nextDefault = getDefaultDockHeight();
-      setMaxHeight(nextMax);
-      setDefaultHeight(nextDefault);
-      setPanelHeight((prev) => Math.min(nextMax, Math.max(MIN_DOCK_HEIGHT, prev)));
+      const nextAuto = getMaxAutoHeight();
+      const nextDrag = getMaxDragHeight();
+      setMaxAutoHeight(nextAuto);
+      setMaxDragHeight(nextDrag);
+      setManualHeight((prev) =>
+        prev !== null ? Math.min(nextDrag, Math.max(MIN_DOCK_HEIGHT, prev)) : null
+      );
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -236,7 +275,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
           overrides: activityDraft.overrides,
         });
         setIsCollapsed(false);
-        setPanelHeight(getDefaultDockHeight());
+        setManualHeight(null);
       }
     } else {
       draftSessionKeyRef.current = null;
@@ -245,8 +284,28 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
     }
   }, [isOpen, activityDraft]);
 
-  const effectiveHeight = Math.min(maxHeight, Math.max(MIN_DOCK_HEIGHT, panelHeight));
-  const reportedHeight = !isOpen ? 0 : isCollapsed ? COLLAPSED_DOCK_HEIGHT : effectiveHeight;
+  useEffect(() => {
+    if (!isOpen) {
+      setMeasuredHeight(0);
+      return;
+    }
+    const el = sectionRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const h = Math.round(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
+        if (h > 0) setMeasuredHeight(h);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isOpen]);
+
+  const reportedHeight = !isOpen
+    ? 0
+    : isCollapsed
+      ? COLLAPSED_DOCK_HEIGHT
+      : manualHeight ?? measuredHeight;
 
   useEffect(() => {
     onHeightChange?.(reportedHeight);
@@ -279,7 +338,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
   }, [isSaving, hasUnsavedChanges, handleConfirmDiscard]);
 
   useEffect(() => {
-    if (!isOpen || isSaveDialogOpen || isWarningsOpen || isDiscardOpen) return;
+    if (!isOpen || isWarningsOpen || isDiscardOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -288,7 +347,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, isSaveDialogOpen, isWarningsOpen, isDiscardOpen, handleRequestClose]);
+  }, [isOpen, isWarningsOpen, isDiscardOpen, handleRequestClose]);
 
   const scope = activityDraft?.scope ?? null;
   const entryLevel: ProductLevelNum =
@@ -686,7 +745,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
     }
   };
 
-  const handleSave = async (acknowledgeWarnings = false, note = '') => {
+  const handleSave = async (acknowledgeWarnings = false) => {
     if (!activityDraft.scope) return;
     setSaveError(null);
     const payload = {
@@ -700,7 +759,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
       overrides: activityDraft.overrides,
       measure,
       acknowledgeWarnings,
-      note,
+      note: '',
     };
     try {
       if (activityDraft.editingActivityId) {
@@ -711,19 +770,14 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
         addToast(labels.activity.toasts.created, 'success');
       }
       setIsWarningsOpen(false);
-      setIsSaveDialogOpen(false);
       setPendingWarnings([]);
-      setPendingNote('');
       resetActivity();
     } catch (err: any) {
       const data = err?.data;
       if (data?.requiresAcknowledgement && Array.isArray(data.warnings) && data.warnings.length > 0) {
-        setPendingNote(note);
-        setIsSaveDialogOpen(false);
         setPendingWarnings(data.warnings);
         setIsWarningsOpen(true);
       } else {
-        setIsSaveDialogOpen(false);
         setSaveError(err?.message || labels.activity.toasts.createError);
       }
     }
@@ -750,6 +804,11 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
     isPctValue ? inputVal : inputVal * tableScale.divisor;
 
   const HeaderIcon = activityDraft.kind === 'adjustment' ? Sliders : Megaphone;
+  const primaryDriverId = activityDraft.driverIds?.[0];
+  const driverLabel =
+    drivers.find((d) => d.id === primaryDriverId)?.label ||
+    (primaryDriverId ? primaryDriverId.replace(/_/g, ' ') : '');
+  const DriverIcon = getDriverIcon(primaryDriverId);
   const hardError = previewData?.errors?.[0]?.message || previewError || saveError;
   const saveBlocked =
     isSaving ||
@@ -757,27 +816,28 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
     reconciliation.hasMismatch ||
     Boolean(previewData?.errors?.length) ||
     rows.length === 0;
-  const headerTitle = activityDraft.editingActivityId
-    ? labels.activity.editBar.editingBanner(
-        activityDraft.name,
-        activityDraft.baseVersion ?? activityDraft.editingVersion ?? 1,
-        (activityDraft.editingVersion ?? 1) + 1
-      )
-    : labels.activity.editBar.titleByKind(activityDraft.kind, activityDraft.name);
+  const currentDockHeight = manualHeight ?? measuredHeight;
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Activity and adjustment entry table"
-      style={isCollapsed ? undefined : { height: `${effectiveHeight}px` }}
+      style={
+        isCollapsed
+          ? undefined
+          : manualHeight !== null
+            ? { height: `${manualHeight}px` }
+            : { maxHeight: `${maxAutoHeight}px` }
+      }
       className="fixed bottom-14 md:bottom-0 left-0 lg:left-[72px] right-0 z-30 bg-surface border-t border-border-strong shadow-dock flex flex-col"
     >
       {!isCollapsed && (
         <DockResizeHandle
-          height={effectiveHeight}
+          height={currentDockHeight}
           minHeight={MIN_DOCK_HEIGHT}
-          maxHeight={maxHeight}
-          defaultHeight={defaultHeight}
-          onChange={setPanelHeight}
+          maxHeight={maxDragHeight}
+          defaultHeight={maxAutoHeight}
+          onChange={setManualHeight}
         />
       )}
 
@@ -785,45 +845,29 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 md:px-4 py-2 bg-primary-50 border-b border-border shrink-0">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <HeaderIcon className="w-4 h-4 text-primary-700 shrink-0" />
-          <span className="text-xs font-semibold text-primary-900 truncate max-w-[200px]" title={headerTitle}>
-            {headerTitle}
-          </span>
           <span
-            className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
-              isReadOnlyLevel
-                ? 'bg-bg-subtle text-text-secondary border-border'
-                : isOverrideLevel
-                  ? 'bg-amber-50 text-amber-900 border-amber-300'
-                  : 'bg-primary-100 text-primary-900 border-primary-300'
-            }`}
+            className="inline-flex items-center gap-1 min-w-0 max-w-[220px]"
+            title={activityDraft.name}
           >
-            {isReadOnlyLevel
-              ? `Read-only rollup (${LEVEL_MAP[productLevel]?.label}; entry at ${LEVEL_MAP[entryLevel]?.label})`
-              : isOverrideLevel
-                ? `Manual override (${LEVEL_MAP[productLevel]?.label}; entry at ${LEVEL_MAP[entryLevel]?.label})`
-                : `Entry level: ${LEVEL_MAP[entryLevel]?.label}`}
+            <span className="text-xs font-semibold text-primary-900 truncate">
+              {activityDraft.name}
+            </span>
+            <Pencil className="w-3 h-3 text-text-secondary shrink-0" />
           </span>
-          <span
-            title={scopeChips.product}
-            className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface text-text-secondary border border-border truncate max-w-[180px]"
-          >
-            Product: <span className="text-text-primary">{scopeChips.product}</span>
-          </span>
-          <span
-            title={scopeChips.customer}
-            className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface text-text-secondary border border-border truncate max-w-[150px]"
-          >
-            Customer: <span className="text-text-primary">{scopeChips.customer}</span>
-          </span>
-          <span
-            title={scopeChips.time}
-            className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface text-text-secondary border border-border whitespace-nowrap"
-          >
-            Time: <span className="text-text-primary">{scopeChips.time}</span>
-          </span>
+          {driverLabel && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface text-text-primary border border-border whitespace-nowrap">
+              <DriverIcon className="w-3 h-3 text-primary-700 shrink-0" />
+              <span>{driverLabel}</span>
+            </span>
+          )}
           <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface text-text-secondary border border-border whitespace-nowrap">
             {labels.table.scaleChip.format(measure, tableScale.key)}
           </span>
+          {isOverrideLevel && (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium border bg-amber-50 text-amber-900 border-amber-300 whitespace-nowrap">
+              Override: {LEVEL_MAP[productLevel]?.label}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -898,7 +942,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setIsSaveDialogOpen(true)}
+            onClick={() => void handleSave(false)}
             disabled={saveBlocked}
             className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-white bg-primary-700 rounded-card hover:bg-primary-900 disabled:opacity-50 cursor-pointer"
           >
@@ -1212,23 +1256,12 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
         </>
       )}
 
-      <ActivitySaveDialog
-        isOpen={isSaveDialogOpen}
-        activityName={activityDraft.name}
-        nextVersion={
-          activityDraft.editingActivityId ? (activityDraft.editingVersion ?? 1) + 1 : undefined
-        }
-        isSaving={isSaving}
-        onCancel={() => setIsSaveDialogOpen(false)}
-        onConfirm={(note) => handleSave(false, note)}
-      />
-
       <ActivityWarningsDialog
         isOpen={isWarningsOpen}
         warnings={pendingWarnings}
         isSaving={isSaving}
         onCancel={() => setIsWarningsOpen(false)}
-        onAcknowledge={() => handleSave(true, pendingNote)}
+        onAcknowledge={() => void handleSave(true)}
       />
 
       <ConfirmDialog

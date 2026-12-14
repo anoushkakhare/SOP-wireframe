@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { DemandDriver, HierarchyNode } from '../../types';
 import { APG_OPTIONS } from '../../constants/hierarchy';
-import { getGrainPeriods } from '../../utils/dateRange';
+import { getGrainPeriods, isPeriodActualized } from '../../utils/dateRange';
 import { HierarchyTreePicker } from '../filters/HierarchyTreePicker';
 import { FilterSelect, SingleFilterSelect } from '../filters/FilterSelect';
 import {
@@ -45,7 +45,15 @@ export const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
   const monthOptions = useMemo(
     () => [
       { value: '', label: 'Any' },
-      ...getGrainPeriods('month').map((m) => ({ value: m, label: m })),
+      ...getGrainPeriods('month').map((m) => {
+        const act = isPeriodActualized(m, 'month');
+        return {
+          value: m,
+          label: m,
+          disabled: act.actualized,
+          title: act.tooltip,
+        };
+      }),
     ],
     []
   );
