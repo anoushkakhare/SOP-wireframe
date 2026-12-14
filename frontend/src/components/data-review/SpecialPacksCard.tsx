@@ -22,6 +22,10 @@ import {
   useDataReviewReadiness,
 } from '../../hooks/useDataReview';
 import { useUiStore } from '../../store/uiStore';
+import { filterComboPacks } from '@shared/masterData';
+import { labels } from '../../constants/labels';
+import { useMasterDataHeaderFilters } from '../../hooks/useMasterDataFilters';
+import { MasterDataFilterBar } from '../master-data/MasterDataFilterBar';
 import { Drawer } from '../layout/Drawer';
 import { ComboPack, ComboPackComponent, HierarchyNode } from '../../types';
 
@@ -49,6 +53,14 @@ export const SpecialPacksCard: React.FC<SpecialPacksCardProps> = ({
     }
   };
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [hiddenCreatedCombo, setHiddenCreatedCombo] = useState<{
+    id: string;
+    name: string;
+    code: string;
+    components: ComboPackComponent[];
+  } | null>(null);
+  const { headerFilters, hierarchyIndex, clearHeaderFilters } = useMasterDataHeaderFilters();
 
   // Form state inside drawer
   const [editingCombo, setEditingCombo] = useState<ComboPack | null>(null);
@@ -174,6 +186,21 @@ export const SpecialPacksCard: React.FC<SpecialPacksCardProps> = ({
           components,
         });
         addToast(`Combo pack "${trimmedName}" created`, 'success');
+        if (standalone) {
+          const candidate = {
+            id: `created-${Date.now()}`,
+            name: trimmedName,
+            code: trimmedCode,
+            components,
+          };
+          const visible = filterComboPacks(
+            [candidate],
+            headerFilters,
+            search,
+            hierarchyIndex
+          );
+          setHiddenCreatedCombo(visible.length === 0 ? candidate : null);
+        }
       } else if (editingCombo) {
         await updateCombo({
           id: editingCombo.id,
@@ -203,6 +230,30 @@ export const SpecialPacksCard: React.FC<SpecialPacksCardProps> = ({
       addToast(err.message || 'Failed to delete combo pack', 'error');
     }
   };
+
+  const displayedCombos = React.useMemo(() => {
+    if (!standalone) return combos;
+    return filterComboPacks(combos, headerFilters, search, hierarchyIndex);
+  }, [standalone, combos, headerFilters, search, hierarchyIndex]);
+
+  const hasActiveFilters =
+    standalone &&
+    (headerFilters.categories.length > 0 ||
+      headerFilters.brands.length > 0 ||
+      search.trim() !== '');
+
+  const handleClearFilters = () => {
+    setSearch('');
+    setHiddenCreatedCombo(null);
+    clearHeaderFilters();
+  };
+
+  const showHiddenNewRecordNotice = Boolean(
+    standalone &&
+      hiddenCreatedCombo &&
+      filterComboPacks([hiddenCreatedCombo], headerFilters, search, hierarchyIndex)
+        .length === 0
+  );
 
   const statusBadge = isComboPacksChecked ? (
     <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-300 flex items-center gap-1">
@@ -292,9 +343,35 @@ export const SpecialPacksCard: React.FC<SpecialPacksCardProps> = ({
             </button>
           </div>
 
+          {/* Local Filter Bar (Master Data standalone only) */}
+          {standalone && (
+            <MasterDataFilterBar
+              search={search}
+              onSearchChange={setSearch}
+              shownCount={displayedCombos.length}
+              totalCount={combos.length}
+              hasActiveFilters={hasActiveFilters}
+              onClearFilters={handleClearFilters}
+              showHiddenNewRecordNotice={showHiddenNewRecordNotice}
+              onDismissHiddenNotice={() => setHiddenCreatedCombo(null)}
+            />
+          )}
+
           {/* Quick preview list of seed combos */}
+          {standalone && combos.length > 0 && displayedCombos.length === 0 ? (
+            <div className="py-8 px-4 text-center border border-border rounded-card bg-surface text-xs text-text-secondary flex flex-col items-center gap-2">
+              <span>{labels.masterData.filters.emptyMatch}</span>
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="px-3 py-1 rounded-card bg-surface border border-border text-xs font-semibold text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
+              >
+                {labels.masterData.filters.clearFilters}
+              </button>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {combos.map(combo => (
+            {displayedCombos.map(combo => (
               <div
                 key={combo.id}
                 className="p-3.5 border border-gray-200 rounded-lg bg-white shadow-2xs hover:border-primary-300 transition-colors"
@@ -324,6 +401,7 @@ export const SpecialPacksCard: React.FC<SpecialPacksCardProps> = ({
               </div>
             ))}
           </div>
+          )}
 
           {/* Reviewed tick bar - feeds sign-off checklist */}
           <div className="flex items-center justify-between p-3.5 bg-amber-50/50 border border-amber-200 rounded-lg">

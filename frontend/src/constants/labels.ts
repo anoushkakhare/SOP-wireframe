@@ -967,6 +967,31 @@ export const labels = {
       newCustomerFromApg: 'New customer',
     },
     empty: 'No records in this category yet. Click "New record" to add one.',
+    filters: {
+      category: 'Category',
+      brand: 'Brand',
+      allCategories: 'All categories',
+      allBrands: 'All brands',
+      clear: 'Clear',
+      clearFilters: 'Clear filters',
+      filterButton: 'Filter',
+      searchPlaceholder: 'Search records…',
+      statusLabel: 'Status',
+      allStatuses: 'All statuses',
+      apgLabel: 'APG',
+      allApgsOption: 'All APGs',
+      unscopedApgOption: 'All APGs (global)',
+      resultCount: (shown: number, total: number) =>
+        shown === total
+          ? `${shown} ${shown === 1 ? 'record' : 'records'}`
+          : `${shown} of ${total} ${total === 1 ? 'record' : 'records'}`,
+      selectedCount: (count: number) => `${count} selected`,
+      customerDisabledTooltip:
+        'Customer records are not linked to a product, so Category and Brand filters do not apply.',
+      emptyMatch: 'No records match the current filters.',
+      hiddenNewRecordNotice:
+        'The new record was created, but it is hidden by the current filters.',
+    },
     toasts: {
       created: 'Master data record created.',
       updated: 'Master data record updated.',

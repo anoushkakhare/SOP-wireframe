@@ -11,11 +11,15 @@ import {
 } from '../../hooks/useMasterData';
 import { useUiStore } from '../../store/uiStore';
 import {
+  filterMasterDataRecords,
   MasterDataCreateInput,
   MasterDataRecord,
+  MasterDataStatus,
   MasterDataUpdateInput,
 } from '@shared/masterData';
+import { useMasterDataHeaderFilters } from '../../hooks/useMasterDataFilters';
 import { CatalogRecordDrawer, statusBadgeClass } from './CatalogRecordDrawer';
+import { MasterDataFilterBar } from './MasterDataFilterBar';
 import { MasterDataRowActions } from './MasterDataRowActions';
 
 export type SingleTabSectionId = 'customer_planning' | 'uom' | 'list_price';
@@ -34,9 +38,17 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
   icon: Icon,
 }) => {
 
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<MasterDataStatus | 'all'>('all');
+  const [apgFilter, setApgFilter] = useState('all');
+  const [hiddenCreatedId, setHiddenCreatedId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [duplicateRecord, setDuplicateRecord] = useState<MasterDataRecord | null>(null);
+
+  const { headerFilters, hierarchyIndex, clearHeaderFilters } = useMasterDataHeaderFilters();
+  const supportsApgFilter = tab === 'customer_planning' || tab === 'list_price';
+  const isCustomerTab = tab === 'customer_planning';
 
   const { data: allRecords = [], isLoading } = useMasterDataRecords();
   const {
@@ -56,6 +68,52 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
   const tabRecords = useMemo(
     () => allRecords.filter((r) => r.tab === tab),
     [allRecords, tab]
+  );
+
+  const filteredRecords = useMemo(
+    () =>
+      filterMasterDataRecords(
+        tabRecords,
+        headerFilters,
+        {
+          search,
+          status: statusFilter,
+          apg: supportsApgFilter ? apgFilter : 'all',
+        },
+        hierarchyIndex,
+        allRecords
+      ),
+    [
+      tabRecords,
+      headerFilters,
+      search,
+      statusFilter,
+      supportsApgFilter,
+      apgFilter,
+      hierarchyIndex,
+      allRecords,
+    ]
+  );
+
+  const hasActiveFilters =
+    (!isCustomerTab &&
+      (headerFilters.categories.length > 0 || headerFilters.brands.length > 0)) ||
+    search.trim() !== '' ||
+    statusFilter !== 'all' ||
+    (supportsApgFilter && apgFilter !== 'all');
+
+  const handleClearFilters = () => {
+    setSearch('');
+    setStatusFilter('all');
+    setApgFilter('all');
+    setHiddenCreatedId(null);
+    if (!isCustomerTab) {
+      clearHeaderFilters();
+    }
+  };
+
+  const showHiddenNewRecordNotice = Boolean(
+    hiddenCreatedId && !filteredRecords.some((r) => r.id === hiddenCreatedId)
   );
 
   const editingRecord = useMemo(
@@ -85,6 +143,22 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
   const handleCreate = async (input: MasterDataCreateInput) => {
     const created = await createRecord(input);
     addToast(labels.masterData.toasts.created, 'success');
+    const visible = filterMasterDataRecords(
+      [created],
+      headerFilters,
+      {
+        search,
+        status: statusFilter,
+        apg: supportsApgFilter ? apgFilter : 'all',
+      },
+      hierarchyIndex,
+      [...allRecords, created]
+    );
+    if (visible.length === 0) {
+      setHiddenCreatedId(created.id);
+    } else {
+      setHiddenCreatedId(null);
+    }
     return created;
   };
 
@@ -145,7 +219,7 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
 
         <div className="flex items-center gap-3 shrink-0">
           <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-50 text-primary-700 border border-primary-100">
-            {labels.masterData.recordCount(tabRecords.length)}
+            {labels.masterData.recordCount(filteredRecords.length)}
           </span>
         </div>
       </div>
@@ -161,6 +235,22 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
               <span>{labels.masterData.actions.create}</span>
             </button>
           </div>
+
+          <MasterDataFilterBar
+            search={search}
+            onSearchChange={setSearch}
+            status={statusFilter}
+            onStatusChange={setStatusFilter}
+            apg={supportsApgFilter ? apgFilter : undefined}
+            onApgChange={supportsApgFilter ? setApgFilter : undefined}
+            includeUnscopedApg={tab === 'list_price'}
+            shownCount={filteredRecords.length}
+            totalCount={tabRecords.length}
+            hasActiveFilters={hasActiveFilters}
+            onClearFilters={handleClearFilters}
+            showHiddenNewRecordNotice={showHiddenNewRecordNotice}
+            onDismissHiddenNotice={() => setHiddenCreatedId(null)}
+          />
 
           <div className="border border-border rounded-card overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
@@ -225,8 +315,23 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
                       {labels.masterData.empty}
                     </td>
                   </tr>
+                ) : filteredRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-6 text-center text-text-secondary">
+                      <div className="flex flex-col items-center gap-2">
+                        <span>{labels.masterData.filters.emptyMatch}</span>
+                        <button
+                          type="button"
+                          onClick={handleClearFilters}
+                          className="px-3 py-1 rounded-card bg-surface border border-border text-xs font-semibold text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
+                        >
+                          {labels.masterData.filters.clearFilters}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 ) : (
-                  tabRecords.map((rec) => (
+                  filteredRecords.map((rec) => (
                     <tr
                       key={rec.id}
                       className="hover:bg-bg-page/60 transition-colors"

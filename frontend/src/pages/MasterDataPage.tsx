@@ -8,6 +8,7 @@ import { SpecialPacksCard } from '../components/data-review/SpecialPacksCard';
 import { labels } from '../constants/labels';
 import { useAuthStore } from '../store/authStore';
 import {
+  getMasterDataFiltersFromSearch,
   getMasterDataSectionFromSearch,
   useMasterDataNavStore,
 } from './masterData/sections';
@@ -23,9 +24,10 @@ export const MasterDataPage: React.FC = () => {
 
   useEffect(() => {
     const syncFromUrl = () => {
-      useMasterDataNavStore
-        .getState()
-        .setActiveSectionId(getMasterDataSectionFromSearch());
+      const store = useMasterDataNavStore.getState();
+      store.setActiveSectionId(getMasterDataSectionFromSearch());
+      const { categories, brands } = getMasterDataFiltersFromSearch();
+      store.setHeaderFiltersFromUrl(categories, brands);
     };
     syncFromUrl();
     window.addEventListener('popstate', syncFromUrl);

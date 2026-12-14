@@ -961,3 +961,338 @@ export function getInitialMasterDataSeed(): MasterDataRecord[] {
     },
   ];
 }
+
+export interface HierarchyNodeLike {
+  id: string;
+  name: string;
+  level: number;
+  parentId: string | null;
+}
+
+export interface ComboPackLike {
+  id: string;
+  name: string;
+  code: string;
+  components: Array<{ name: string; code: string }>;
+}
+
+export interface MasterDataHeaderFilters {
+  categories: string[];
+  brands: string[];
+}
+
+export interface MasterDataLocalFilters {
+  search: string;
+  status: MasterDataStatus | 'all';
+  apg: string;
+}
+
+export const MASTER_DATA_UNSCOPED_APG_VALUE = '__all_apgs__';
+
+export const DEFAULT_MASTER_DATA_HEADER_FILTERS: MasterDataHeaderFilters = {
+  categories: [],
+  brands: [],
+};
+
+export const DEFAULT_MASTER_DATA_LOCAL_FILTERS: MasterDataLocalFilters = {
+  search: '',
+  status: 'all',
+  apg: 'all',
+};
+
+export interface ProductHierarchyIndex {
+  categories: string[];
+  allBrands: string[];
+  brandsByCategory: Record<string, string[]>;
+  brandToCategory: Record<string, string>;
+  skuLookup: Array<{ key: string; category?: string; brand?: string }>;
+  exactSkuMap: Map<string, { category?: string; brand?: string }>;
+}
+
+export function buildProductHierarchyIndex(nodes: HierarchyNodeLike[]): ProductHierarchyIndex {
+  const byId = new Map<string, HierarchyNodeLike>();
+  for (const node of nodes) {
+    byId.set(node.id, node);
+  }
+
+  const findAncestor = (node: HierarchyNodeLike, targetLevel: number): HierarchyNodeLike | undefined => {
+    let curr: HierarchyNodeLike | undefined = node;
+    while (curr) {
+      if (curr.level === targetLevel) return curr;
+      curr = curr.parentId ? byId.get(curr.parentId) : undefined;
+    }
+    return undefined;
+  };
+
+  const categories: string[] = [];
+  const allBrands: string[] = [];
+  const brandsByCategory: Record<string, string[]> = {};
+  const brandToCategory: Record<string, string> = {};
+  const exactSkuMap = new Map<string, { category?: string; brand?: string }>();
+  const skuLookup: Array<{ key: string; category?: string; brand?: string }> = [];
+
+  for (const node of nodes) {
+    if (node.level === 1 && !categories.includes(node.name)) {
+      categories.push(node.name);
+      brandsByCategory[node.name] = [];
+    }
+  }
+
+  for (const node of nodes) {
+    if (node.level === 3) {
+      if (!allBrands.includes(node.name)) {
+        allBrands.push(node.name);
+      }
+      const cat = findAncestor(node, 1);
+      if (cat) {
+        brandToCategory[node.name.toLowerCase()] = cat.name;
+        if (!brandsByCategory[cat.name]) brandsByCategory[cat.name] = [];
+        if (!brandsByCategory[cat.name].includes(node.name)) {
+          brandsByCategory[cat.name].push(node.name);
+        }
+      }
+    }
+  }
+
+  for (const node of nodes) {
+    if (node.level >= 3) {
+      const cat = findAncestor(node, 1)?.name;
+      const brand = findAncestor(node, 3)?.name;
+      const info = { category: cat, brand };
+      const nameKey = node.name.trim().toLowerCase();
+      const idKey = node.id.trim().toLowerCase();
+      if (nameKey && !exactSkuMap.has(nameKey)) exactSkuMap.set(nameKey, info);
+      if (idKey && !exactSkuMap.has(idKey)) exactSkuMap.set(idKey, info);
+      if (node.level >= 4 && nameKey) {
+        skuLookup.push({ key: nameKey, ...info });
+      }
+    }
+  }
+
+  return {
+    categories,
+    allBrands,
+    brandsByCategory,
+    brandToCategory,
+    skuLookup,
+    exactSkuMap,
+  };
+}
+
+export function getBrandsForCategories(
+  index: ProductHierarchyIndex,
+  selectedCategories: string[]
+): string[] {
+  if (selectedCategories.length === 0) return index.allBrands;
+  const set = new Set<string>();
+  for (const cat of selectedCategories) {
+    const list = index.brandsByCategory[cat] || [];
+    for (const b of list) set.add(b);
+  }
+  return index.allBrands.filter((b) => set.has(b));
+}
+
+function resolveProductFromText(
+  rawText: string | undefined,
+  index: ProductHierarchyIndex
+): { category?: string; brand?: string } {
+  const text = (rawText || '').trim().toLowerCase();
+  if (!text) return {};
+
+  const exact = index.exactSkuMap.get(text);
+  if (exact) return exact;
+
+  for (const entry of index.skuLookup) {
+    if (entry.key.includes(text) || text.includes(entry.key)) {
+      return { category: entry.category, brand: entry.brand };
+    }
+  }
+
+  for (const brand of index.allBrands) {
+    const brandLower = brand.toLowerCase();
+    if (text.includes(brandLower)) {
+      return {
+        category: index.brandToCategory[brandLower],
+        brand,
+      };
+    }
+  }
+
+  return {};
+}
+
+export function resolveRecordProduct(
+  record: MasterDataRecord,
+  index: ProductHierarchyIndex,
+  newProductByDummyCode?: Map<string, { category: string; brand: string }>
+): { category?: string; brand?: string } {
+  if (record.tab === 'new_products') {
+    return { category: record.category, brand: record.brand };
+  }
+  if (record.tab === 'customer_planning') {
+    return {};
+  }
+  if (record.tab === 'transitions') {
+    const dummyMatch = newProductByDummyCode?.get(record.oldSkuOrDummyCode.trim().toUpperCase());
+    if (dummyMatch) return dummyMatch;
+    const fromNew = resolveProductFromText(record.newSku, index);
+    if (fromNew.category || fromNew.brand) return fromNew;
+    return resolveProductFromText(record.oldSkuOrDummyCode, index);
+  }
+  if (record.tab === 'product_changes') {
+    const byCode = resolveProductFromText(record.skuCode, index);
+    if (byCode.category || byCode.brand) return byCode;
+    return resolveProductFromText(record.sku, index);
+  }
+  if (record.tab === 'end_of_life') {
+    const bySku = resolveProductFromText(record.sku, index);
+    if (bySku.category || bySku.brand) return bySku;
+    return resolveProductFromText(record.replacementSku, index);
+  }
+  if (record.tab === 'uom') {
+    return resolveProductFromText(record.sku, index);
+  }
+  if (record.tab === 'list_price') {
+    return resolveProductFromText(record.sku, index);
+  }
+  return {};
+}
+
+function buildDummyCodeMap(
+  records: MasterDataRecord[]
+): Map<string, { category: string; brand: string }> {
+  const map = new Map<string, { category: string; brand: string }>();
+  for (const r of records) {
+    if (r.tab === 'new_products' && r.dummyCode) {
+      map.set(r.dummyCode.trim().toUpperCase(), {
+        category: r.category,
+        brand: r.brand,
+      });
+    }
+  }
+  return map;
+}
+
+export function matchesMasterDataHeaderFilters(
+  record: MasterDataRecord,
+  header: MasterDataHeaderFilters,
+  index: ProductHierarchyIndex,
+  newProductByDummyCode?: Map<string, { category: string; brand: string }>
+): boolean {
+  if (header.categories.length === 0 && header.brands.length === 0) return true;
+  if (record.tab === 'customer_planning') return true;
+
+  const { category, brand } = resolveRecordProduct(record, index, newProductByDummyCode);
+  if (header.categories.length > 0) {
+    if (!category || !header.categories.some((c) => c.toLowerCase() === category.toLowerCase())) {
+      return false;
+    }
+  }
+  if (header.brands.length > 0) {
+    if (!brand || !header.brands.some((b) => b.toLowerCase() === brand.toLowerCase())) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function getRecordSearchText(record: MasterDataRecord): string {
+  const base = [record.status, record.createdBy];
+  switch (record.tab) {
+    case 'new_products':
+      return [...base, record.dummyCode, record.name, record.category, record.sopGroup, record.brand, record.likeItemSku, record.launchDate].join(' ');
+    case 'transitions':
+      return [...base, record.oldSkuOrDummyCode, record.newSku, record.effectiveDate, record.notes || ''].join(' ');
+    case 'product_changes':
+      return [...base, record.changeType, record.sku, record.skuCode, record.currentValue, record.newValue, record.description, record.effectiveDate].join(' ');
+    case 'end_of_life':
+      return [...base, record.sku, record.lastSaleMonth, record.replacementSku || '', record.reason].join(' ');
+    case 'customer_planning':
+      return [...base, record.actionType, record.customer, record.fromApg || '', record.toApg, record.effectiveDate].join(' ');
+    case 'uom':
+      return [...base, record.sku, record.baseUom, record.newBaseUom, record.effectiveDate].join(' ');
+    case 'list_price':
+      return [...base, record.sku, record.apg || 'All APGs', record.validFrom].join(' ');
+  }
+}
+
+export function filterMasterDataRecords(
+  records: MasterDataRecord[],
+  header: MasterDataHeaderFilters,
+  local: MasterDataLocalFilters,
+  index: ProductHierarchyIndex,
+  allRecordsForLookup?: MasterDataRecord[]
+): MasterDataRecord[] {
+  const dummyMap = buildDummyCodeMap(allRecordsForLookup ?? records);
+  const query = local.search.trim().toLowerCase();
+
+  return records.filter((record) => {
+    if (!matchesMasterDataHeaderFilters(record, header, index, dummyMap)) {
+      return false;
+    }
+    if (local.status !== 'all' && record.status !== local.status) {
+      return false;
+    }
+    if (local.apg !== 'all') {
+      if (record.tab === 'customer_planning') {
+        if (record.fromApg !== local.apg && record.toApg !== local.apg) {
+          return false;
+        }
+      } else if (record.tab === 'list_price') {
+        if (local.apg === MASTER_DATA_UNSCOPED_APG_VALUE) {
+          if (record.apg) return false;
+        } else if (record.apg !== local.apg) {
+          return false;
+        }
+      }
+    }
+    if (query && !getRecordSearchText(record).toLowerCase().includes(query)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function filterComboPacks<T extends ComboPackLike>(
+  combos: T[],
+  header: MasterDataHeaderFilters,
+  search: string,
+  index: ProductHierarchyIndex
+): T[] {
+  const query = search.trim().toLowerCase();
+  const hasHeader = header.categories.length > 0 || header.brands.length > 0;
+
+  return combos.filter((combo) => {
+    if (hasHeader) {
+      const candidates = [
+        combo.name,
+        combo.code,
+        ...combo.components.flatMap((c) => [c.name, c.code]),
+      ];
+      const matched = candidates.some((text) => {
+        const { category, brand } = resolveProductFromText(text, index);
+        const catOk =
+          header.categories.length === 0 ||
+          (!!category && header.categories.some((c) => c.toLowerCase() === category.toLowerCase()));
+        const brandOk =
+          header.brands.length === 0 ||
+          (!!brand && header.brands.some((b) => b.toLowerCase() === brand.toLowerCase()));
+        return catOk && brandOk;
+      });
+      if (!matched) return false;
+    }
+
+    if (query) {
+      const haystack = [
+        combo.name,
+        combo.code,
+        ...combo.components.flatMap((c) => [c.name, c.code]),
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+
+    return true;
+  });
+}

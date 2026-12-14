@@ -13,6 +13,8 @@ import { ComparePopover } from '../header/ComparePopover';
 import { ActiveScenarioChip } from '../header/ActiveScenarioChip';
 import { DataReviewNav } from '../header/DataReviewNav';
 import { MasterDataNav } from '../header/MasterDataNav';
+import { MasterDataHeaderFilters } from '../header/MasterDataHeaderFilters';
+import { useMasterDataNavStore } from '../../pages/masterData/sections';
 import { Uom, ProductLevelNum, TimeGrain, ActivityKind } from '../../types';
 import { CustomerViewOption, useViewStore } from '../../store/viewStore';
 import { useComments } from '../../hooks/useComments';
@@ -72,6 +74,10 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   onOpenComments,
 }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMasterDataFilterOpen, setIsMasterDataFilterOpen] = useState(false);
+  const masterDataFilterCount = useMasterDataNavStore(
+    (s) => s.categories.length + s.brands.length
+  );
   const location = useLocation();
   const isDataReview = location.pathname.startsWith('/data-review');
   const isMasterData = location.pathname.startsWith('/master-data');
@@ -219,6 +225,28 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
 
           {/* Right side: Readiness chip, cycle status chip, calendar icon, compare popover, and actions */}
           <div className="flex items-center gap-1.5 min-[1500px]:gap-2.5 shrink-0">
+            {isMasterData && (
+              <>
+                <div className="hidden md:flex items-center">
+                  <MasterDataHeaderFilters />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMasterDataFilterOpen((v) => !v)}
+                  aria-expanded={isMasterDataFilterOpen}
+                  aria-label={labels.masterData.filters.filterButton}
+                  className="md:hidden relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-card bg-white/12 border border-white/25 text-xs font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer"
+                >
+                  <Filter className="w-3.5 h-3.5" />
+                  <span>{labels.masterData.filters.filterButton}</span>
+                  {masterDataFilterCount > 0 && (
+                    <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-warning text-[10px] font-bold text-primary-900 flex items-center justify-center">
+                      {masterDataFilterCount}
+                    </span>
+                  )}
+                </button>
+              </>
+            )}
             {!isMasterData && <ReadinessChip />}
             {isLeadership && <CycleStatusChip />}
             <CalendarPopover />
@@ -281,6 +309,12 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
             )}
           </div>
         </div>
+
+        {isMasterData && isMasterDataFilterOpen && (
+          <div className="md:hidden mt-3 pt-3 border-t border-white/20">
+            <MasterDataHeaderFilters variant="mobile" />
+          </div>
+        )}
 
         {!isSectionedPage && isMobileMenuOpen && (
           <div className="lg:hidden mt-3 pt-3 border-t border-white/20 flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 duration-150">

@@ -58,14 +58,70 @@ export const getMasterDataSectionFromSearch = (search?: string): MasterDataSecti
   return isValidMasterDataSection(section) ? section : DEFAULT_MASTER_DATA_SECTION;
 };
 
+export const getMasterDataFiltersFromSearch = (
+  search?: string
+): { categories: string[]; brands: string[] } => {
+  if (typeof window === 'undefined' && search === undefined) {
+    return { categories: [], brands: [] };
+  }
+  const params = new URLSearchParams(search ?? window.location.search);
+  return {
+    categories: params.getAll('category').filter(Boolean),
+    brands: params.getAll('brand').filter(Boolean),
+  };
+};
+
+const syncMasterDataUrlParams = (
+  sectionId: MasterDataSectionId,
+  categories: string[],
+  brands: string[]
+) => {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  url.searchParams.set('section', sectionId);
+  url.searchParams.delete('category');
+  url.searchParams.delete('brand');
+  for (const c of categories) url.searchParams.append('category', c);
+  for (const b of brands) url.searchParams.append('brand', b);
+  url.hash = '';
+  window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+};
+
 interface MasterDataNavStore {
   activeSectionId: MasterDataSectionId;
+  categories: string[];
+  brands: string[];
   setActiveSectionId: (id: MasterDataSectionId) => void;
+  setHeaderFiltersFromUrl: (categories: string[], brands: string[]) => void;
+  setCategories: (categories: string[], allowedBrands?: string[]) => void;
+  setBrands: (brands: string[]) => void;
+  clearHeaderFilters: () => void;
 }
 
-export const useMasterDataNavStore = create<MasterDataNavStore>((set) => ({
+const initialFilters = getMasterDataFiltersFromSearch();
+
+export const useMasterDataNavStore = create<MasterDataNavStore>((set, get) => ({
   activeSectionId: getMasterDataSectionFromSearch(),
+  categories: initialFilters.categories,
+  brands: initialFilters.brands,
   setActiveSectionId: (id) => set({ activeSectionId: id }),
+  setHeaderFiltersFromUrl: (categories, brands) => set({ categories, brands }),
+  setCategories: (categories, allowedBrands) => {
+    const prevBrands = get().brands;
+    const nextBrands = allowedBrands
+      ? prevBrands.filter((b) => allowedBrands.includes(b))
+      : prevBrands;
+    set({ categories, brands: nextBrands });
+    syncMasterDataUrlParams(get().activeSectionId, categories, nextBrands);
+  },
+  setBrands: (brands) => {
+    set({ brands });
+    syncMasterDataUrlParams(get().activeSectionId, get().categories, brands);
+  },
+  clearHeaderFilters: () => {
+    set({ categories: [], brands: [] });
+    syncMasterDataUrlParams(get().activeSectionId, [], []);
+  },
 }));
 
 export const selectMasterDataSection = (sectionId: string) => {
@@ -73,10 +129,6 @@ export const selectMasterDataSection = (sectionId: string) => {
     ? sectionId
     : DEFAULT_MASTER_DATA_SECTION;
   useMasterDataNavStore.getState().setActiveSectionId(validId);
-  if (typeof window !== 'undefined') {
-    const url = new URL(window.location.href);
-    url.searchParams.set('section', validId);
-    url.hash = '';
-    window.history.replaceState(null, '', `${url.pathname}${url.search}`);
-  }
+  const { categories, brands } = useMasterDataNavStore.getState();
+  syncMasterDataUrlParams(validId, categories, brands);
 };

@@ -10,12 +10,17 @@ import {
 } from '../../hooks/useMasterData';
 import { useUiStore } from '../../store/uiStore';
 import {
+  DEFAULT_MASTER_DATA_LOCAL_FILTERS,
+  filterMasterDataRecords,
   MasterDataCreateInput,
   MasterDataRecord,
+  MasterDataStatus,
   MasterDataTabId,
   MasterDataUpdateInput,
 } from '@shared/masterData';
+import { useMasterDataHeaderFilters } from '../../hooks/useMasterDataFilters';
 import { CatalogRecordDrawer, statusBadgeClass } from './CatalogRecordDrawer';
+import { MasterDataFilterBar } from './MasterDataFilterBar';
 import { MasterDataRowActions } from './MasterDataRowActions';
 
 const TABS: MasterDataTabId[] = [
@@ -27,9 +32,14 @@ const TABS: MasterDataTabId[] = [
 
 export const CatalogPlanningCard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<MasterDataTabId>('new_products');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<MasterDataStatus | 'all'>('all');
+  const [hiddenCreatedId, setHiddenCreatedId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [duplicateRecord, setDuplicateRecord] = useState<MasterDataRecord | null>(null);
+
+  const { headerFilters, hierarchyIndex, clearHeaderFilters } = useMasterDataHeaderFilters();
 
   const { data: allRecords = [], isLoading } = useMasterDataRecords();
   const {
@@ -51,9 +61,33 @@ export const CatalogPlanningCard: React.FC = () => {
     [allRecords, activeTab]
   );
 
+  const filteredTabRecords = useMemo(
+    () =>
+      filterMasterDataRecords(
+        tabRecords,
+        headerFilters,
+        { search, status: statusFilter, apg: 'all' },
+        hierarchyIndex,
+        allRecords
+      ),
+    [tabRecords, headerFilters, search, statusFilter, hierarchyIndex, allRecords]
+  );
+
   const editingRecord = useMemo(
     () => allRecords.find((r) => r.id === editingId) || null,
     [allRecords, editingId]
+  );
+
+  const headerFilteredCatalog = useMemo(
+    () =>
+      filterMasterDataRecords(
+        allRecords.filter((r) => TABS.includes(r.tab)),
+        headerFilters,
+        DEFAULT_MASTER_DATA_LOCAL_FILTERS,
+        hierarchyIndex,
+        allRecords
+      ),
+    [allRecords, headerFilters, hierarchyIndex]
   );
 
   const countsByTab = useMemo(() => {
@@ -63,17 +97,31 @@ export const CatalogPlanningCard: React.FC = () => {
       product_changes: 0,
       end_of_life: 0,
     };
-    for (const r of allRecords) {
+    for (const r of headerFilteredCatalog) {
       if (TABS.includes(r.tab)) {
         map[r.tab] = (map[r.tab] || 0) + 1;
       }
     }
     return map;
-  }, [allRecords]);
+  }, [headerFilteredCatalog]);
 
-  const catalogCount = useMemo(
-    () => allRecords.filter((r) => TABS.includes(r.tab)).length,
-    [allRecords]
+  const catalogCount = headerFilteredCatalog.length;
+
+  const hasActiveFilters =
+    headerFilters.categories.length > 0 ||
+    headerFilters.brands.length > 0 ||
+    search.trim() !== '' ||
+    statusFilter !== 'all';
+
+  const handleClearFilters = () => {
+    setSearch('');
+    setStatusFilter('all');
+    setHiddenCreatedId(null);
+    clearHeaderFilters();
+  };
+
+  const showHiddenNewRecordNotice = Boolean(
+    hiddenCreatedId && !filteredTabRecords.some((r) => r.id === hiddenCreatedId)
   );
 
 
@@ -98,6 +146,18 @@ export const CatalogPlanningCard: React.FC = () => {
   const handleCreate = async (input: MasterDataCreateInput) => {
     const created = await createRecord(input);
     addToast(labels.masterData.toasts.created, 'success');
+    const visible = filterMasterDataRecords(
+      [created],
+      headerFilters,
+      { search, status: statusFilter, apg: 'all' },
+      hierarchyIndex,
+      [...allRecords, created]
+    );
+    if (visible.length === 0) {
+      setHiddenCreatedId(created.id);
+    } else {
+      setHiddenCreatedId(null);
+    }
     return created;
   };
 
@@ -238,6 +298,20 @@ export const CatalogPlanningCard: React.FC = () => {
             </button>
           </div>
 
+          {/* Local Filter Bar */}
+          <MasterDataFilterBar
+            search={search}
+            onSearchChange={setSearch}
+            status={statusFilter}
+            onStatusChange={setStatusFilter}
+            shownCount={filteredTabRecords.length}
+            totalCount={tabRecords.length}
+            hasActiveFilters={hasActiveFilters}
+            onClearFilters={handleClearFilters}
+            showHiddenNewRecordNotice={showHiddenNewRecordNotice}
+            onDismissHiddenNotice={() => setHiddenCreatedId(null)}
+          />
+
           {/* Responsive Table */}
           <div className="border border-border rounded-card overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
@@ -298,8 +372,23 @@ export const CatalogPlanningCard: React.FC = () => {
                       {labels.masterData.empty}
                     </td>
                   </tr>
+                ) : filteredTabRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-6 text-center text-text-secondary">
+                      <div className="flex flex-col items-center gap-2">
+                        <span>{labels.masterData.filters.emptyMatch}</span>
+                        <button
+                          type="button"
+                          onClick={handleClearFilters}
+                          className="px-3 py-1 rounded-card bg-surface border border-border text-xs font-semibold text-primary-700 hover:bg-primary-50 transition-colors cursor-pointer"
+                        >
+                          {labels.masterData.filters.clearFilters}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 ) : (
-                  tabRecords.map((rec) => (
+                  filteredTabRecords.map((rec) => (
                     <tr
                       key={rec.id}
                       className="hover:bg-bg-page/60 transition-colors"
