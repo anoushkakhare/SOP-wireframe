@@ -17,6 +17,7 @@ interface CreateScenarioViewProps {
   drivers: DemandDriver[];
   hierarchyNodes: HierarchyNode[];
   committedScenario?: Scenario;
+  initialSelectedIds?: string[];
   isCycleFrozen: boolean;
   isSubmitting: boolean;
   onCancel: () => void;
@@ -28,6 +29,7 @@ export const CreateScenarioView: React.FC<CreateScenarioViewProps> = ({
   drivers,
   hierarchyNodes,
   committedScenario,
+  initialSelectedIds,
   isCycleFrozen,
   isSubmitting,
   onCancel,
@@ -35,7 +37,7 @@ export const CreateScenarioView: React.FC<CreateScenarioViewProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [filters, setFilters] = useState<ActivityFilterState>(DEFAULT_ACTIVITY_FILTERS);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(initialSelectedIds || []));
   const [commitOnCreate, setCommitOnCreate] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [error, setError] = useState('');

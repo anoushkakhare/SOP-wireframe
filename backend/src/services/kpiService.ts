@@ -12,6 +12,7 @@ export class KpiService {
     from?: string;
     to?: string;
     scenarioId?: string;
+    itemIds?: string[];
     planningCycle?: string;
     compareTo?: string;
     activity?: string;

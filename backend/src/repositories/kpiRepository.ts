@@ -13,6 +13,7 @@ export class KpiRepository {
     from?: string;
     to?: string;
     scenarioId?: string;
+    itemIds?: string[];
     planningCycle?: string;
     compareTo?: string;
     activity?: string;
@@ -71,6 +72,7 @@ export class KpiRepository {
       pastPeriodsOnly: params.pastPeriodsOnly,
       userId: params.userId,
       scenarioId: params.scenarioId,
+      itemIds: params.itemIds,
     });
 
     let totalForecast = groups.reduce((s, g) => s + g.totalForecast, 0);

@@ -323,6 +323,7 @@ export interface AggregateParams {
   edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
   userId?: string;
   scenarioId?: string;
+  itemIds?: string[];
   includeActivities?: boolean;
   activityOverlay?: Array<{ fuId: string; apg: string; period: string; grain?: string; deltaUnits: number }>;
   overlayKind?: 'activity' | 'adjustment';
@@ -526,21 +527,45 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
     list.push({ period, grain, deltaUnits });
   };
 
-  if (params.includeActivities !== false && params.scenarioId !== 'baseline') {
-    const scenario = params.scenarioId ? scenarioRepository.findByIdSync(params.scenarioId) : undefined;
-    const entries: Array<{ kind: string; timeGrain?: string; fuDeltas: Array<{ fuId: string; apg: string; period: string; grain?: string; deltaUnits: number }> }> = [];
+  if (params.includeActivities !== false) {
+    const refs: Array<{ activityId: string; version: number }> = [];
+    const committedScenario = scenarioRepository.listAllSync().find((s) => s.status === 'committed');
+    if (committedScenario) {
+      for (const ref of committedScenario.items || []) {
+        refs.push({ activityId: ref.activityId, version: ref.version });
+      }
+    }
 
-    if (scenario) {
-      for (const ref of scenario.items) {
-        const act = activityRepository.findByIdSync(ref.activityId);
-        if (!act || !act.enabled) continue;
-        const deltas = activityRepository.getVersionFuDeltasSync(ref.activityId, ref.version) || [];
-        entries.push({ kind: act.kind, timeGrain: act.scope?.timeGrain, fuDeltas: deltas });
+    if (params.scenarioId && params.scenarioId !== 'baseline') {
+      const scenario = scenarioRepository.findByIdSync(params.scenarioId);
+      if (scenario) {
+        for (const ref of scenario.items || []) {
+          refs.push({ activityId: ref.activityId, version: ref.version });
+        }
+      }
+    } else if (params.itemIds && params.itemIds.length > 0) {
+      for (const id of params.itemIds) {
+        const act = activityRepository.findByIdSync(id);
+        if (act) {
+          refs.push({ activityId: act.id, version: act.version || 1 });
+        }
       }
     } else if (!params.scenarioId) {
       for (const act of activityRepository.getEnabledActivitiesSync(params.userId)) {
-        entries.push({ kind: act.kind, timeGrain: act.scope?.timeGrain, fuDeltas: act.fuDeltas || [] });
+        refs.push({ activityId: act.id, version: act.version || 1 });
       }
+    }
+
+    const seen = new Set<string>();
+    const entries: Array<{ kind: string; timeGrain?: string; fuDeltas: Array<{ fuId: string; apg: string; period: string; grain?: string; deltaUnits: number }> }> = [];
+    for (const ref of refs) {
+      const key = `${ref.activityId}::${ref.version}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const act = activityRepository.findByIdSync(ref.activityId);
+      if (!act) continue;
+      const deltas = activityRepository.getVersionFuDeltasSync(ref.activityId, ref.version) || [];
+      entries.push({ kind: act.kind, timeGrain: act.scope?.timeGrain, fuDeltas: deltas });
     }
 
     for (const act of entries) {

@@ -14,6 +14,7 @@ export class TableService {
     compareTo?: string;
     activity?: string;
     scenarioId?: string;
+    itemIds?: string[];
     userId?: string;
     edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
     filters?: any;

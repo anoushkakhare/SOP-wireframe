@@ -405,6 +405,7 @@ export interface DataQueryParams {
   compareTo?: string;
   activity?: string;
   scenarioId?: string;
+  itemIds?: string[];
   salesBasis?: SalesBasis | string;
   packView?: PackView | string;
   userId?: string;

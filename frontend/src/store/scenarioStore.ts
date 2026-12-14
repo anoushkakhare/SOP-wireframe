@@ -4,9 +4,12 @@ import { Scenario } from '../types';
 interface ScenarioState {
   activeScenario: Scenario | null;
   isBaselineOnly: boolean;
+  customMixIds: string[];
   scenarios: Scenario[];
   setActiveScenario: (scenario: Scenario | null) => void;
   setBaselineOnly: () => void;
+  toggleCustomMixItem: (id: string) => void;
+  clearCustomMix: () => void;
   setScenarios: (scenarios: Scenario[]) => void;
   addScenario: (scenario: Scenario) => void;
   updateScenarioInList: (scenario: Scenario) => void;
@@ -24,11 +27,19 @@ function dedupeScenarios(scenarios: Scenario[]): Scenario[] {
 
 export const useScenarioStore = create<ScenarioState>((set) => ({
   activeScenario: null,
-  isBaselineOnly: false,
+  isBaselineOnly: true,
+  customMixIds: [],
   scenarios: [],
 
-  setActiveScenario: (scenario) => set({ activeScenario: scenario, isBaselineOnly: false }),
+  setActiveScenario: (scenario) => set({ activeScenario: scenario, isBaselineOnly: false, customMixIds: [] }),
   setBaselineOnly: () => set({ activeScenario: null, isBaselineOnly: true }),
+  toggleCustomMixItem: (id) =>
+    set((s) => ({
+      customMixIds: s.customMixIds.includes(id)
+        ? s.customMixIds.filter((item) => item !== id)
+        : [...s.customMixIds, id],
+    })),
+  clearCustomMix: () => set({ customMixIds: [] }),
   setScenarios: (scenarios) => set({ scenarios: dedupeScenarios(scenarios) }),
   addScenario: (scenario) =>
     set((s) => ({ scenarios: dedupeScenarios([scenario, ...s.scenarios]) })),
@@ -38,9 +49,13 @@ export const useScenarioStore = create<ScenarioState>((set) => ({
       activeScenario: s.activeScenario?.id === updated.id ? updated : s.activeScenario,
     })),
   removeScenarioFromList: (id) =>
-    set((s) => ({
-      scenarios: s.scenarios.filter((item) => item.id !== id),
-      activeScenario: s.activeScenario?.id === id ? null : s.activeScenario,
-    })),
+    set((s) => {
+      const wasActive = s.activeScenario?.id === id;
+      return {
+        scenarios: s.scenarios.filter((item) => item.id !== id),
+        activeScenario: wasActive ? null : s.activeScenario,
+        isBaselineOnly: wasActive ? true : s.isBaselineOnly,
+      };
+    }),
 }));
 

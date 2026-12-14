@@ -16,6 +16,7 @@ export const tableService = {
     if (params.compareTo) p.set('compareTo', params.compareTo);
     if (params.activity) p.set('activity', params.activity);
     if (params.scenarioId) p.set('scenarioId', params.scenarioId);
+    if (params.itemIds) p.set('itemIds', params.itemIds);
     if (params.salesBasis) p.set('salesBasis', params.salesBasis);
     if (params.packView) p.set('packView', params.packView);
     const qs = p.toString() ? `?${p.toString()}` : '';

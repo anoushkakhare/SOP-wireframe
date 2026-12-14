@@ -14,6 +14,7 @@ interface ActivityCardProps {
   activity: Activity;
   drivers: DemandDriver[];
   nodeById: Map<string, HierarchyNode>;
+  readOnly?: boolean;
   onToggleEnabled: (activity: Activity) => void;
   onEdit: (activity: Activity) => void;
   onVersions: (activity: Activity) => void;
@@ -25,6 +26,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   activity,
   drivers,
   nodeById,
+  readOnly = false,
   onToggleEnabled,
   onEdit,
   onVersions,
@@ -63,14 +65,15 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           </span>
         </div>
 
-        <label className="inline-flex items-center gap-1.5 cursor-pointer shrink-0 select-none">
+        <label className={`inline-flex items-center gap-1.5 shrink-0 select-none ${readOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
           <span className="text-[10px] font-medium text-text-secondary">{l.enabledLabel}</span>
           <button
             type="button"
             role="switch"
             aria-checked={activity.enabled}
             aria-label={`${l.enabledLabel}: ${activity.name}`}
-            onClick={() => onToggleEnabled(activity)}
+            disabled={readOnly}
+            onClick={() => !readOnly && onToggleEnabled(activity)}
             className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
               activity.enabled ? 'bg-primary-700' : 'bg-border-strong'
             }`}

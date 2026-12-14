@@ -15,8 +15,10 @@ export function useChartData() {
   const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { draftEdits, savedEdits } = useTableStore();
-  const { activeScenario, isBaselineOnly } = useScenarioStore();
-  const scenarioId = isBaselineOnly ? 'baseline' : activeScenario?.id;
+  const { activeScenario, isBaselineOnly, customMixIds } = useScenarioStore();
+  const isBaseline = isBaselineOnly || !activeScenario || activeScenario.status === 'committed';
+  const scenarioId = isBaseline ? 'baseline' : activeScenario.id;
+  const itemIds = isBaseline && customMixIds.length > 0 ? customMixIds.join(',') : undefined;
 
   const edits = Object.keys(draftEdits).length > 0 ? draftEdits : savedEdits;
 
@@ -38,6 +40,7 @@ export function useChartData() {
     compareTo,
     activity: appliedFilters.activity,
     scenarioId,
+    itemIds,
     salesBasis,
     packView,
   };
@@ -54,6 +57,7 @@ export function useChartData() {
     compareTo,
     appliedFilters.activity,
     scenarioId,
+    itemIds,
     salesBasis,
     packView,
   ];

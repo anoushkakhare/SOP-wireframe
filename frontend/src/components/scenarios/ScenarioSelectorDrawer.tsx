@@ -61,18 +61,18 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
     activities,
     drivers,
     isLoadingActivities,
-    toggleActivity,
     duplicateActivity,
     deleteActivity,
     isDeleting,
     getActivityVersions,
   } = useActivities();
   const { cycle } = useCycle();
-  const { activeScenario } = useScenarioStore();
+  const { activeScenario, isBaselineOnly, customMixIds, toggleCustomMixItem, clearCustomMix } = useScenarioStore();
   const { setDeleteScenarioTarget, addToast } = useUiStore();
 
   const [mode, setMode] = useState<DrawerMode>('list');
   const [detailScenarioId, setDetailScenarioId] = useState<string | null>(null);
+  const [createInitialIds, setCreateInitialIds] = useState<string[] | undefined>(undefined);
 
   const [scenFilters, setScenFilters] = useState<ScenarioFilters>(DEFAULT_SCENARIO_FILTERS);
   const [actFilters, setActFilters] = useState<ActivityFilterState>(DEFAULT_ACTIVITY_FILTERS);
@@ -105,13 +105,27 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
     [scenarios, detailScenarioId]
   );
 
+  const isBaselineView = isBaselineOnly || !activeScenario || activeScenario.status === 'committed';
+  const effectiveEnabledIds = useMemo(
+    () =>
+      isBaselineView
+        ? new Set(customMixIds)
+        : new Set((activeScenario?.items || []).map((ref) => ref.activityId)),
+    [isBaselineView, customMixIds, activeScenario]
+  );
+
+  const activitiesWithEffectiveEnabled = useMemo(
+    () => activities.map((a) => ({ ...a, enabled: effectiveEnabledIds.has(a.id) })),
+    [activities, effectiveEnabledIds]
+  );
+
   const onlyActivities = useMemo(
-    () => activities.filter((a) => a.kind !== 'adjustment'),
-    [activities]
+    () => activitiesWithEffectiveEnabled.filter((a) => a.kind !== 'adjustment'),
+    [activitiesWithEffectiveEnabled]
   );
   const onlyAdjustments = useMemo(
-    () => activities.filter((a) => a.kind === 'adjustment'),
-    [activities]
+    () => activitiesWithEffectiveEnabled.filter((a) => a.kind === 'adjustment'),
+    [activitiesWithEffectiveEnabled]
   );
 
   const filteredScenarios = useMemo(() => {
@@ -167,6 +181,8 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
 
   const handleCreateScenario = async (dto: CreateScenarioDto) => {
     await createScenario(dto);
+    clearCustomMix();
+    setCreateInitialIds(undefined);
     addToast(dto.commit ? labels.toasts.commitSuccess : labels.toasts.saveSuccess, 'success');
     setMode('list');
   };
@@ -198,12 +214,9 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
     loadActivityIntoEditor(activity, snapshot, handleClose);
   };
 
-  const handleToggleActivity = async (activity: Activity) => {
-    try {
-      await toggleActivity({ id: activity.id, enabled: !activity.enabled });
-    } catch {
-      addToast(actToasts.createError, 'error');
-    }
+  const handleToggleActivity = (activity: Activity) => {
+    if (!isBaselineView) return;
+    toggleCustomMixItem(activity.id);
   };
 
   const handleDuplicateActivity = async (activity: Activity) => {
@@ -246,9 +259,13 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
             drivers={drivers}
             hierarchyNodes={hierarchyNodes}
             committedScenario={committedScenario}
+            initialSelectedIds={createInitialIds}
             isCycleFrozen={isCycleFrozen}
             isSubmitting={isCreating}
-            onCancel={() => setMode('list')}
+            onCancel={() => {
+              setCreateInitialIds(undefined);
+              setMode('list');
+            }}
             onCreate={handleCreateScenario}
           />
         ) : mode === 'detail' && detailScenario ? (
@@ -276,14 +293,31 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
                   Scenarios ({filteredScenarios.length})
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => setMode('create')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-card bg-primary-700 text-white hover:bg-primary-800 transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Create scenario
-                </button>
+                <div className="flex items-center gap-1.5">
+                  {isBaselineView && customMixIds.length >= 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreateInitialIds(customMixIds);
+                        setMode('create');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-card border border-primary-700 text-primary-700 bg-primary-50 hover:bg-primary-100 transition-colors cursor-pointer"
+                    >
+                      Save as scenario
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateInitialIds(undefined);
+                      setMode('create');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-card bg-primary-700 text-white hover:bg-primary-800 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Create scenario
+                  </button>
+                </div>
               </div>
 
               <SectionFilterBar
@@ -356,6 +390,7 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                       activity={act}
                       drivers={drivers}
                       nodeById={nodeById}
+                      readOnly={!isBaselineView}
                       onToggleEnabled={handleToggleActivity}
                       onEdit={handleEditActivity}
                       onVersions={setVersionsTarget}
@@ -395,6 +430,7 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                       activity={adj}
                       drivers={drivers}
                       nodeById={nodeById}
+                      readOnly={!isBaselineView}
                       onToggleEnabled={handleToggleActivity}
                       onEdit={handleEditActivity}
                       onVersions={setVersionsTarget}

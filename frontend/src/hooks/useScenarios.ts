@@ -16,7 +16,7 @@ function dedupeById(list: Scenario[]): Scenario[] {
 
 export function useScenarios() {
   const queryClient = useQueryClient();
-  const { setScenarios, setActiveScenario, activeScenario, isBaselineOnly } = useScenarioStore();
+  const { setScenarios, setActiveScenario, setBaselineOnly, activeScenario, isBaselineOnly } = useScenarioStore();
 
   const invalidateSummary = () => {
     for (const key of SUMMARY_KEYS) {
@@ -30,13 +30,12 @@ export function useScenarios() {
       const data = dedupeById(await scenarioService.list());
       setScenarios(data);
       const current = useScenarioStore.getState();
-      if (!current.isBaselineOnly) {
-        if (current.activeScenario) {
-          const refreshed = data.find((s) => s.id === current.activeScenario?.id);
-          if (refreshed) setActiveScenario(refreshed);
+      if (!current.isBaselineOnly && current.activeScenario) {
+        const refreshed = data.find((s) => s.id === current.activeScenario?.id);
+        if (!refreshed || refreshed.status === 'committed') {
+          setBaselineOnly();
         } else {
-          const committed = data.find((s) => s.status === 'committed');
-          if (committed) setActiveScenario(committed);
+          setActiveScenario(refreshed);
         }
       }
       return data;
@@ -55,7 +54,11 @@ export function useScenarios() {
         setScenarios(next);
         return next;
       });
-      setActiveScenario(newScenario);
+      if (newScenario.status === 'committed') {
+        setBaselineOnly();
+      } else {
+        setActiveScenario(newScenario);
+      }
       queryClient.invalidateQueries({ queryKey: ['scenarios'] });
       invalidateSummary();
     },
@@ -70,7 +73,11 @@ export function useScenarios() {
         return next;
       });
       if (useScenarioStore.getState().activeScenario?.id === updated.id) {
-        setActiveScenario(updated);
+        if (updated.status === 'committed') {
+          setBaselineOnly();
+        } else {
+          setActiveScenario(updated);
+        }
       }
       queryClient.invalidateQueries({ queryKey: ['scenarios'] });
       invalidateSummary();
@@ -93,7 +100,7 @@ export function useScenarios() {
         setScenarios(next);
         return next;
       });
-      setActiveScenario(committed);
+      setBaselineOnly();
       queryClient.invalidateQueries({ queryKey: ['scenarios'] });
       invalidateSummary();
     },
@@ -110,7 +117,7 @@ export function useScenarios() {
       if (useScenarioStore.getState().activeScenario?.id === id) {
         const remaining = useScenarioStore.getState().scenarios.filter((s) => s.id !== id);
         const committed = remaining.find((s) => s.status === 'committed') || null;
-        setActiveScenario(committed);
+        setBaselineOnly();
       }
       queryClient.invalidateQueries({ queryKey: ['scenarios'] });
       invalidateSummary();

@@ -122,6 +122,7 @@ export class ChartRepository {
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
+      itemIds: params.itemIds,
     });
 
     const points = activePeriods.map((p, pIdx) => {
@@ -214,6 +215,7 @@ export class ChartRepository {
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
+      itemIds: params.itemIds,
     });
 
     const items: StackedBarItem[] = groups.map(g => ({
@@ -335,6 +337,7 @@ export class ChartRepository {
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
+      itemIds: params.itemIds,
     });
 
     const totalScope = groups.reduce((s, g) => s + g.totalForecast, 0);
@@ -552,6 +555,7 @@ export class ChartRepository {
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
+      itemIds: params.itemIds,
     });
 
     // Level 1 is flat with no band
@@ -581,6 +585,7 @@ export class ChartRepository {
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
+      itemIds: params.itemIds,
     });
 
     const parentMap = new Map<string, typeof parentGroups[0]>();
@@ -746,6 +751,7 @@ export class ChartRepository {
       edits: params.edits,
       userId: params.userId,
       scenarioId: params.scenarioId,
+      itemIds: params.itemIds,
     };
     const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
     const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
@@ -810,6 +816,7 @@ export class ChartRepository {
       edits: params.edits,
       userId: params.userId,
       scenarioId: params.scenarioId,
+      itemIds: params.itemIds,
     };
     const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
     const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
