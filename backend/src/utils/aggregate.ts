@@ -6,6 +6,7 @@ import masterData from '../data/masterData.json';
 import { DATA_RANGE } from '../config';
 import { DraftEditOverlay } from '../types';
 import { activityRepository } from '../repositories/activityRepository';
+import { scenarioRepository } from '../repositories/scenarioRepository';
 
 export type MasterItem = typeof masterData.items[number];
 
@@ -321,6 +322,7 @@ export interface AggregateParams {
   pastPeriodsOnly?: boolean;
   edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
   userId?: string;
+  scenarioId?: string;
   includeActivities?: boolean;
   activityOverlay?: Array<{ fuId: string; apg: string; period: string; grain?: string; deltaUnits: number }>;
   overlayKind?: 'activity' | 'adjustment';
@@ -524,11 +526,27 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
     list.push({ period, grain, deltaUnits });
   };
 
-  if (params.includeActivities !== false) {
-    for (const act of activityRepository.getEnabledActivitiesSync(params.userId)) {
-      const actGrain = normalizeGrain(act.scope?.timeGrain || 'month');
+  if (params.includeActivities !== false && params.scenarioId !== 'baseline') {
+    const scenario = params.scenarioId ? scenarioRepository.findByIdSync(params.scenarioId) : undefined;
+    const entries: Array<{ kind: string; timeGrain?: string; fuDeltas: Array<{ fuId: string; apg: string; period: string; grain?: string; deltaUnits: number }> }> = [];
+
+    if (scenario) {
+      for (const ref of scenario.items) {
+        const act = activityRepository.findByIdSync(ref.activityId);
+        if (!act || !act.enabled) continue;
+        const deltas = activityRepository.getVersionFuDeltasSync(ref.activityId, ref.version) || [];
+        entries.push({ kind: act.kind, timeGrain: act.scope?.timeGrain, fuDeltas: deltas });
+      }
+    } else if (!params.scenarioId) {
+      for (const act of activityRepository.getEnabledActivitiesSync(params.userId)) {
+        entries.push({ kind: act.kind, timeGrain: act.scope?.timeGrain, fuDeltas: act.fuDeltas || [] });
+      }
+    }
+
+    for (const act of entries) {
+      const actGrain = normalizeGrain(act.timeGrain || 'month');
       const isAdj = act.kind === 'adjustment';
-      for (const d of act.fuDeltas || []) {
+      for (const d of act.fuDeltas) {
         const dGrain = normalizeGrain(d.grain || actGrain);
         if (isAdj) {
           if (d.deltaUnits > 0) pushDelta(adjOppEntriesByItem, d.fuId, d.apg, d.period, dGrain, d.deltaUnits);

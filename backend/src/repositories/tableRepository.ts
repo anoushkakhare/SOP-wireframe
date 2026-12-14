@@ -19,6 +19,7 @@ export class TableRepository {
     planningCycle?: string;
     compareTo?: string;
     activity?: string;
+    scenarioId?: string;
     userId?: string;
     edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
     filters?: any;
@@ -65,6 +66,7 @@ export class TableRepository {
       planningCycle: params.planningCycle,
       activity: params.activity,
       userId: params.userId,
+      scenarioId: params.scenarioId,
       edits: params.edits,
     });
 

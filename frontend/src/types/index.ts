@@ -240,10 +240,16 @@ export interface TreemapResponse {
 
 export type ScenarioStatus = 'saved' | 'committed';
 
+export interface ScenarioItemRef {
+  activityId: string;
+  version: number;
+}
+
 export interface Scenario {
   id: string;
   name: string;
   status: ScenarioStatus;
+  items: ScenarioItemRef[];
   lastModified: string;
   userId: string;
   userName: string;
@@ -251,6 +257,13 @@ export interface Scenario {
 
 export interface CreateScenarioDto {
   name: string;
+  items: ScenarioItemRef[];
+  commit?: boolean;
+}
+
+export interface UpdateScenarioDto {
+  name?: string;
+  items?: ScenarioItemRef[];
 }
 
 export interface PresetTimeRange {
@@ -393,6 +406,7 @@ export interface DataQueryParams {
   planningCycle?: string;
   compareTo?: string;
   activity?: string;
+  scenarioId?: string;
   edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
 }
 

@@ -5,8 +5,6 @@ import { ScrollRegion } from './ScrollRegion';
 import { FilterDrawer } from '../filters/FilterDrawer';
 import { CommentsDrawer } from '../comments/CommentsDrawer';
 import { ScenarioSelectorDrawer } from '../scenarios/ScenarioSelectorDrawer';
-import { SaveScenarioModal } from '../scenarios/SaveScenarioModal';
-import { CommitConfirmModal } from '../scenarios/CommitConfirmModal';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ToastContainer } from './ToastContainer';
 import {
@@ -145,8 +143,6 @@ export const AppShell: React.FC<AppShellProps> = ({
           onMeasureChange={onMeasureChange}
           onTimeGrainChange={onTimeGrainChange}
           onResetHeaderOnly={onResetHeaderOnly}
-          onSaveScenario={() => onCloseSaveModal()}
-          onCommitScenario={() => onCloseCommitModal()}
           onOpenFilter={() => onCloseFilter()}
           onOpenScenarios={() => onCloseScenario()}
           onCreateActivity={onCreateActivity}
@@ -183,10 +179,6 @@ export const AppShell: React.FC<AppShellProps> = ({
       />
 
       <ScenarioSelectorDrawer isOpen={isScenarioOpen} onClose={onCloseScenario} />
-
-      <SaveScenarioModal isOpen={isSaveModalOpen} onClose={onCloseSaveModal} onSave={onSaveScenario} />
-
-      <CommitConfirmModal isOpen={isCommitModalOpen} onClose={onCloseCommitModal} onConfirm={onConfirmCommit} />
 
       <ConfirmDialog
         isOpen={!!deleteTarget}

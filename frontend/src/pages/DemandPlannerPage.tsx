@@ -112,10 +112,6 @@ export const DemandPlannerPage: React.FC = () => {
     setFilterDrawerOpen,
     isScenarioDrawerOpen,
     setScenarioDrawerOpen,
-    isSaveScenarioModalOpen,
-    setSaveScenarioModalOpen,
-    isCommitModalOpen,
-    setCommitModalOpen,
     isDiscardConfirmModalOpen,
     setDiscardConfirmModalOpen,
     isExportReportModalOpen,
@@ -218,7 +214,7 @@ export const DemandPlannerPage: React.FC = () => {
   const { data: kpis, isLoading: isKpisLoading, isError: isKpisError, error: kpisError, refetch: refetchKpis } = useKpis();
   const chartData = useChartData();
   const { data: tableData, isLoading: isTableLoading } = useTableData();
-  const { createScenario, commitScenario, deleteScenario } = useScenarios();
+  const { deleteScenario } = useScenarios();
   const { presets, isLoading: isPresetsLoading } = usePresets();
   const { applyPreset } = useApplyPreset(hierarchyNodes);
 
@@ -306,26 +302,6 @@ export const DemandPlannerPage: React.FC = () => {
   };
 
   // Scenario operations
-  const handleSaveScenario = async (name: string) => {
-    try { await createScenario(name); addToast(labels.toasts.saveSuccess, 'success'); }
-    catch { addToast(labels.toasts.saveError, 'error'); }
-  };
-
-  const handleCommitScenario = async () => {
-    if (activeScenario) {
-      try {
-        await commitScenario(activeScenario.id);
-        addToast(labels.toasts.commitSuccess, 'success');
-      } catch (err: any) {
-        if (err?.data?.code === 'CYCLE_FROZEN' || err?.message?.includes('CYCLE_FROZEN')) {
-          addToast(labels.leadership.plannerFrozenBanner.commitBlocked, 'error');
-        } else {
-          addToast(labels.toasts.commitError, 'error');
-        }
-      }
-    }
-  };
-
   const handleDeleteScenario = async () => {
     if (deleteScenarioTarget) {
       try { await deleteScenario(deleteScenarioTarget.id); addToast(labels.toasts.deleteSuccess, 'success'); }
@@ -580,12 +556,6 @@ export const DemandPlannerPage: React.FC = () => {
       onResetFilter={() => { resetAll(); }}
       isScenarioOpen={isScenarioDrawerOpen}
       onCloseScenario={() => setScenarioDrawerOpen(!isScenarioDrawerOpen)}
-      isSaveModalOpen={isSaveScenarioModalOpen}
-      onCloseSaveModal={() => setSaveScenarioModalOpen(!isSaveScenarioModalOpen)}
-      onSaveScenario={handleSaveScenario}
-      isCommitModalOpen={isCommitModalOpen}
-      onCloseCommitModal={() => setCommitModalOpen(!isCommitModalOpen)}
-      onConfirmCommit={handleCommitScenario}
       deleteTarget={deleteScenarioTarget}
       onCloseDeleteModal={() => setDeleteScenarioTarget(null)}
       onConfirmDelete={handleDeleteScenario}

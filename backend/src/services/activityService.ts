@@ -37,6 +37,7 @@ import {
   SHARE_HISTORY_MONTHS,
 } from '../shared/activityDisaggregation';
 import { ActivityFuDeltaEntry, activityRepository, StoredActivity } from '../repositories/activityRepository';
+import { scenarioRepository } from '../repositories/scenarioRepository';
 
 const MO_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
@@ -567,7 +568,11 @@ export class ActivityService {
       now,
       summary
     );
-    return activityRepository.create({ ...base, fuDeltas });
+    return activityRepository.create({
+      ...base,
+      fuDeltas,
+      fuDeltasByVersion: { [base.version]: fuDeltas },
+    });
   }
 
   async updateActivity(id: string, user: User, dto: UpdateActivityDto): Promise<Activity> {
@@ -587,7 +592,12 @@ export class ActivityService {
       now,
       summary
     );
-    const updated = await activityRepository.replace(id, user.id, { ...next, fuDeltas });
+    const prevMap = existing.fuDeltasByVersion || (existing.fuDeltas ? { [existing.version]: existing.fuDeltas } : {});
+    const updated = await activityRepository.replace(id, user.id, {
+      ...next,
+      fuDeltas,
+      fuDeltasByVersion: { ...prevMap, [next.version]: fuDeltas },
+    });
     if (!updated) {
       const err: any = new Error('Activity not found');
       err.statusCode = 404;
@@ -621,9 +631,11 @@ export class ActivityService {
       user.name || user.id,
       now
     );
+    const clonedDeltas = existing.fuDeltas ? existing.fuDeltas.map((d) => ({ ...d })) : [];
     return activityRepository.create({
       ...copy,
-      fuDeltas: existing.fuDeltas ? existing.fuDeltas.map((d) => ({ ...d })) : [],
+      fuDeltas: clonedDeltas,
+      fuDeltasByVersion: { [copy.version]: clonedDeltas },
     });
   }
 
@@ -638,6 +650,22 @@ export class ActivityService {
   }
 
   async deleteActivity(id: string, userId: string): Promise<boolean> {
+    const existing = await activityRepository.findById(id);
+    if (!existing || existing.ownerUserId !== userId) {
+      const err: any = new Error('Activity not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    const referencingScenarios = (await scenarioRepository.listAll()).filter((s) =>
+      s.items.some((item) => item.activityId === id)
+    );
+    if (referencingScenarios.length > 0) {
+      const names = referencingScenarios.map((s) => `"${s.name}"`).join(', ');
+      const err: any = new Error(`Cannot delete "${existing.name}": used by scenario(s) ${names}.`);
+      err.statusCode = 409;
+      err.code = 'USED_BY_SCENARIO';
+      throw err;
+    }
     const deleted = await activityRepository.delete(id, userId);
     if (!deleted) {
       const err: any = new Error('Activity not found');

@@ -121,6 +121,7 @@ export class ChartRepository {
       planningCycle: params.planningCycle,
       activity: params.activity,
       userId: params.userId,
+      scenarioId: params.scenarioId,
     });
 
     const points = activePeriods.map((p, pIdx) => {
@@ -212,6 +213,7 @@ export class ChartRepository {
       planningCycle: params.planningCycle,
       activity: params.activity,
       userId: params.userId,
+      scenarioId: params.scenarioId,
     });
 
     const items: StackedBarItem[] = groups.map(g => ({
@@ -332,6 +334,7 @@ export class ChartRepository {
       planningCycle: params.planningCycle,
       activity: params.activity,
       userId: params.userId,
+      scenarioId: params.scenarioId,
     });
 
     const totalScope = groups.reduce((s, g) => s + g.totalForecast, 0);
@@ -548,6 +551,7 @@ export class ChartRepository {
       planningCycle: params.planningCycle,
       activity: params.activity,
       userId: params.userId,
+      scenarioId: params.scenarioId,
     });
 
     // Level 1 is flat with no band
@@ -576,6 +580,7 @@ export class ChartRepository {
       planningCycle: params.planningCycle,
       activity: params.activity,
       userId: params.userId,
+      scenarioId: params.scenarioId,
     });
 
     const parentMap = new Map<string, typeof parentGroups[0]>();
@@ -740,6 +745,7 @@ export class ChartRepository {
       activity: params.activity,
       edits: params.edits,
       userId: params.userId,
+      scenarioId: params.scenarioId,
     };
     const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
     const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
@@ -803,6 +809,7 @@ export class ChartRepository {
       activity: params.activity,
       edits: params.edits,
       userId: params.userId,
+      scenarioId: params.scenarioId,
     };
     const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
     const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });

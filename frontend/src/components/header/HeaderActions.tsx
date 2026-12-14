@@ -1,15 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Save, CloudUpload, Filter, Layers, Megaphone, Sliders, MoreHorizontal, SlidersHorizontal } from 'lucide-react';
+import { Filter, Layers, Megaphone, Sliders, MoreHorizontal, SlidersHorizontal } from 'lucide-react';
 import { HeaderIconButton } from './HeaderIconButton';
 import { SalesViewPanel, formatSalesViewLabel } from './SalesViewSelect';
 import { labels } from '../../constants/labels';
 import { ActivityKind } from '../../types';
 import { useViewStore } from '../../store/viewStore';
-import { useCycle } from '../../hooks/useCycle';
 
 interface HeaderActionsProps {
-  onSaveScenario: () => void;
-  onCommitScenario: () => void;
   onOpenFilter: () => void;
   onOpenScenarios: () => void;
   onCreateActivity?: (kind: ActivityKind) => void;
@@ -19,8 +16,6 @@ interface HeaderActionsProps {
 }
 
 export const HeaderActions: React.FC<HeaderActionsProps> = ({
-  onSaveScenario,
-  onCommitScenario,
   onOpenFilter,
   onOpenScenarios,
   onCreateActivity,
@@ -30,17 +25,14 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
 }) => {
   const { actions } = labels.header;
   const { createMenu } = labels.activity;
-  const { compare, activityMode, salesBasis, packView } = useViewStore();
-  const { cycle } = useCycle();
+  const { activityMode, salesBasis, packView } = useViewStore();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isSalesViewOpen, setIsSalesViewOpen] = useState(false);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
   const createMenuRef = useRef<HTMLDivElement>(null);
 
-  const isComparing = compare.on;
   const isActivityActive = activityMode !== 'none';
-  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
 
   useEffect(() => {
     if (!isMoreOpen && !isSalesViewOpen && !isCreateMenuOpen) return;
@@ -74,14 +66,6 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
     setIsMoreOpen(false);
     onCreateActivity?.(kind);
   };
-
-  const saveTooltip = isComparing ? 'Scenario save disabled in compare mode' : actions.saveScenario;
-  const commitTooltip = isCycleFrozen
-    ? labels.leadership.plannerFrozenBanner.commitBlocked
-    : isComparing || isActivityActive
-      ? 'Scenario commit disabled'
-      : actions.commitScenario;
-  const commitDisabled = isComparing || isActivityActive || isCycleFrozen;
 
   return (
     <div className="flex items-center gap-1.5 min-[1500px]:gap-2">
@@ -256,55 +240,6 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
           </>
         )}
       </div>
-
-      {/* Group: [Save, Commit] */}
-      {!isReviewMode && (
-        <>
-          <span className="w-px h-5 bg-white/20 mx-0.5 shrink-0" aria-hidden="true" />
-
-          {/* Save scenario: icon-only <1440px, icon + label >=1440px */}
-          <div className="relative group">
-            <button
-              type="button"
-              onClick={isComparing ? () => {} : onSaveScenario}
-              disabled={isComparing}
-              aria-label={actions.saveScenario}
-              className="w-8 h-8 min-[1500px]:h-9 min-[1440px]:w-auto min-[1440px]:px-3 min-[1440px]:gap-1.5 flex items-center justify-center rounded-full border transition-all shadow-sm bg-white/15 text-white border-white/30 hover:bg-white/25 hover:border-white/50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <Save className="w-4 h-4 shrink-0" />
-              <span className="hidden min-[1440px]:inline text-xs font-medium whitespace-nowrap">
-                {actions.saveShort}
-              </span>
-            </button>
-            <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus-within:block z-50 pointer-events-none">
-              <div className="bg-text-primary text-white text-[11px] font-medium py-1 px-2.5 rounded-card whitespace-nowrap shadow-md">
-                {saveTooltip}
-              </div>
-            </div>
-          </div>
-
-          {/* Commit scenario: icon-only <1440px, primary solid icon + label >=1440px */}
-          <div className="relative group">
-            <button
-              type="button"
-              onClick={commitDisabled ? () => {} : onCommitScenario}
-              disabled={commitDisabled}
-              aria-label={actions.commitScenario}
-              className="w-8 h-8 min-[1500px]:h-9 min-[1440px]:w-auto min-[1440px]:px-3 min-[1440px]:gap-1.5 flex items-center justify-center rounded-full border transition-all shadow-sm bg-white/15 text-white border-white/30 hover:bg-white/25 hover:border-white/50 min-[1440px]:bg-white min-[1440px]:text-primary-700 min-[1440px]:border-white min-[1440px]:hover:bg-primary-50 min-[1440px]:font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <CloudUpload className="w-4 h-4 shrink-0" />
-              <span className="hidden min-[1440px]:inline text-xs whitespace-nowrap">
-                {actions.commitShort}
-              </span>
-            </button>
-            <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus-within:block z-50 pointer-events-none">
-              <div className="bg-text-primary text-white text-[11px] font-medium py-1 px-2.5 rounded-card whitespace-nowrap shadow-md">
-                {commitTooltip}
-              </div>
-            </div>
-          </div>
-        </>
-      )}
     </div>
   );
 };

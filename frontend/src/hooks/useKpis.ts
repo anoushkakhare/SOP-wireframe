@@ -11,8 +11,9 @@ import { labels } from '../constants/labels';
 export function useKpis() {
   const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView } = useViewStore();
   const { appliedFilters } = useFilterStore();
-  const { activeScenario } = useScenarioStore();
+  const { activeScenario, isBaselineOnly } = useScenarioStore();
   const { draftEdits, savedEdits } = useTableStore();
+  const scenarioId = isBaselineOnly ? 'baseline' : activeScenario?.id;
 
   const scopeStr = scope.join(',') || undefined;
   const apgStr = apg.join(',') || undefined;
@@ -27,7 +28,7 @@ export function useKpis() {
     timeGrain,
     from: appliedFilters.startDate,
     to: appliedFilters.endDate,
-    scenarioId: activeScenario?.id,
+    scenarioId,
     planningCycle: appliedFilters.planningCycle,
     compareTo,
     activity: appliedFilters.activity,

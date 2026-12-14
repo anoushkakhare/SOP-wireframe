@@ -3,6 +3,7 @@ import { chartService } from '../services/chartService';
 import { useViewStore } from '../store/viewStore';
 import { useFilterStore } from '../store/filterStore';
 import { useTableStore } from '../store/tableStore';
+import { useScenarioStore } from '../store/scenarioStore';
 import {
   toMeasureUnits,
   editMatchesFilters,
@@ -14,6 +15,8 @@ export function useChartData() {
   const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { draftEdits, savedEdits } = useTableStore();
+  const { activeScenario, isBaselineOnly } = useScenarioStore();
+  const scenarioId = isBaselineOnly ? 'baseline' : activeScenario?.id;
 
   const edits = Object.keys(draftEdits).length > 0 ? draftEdits : savedEdits;
 
@@ -34,6 +37,7 @@ export function useChartData() {
     planningCycle: appliedFilters.planningCycle,
     compareTo,
     activity: appliedFilters.activity,
+    scenarioId,
     salesBasis,
     packView,
   };
@@ -49,6 +53,7 @@ export function useChartData() {
     appliedFilters.planningCycle,
     compareTo,
     appliedFilters.activity,
+    scenarioId,
     salesBasis,
     packView,
   ];

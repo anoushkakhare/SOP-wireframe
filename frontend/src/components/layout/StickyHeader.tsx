@@ -9,6 +9,7 @@ import { CycleStatusChip } from '../header/CycleStatusChip';
 import { HeaderIconButton } from '../header/HeaderIconButton';
 import { CalendarPopover } from '../header/CalendarPopover';
 import { ComparePopover } from '../header/ComparePopover';
+import { ActiveScenarioChip } from '../header/ActiveScenarioChip';
 import { DataReviewNav } from '../header/DataReviewNav';
 import { Uom, ProductLevelNum, TimeGrain, ActivityKind } from '../../types';
 import { CustomerViewOption, useViewStore } from '../../store/viewStore';
@@ -218,6 +219,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
             <ReadinessChip />
             {isLeadership && <CycleStatusChip />}
             <CalendarPopover />
+            {!isDataReview && !isLeadership && <ActiveScenarioChip />}
             {!isDataReview && !isLeadership && <ComparePopover />}
 
             {isLeadership && onOpenFilter && (
@@ -244,11 +246,9 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
               </div>
             )}
 
-            {!isDataReview && !isLeadership && onSaveScenario && onCommitScenario && onOpenFilter && onOpenScenarios && (
+            {!isDataReview && !isLeadership && onOpenFilter && onOpenScenarios && (
               <div className="hidden sm:flex items-center gap-1.5 min-[1500px]:gap-2 pl-1.5 min-[1500px]:pl-2 border-l border-white/20">
                 <HeaderActions
-                  onSaveScenario={onSaveScenario}
-                  onCommitScenario={onCommitScenario}
                   onOpenFilter={onOpenFilter}
                   onOpenScenarios={onOpenScenarios}
                   onCreateActivity={onCreateActivity}
@@ -307,11 +307,9 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                 onChange={(v) => onMeasureChange?.(v as Uom)}
               />
             </div>
-            {!isLeadership && onSaveScenario && onCommitScenario && onOpenFilter && onOpenScenarios && (
+            {!isLeadership && onOpenFilter && onOpenScenarios && (
               <div className="flex sm:hidden justify-end gap-2 pt-2 border-t border-white/20">
                 <HeaderActions
-                  onSaveScenario={onSaveScenario}
-                  onCommitScenario={onCommitScenario}
                   onOpenFilter={onOpenFilter}
                   onOpenScenarios={onOpenScenarios}
                   onCreateActivity={onCreateActivity}
