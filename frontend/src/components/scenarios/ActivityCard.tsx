@@ -91,14 +91,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
 
       {activity.driverIds && activity.driverIds.length > 0 && (
         <div className="flex flex-wrap gap-1">
-          {activity.driverIds.map((id) => (
-            <span
-              key={id}
-              className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-bg-subtle text-text-secondary border border-border"
-            >
-              {driverMap.get(id) || id}
-            </span>
-          ))}
+          <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-bg-subtle text-text-secondary border border-border">
+            {driverMap.get(activity.driverIds[0]) || activity.driverIds[0]}
+          </span>
         </div>
       )}
 

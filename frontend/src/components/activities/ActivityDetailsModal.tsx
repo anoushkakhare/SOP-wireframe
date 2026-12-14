@@ -1,67 +1,112 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { X, Megaphone, Sliders } from 'lucide-react';
 import { labels } from '../../constants/labels';
-import { ActivityKind, DemandDriverId } from '../../types';
+import { LEVEL_MAP } from '../../constants/hierarchy';
+import { ActivityKind, DemandDriverId, HierarchyNode } from '../../types';
 import { useActivities } from '../../hooks/useActivities';
 import { useViewStore } from '../../store/viewStore';
+import { useFilterStore } from '../../store/filterStore';
 
 interface ActivityDetailsModalProps {
   isOpen: boolean;
+  isHidden?: boolean;
   onClose: () => void;
+  onChangeScope: () => void;
+  hierarchyNodes: HierarchyNode[];
   initialKind?: ActivityKind;
 }
 
 export const ActivityDetailsModal: React.FC<ActivityDetailsModalProps> = ({
   isOpen,
+  isHidden = false,
   onClose,
+  onChangeScope,
+  hierarchyNodes,
   initialKind = 'activity',
 }) => {
   const { detailsModal: l } = labels.activity;
   const { drivers } = useActivities();
-  const { setActivityDraft, setActivityMode } = useViewStore();
+  const { productLevel, timeGrain, scope, apg, setActivityDraft, confirmActivityScope } = useViewStore();
+  const { appliedFilters } = useFilterStore();
 
   const [kind, setKind] = useState<ActivityKind>(initialKind);
   const [name, setName] = useState('');
-  const [driverIds, setDriverIds] = useState<DemandDriverId[]>([]);
+  const [driverId, setDriverId] = useState<DemandDriverId | ''>('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [driverError, setDriverError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setKind(initialKind);
       setName('');
-      setDriverIds([]);
+      setDriverId('');
       setNotes('');
       setError(null);
+      setDriverError(null);
     }
   }, [isOpen, initialKind]);
 
-  if (!isOpen) return null;
+  const scopeSummary = useMemo(() => {
+    const levelLabel = LEVEL_MAP[productLevel]?.label || 'Brand';
+    const nodeNameMap = new Map(hierarchyNodes.map((n) => [n.id, n.name]));
+    const productNames =
+      scope.length === 0
+        ? `All (${levelLabel})`
+        : `${levelLabel}: ${scope.map((id) => nodeNameMap.get(id) || id).join(', ')}`;
+    const customerText = apg.length === 0 ? 'All APGs' : apg.join(', ');
+    const grainName =
+      timeGrain === 'half'
+        ? 'Half-year'
+        : timeGrain.charAt(0).toUpperCase() + timeGrain.slice(1);
+    const timeText = `${appliedFilters.startDate} – ${appliedFilters.endDate} · ${grainName}`;
+    return { productNames, customerText, timeText };
+  }, [productLevel, hierarchyNodes, scope, apg, timeGrain, appliedFilters.startDate, appliedFilters.endDate]);
 
-  const toggleDriver = (id: DemandDriverId) => {
-    setDriverIds((prev) =>
-      prev.includes(id) ? prev.filter((d) => d !== id) : [...prev, id]
-    );
-  };
+  if (!isOpen || isHidden) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
+    let hasError = false;
     if (!trimmed) {
       setError(l.nameRequired);
-      return;
+      hasError = true;
     }
+    if (!driverId) {
+      setDriverError(l.driverRequired);
+      hasError = true;
+    }
+    if (hasError || !driverId) return;
+
+    const nodeIds =
+      scope.length > 0
+        ? scope
+        : hierarchyNodes.filter((n) => n.level === productLevel).map((n) => n.id);
+
     setActivityDraft({
       kind,
       name: trimmed,
-      driverIds,
+      driverIds: [driverId],
       notes: notes.trim(),
       scope: null,
       inputLevel: null,
       uplift: { mode: 'pct', sameInAllPeriods: true, byPeriod: {}, byRow: {} },
       overrides: [],
     });
-    setActivityMode('scope');
+    confirmActivityScope(
+      {
+        productLevel,
+        nodeIds,
+        apgs: apg,
+        timeGrain,
+        monthRange: {
+          from: appliedFilters.startDate,
+          to: appliedFilters.endDate,
+        },
+      },
+      productLevel
+    );
     onClose();
   };
 
@@ -133,26 +178,55 @@ export const ActivityDetailsModal: React.FC<ActivityDetailsModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-text-primary mb-1.5">
-              {l.driversLabel}
+              {l.driversLabel} <span className="text-negative">*</span>
             </label>
             <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto p-2 border border-border rounded-card bg-bg-subtle/40">
               {drivers.map((d) => {
-                const checked = driverIds.includes(d.id);
+                const checked = driverId === d.id;
                 return (
                   <label
                     key={d.id}
                     className="flex items-center gap-2 text-xs text-text-primary cursor-pointer py-1 px-1.5 rounded hover:bg-bg-subtle"
                   >
                     <input
-                      type="checkbox"
+                      type="radio"
+                      name="demandDriver"
                       checked={checked}
-                      onChange={() => toggleDriver(d.id)}
-                      className="rounded border-border text-primary-700 focus:ring-primary-500"
+                      onChange={() => {
+                        setDriverId(d.id);
+                        if (driverError) setDriverError(null);
+                      }}
+                      className="border-border text-primary-700 focus:ring-primary-500"
                     />
                     <span className="truncate">{d.label}</span>
                   </label>
                 );
               })}
+            </div>
+            {driverError && <p className="text-xs text-negative mt-1">{driverError}</p>}
+          </div>
+
+          <div className="p-2.5 border border-border rounded-card bg-bg-subtle/40 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-text-primary">{l.scopeLabel}</span>
+              <button
+                type="button"
+                onClick={onChangeScope}
+                className="text-xs font-medium text-primary-700 hover:underline cursor-pointer"
+              >
+                {l.changeScope}
+              </button>
+            </div>
+            <div className="text-[11px] text-text-secondary space-y-0.5">
+              <div className="truncate" title={scopeSummary.productNames}>
+                <span className="font-medium text-text-primary">Product:</span> {scopeSummary.productNames}
+              </div>
+              <div className="truncate" title={scopeSummary.customerText}>
+                <span className="font-medium text-text-primary">Customer:</span> {scopeSummary.customerText}
+              </div>
+              <div className="truncate" title={scopeSummary.timeText}>
+                <span className="font-medium text-text-primary">Time:</span> {scopeSummary.timeText}
+              </div>
             </div>
           </div>
 

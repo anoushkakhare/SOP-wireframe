@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Layers, ChevronDown, Check } from 'lucide-react';
+import { Eye, ChevronDown, Check } from 'lucide-react';
 import { useScenarios } from '../../hooks/useScenarios';
 import { useScenarioStore } from '../../store/scenarioStore';
 import { useViewStore } from '../../store/viewStore';
@@ -31,6 +31,8 @@ export const ActiveScenarioChip: React.FC = () => {
   const activeLabel = isBaselineOnly
     ? 'Baseline only'
     : activeScenario?.name || 'Baseline only';
+  const chipTooltip =
+    "Choose which scenario's activities and adjustments the dashboard shows. Baseline only = none applied.";
 
   return (
     <div className="relative flex items-center shrink-0" ref={ref}>
@@ -38,13 +40,13 @@ export const ActiveScenarioChip: React.FC = () => {
         type="button"
         onClick={() => !isActivityActive && setIsOpen((o) => !o)}
         disabled={isActivityActive}
-        aria-label={`Active scenario: ${activeLabel}`}
-        title={`Active scenario: ${activeLabel}`}
-        className="h-8 min-[1500px]:h-9 px-2.5 flex items-center gap-1.5 rounded-full border border-white/30 bg-white/15 text-white hover:bg-white/25 hover:border-white/50 transition-all shadow-sm max-w-[170px] min-[1500px]:max-w-[210px] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+        aria-label={`Viewing: ${activeLabel}`}
+        title={chipTooltip}
+        className="h-8 min-[1500px]:h-9 px-2.5 flex items-center gap-1.5 rounded-full border border-white/30 bg-white/15 text-white hover:bg-white/25 hover:border-white/50 transition-all shadow-sm max-w-[210px] min-[1500px]:max-w-[260px] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
       >
-        <Layers className="w-3.5 h-3.5 shrink-0" />
+        <Eye className="w-3.5 h-3.5 shrink-0" />
         <span className="text-[11px] min-[1500px]:text-xs font-medium truncate">
-          {activeLabel}
+          Viewing: {activeLabel}
         </span>
         <ChevronDown className="w-3 h-3 shrink-0 opacity-80" />
       </button>
@@ -52,11 +54,11 @@ export const ActiveScenarioChip: React.FC = () => {
       {isOpen && (
         <div
           role="listbox"
-          aria-label="Active scenario"
+          aria-label="Viewing scenario"
           className="absolute right-0 top-full mt-2 w-64 bg-surface border border-border rounded-card shadow-xl py-1 z-50 animate-in fade-in zoom-in-95 duration-150"
         >
           <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-text-secondary border-b border-border">
-            Active scenario
+            Baseline
           </div>
           <button
             type="button"
@@ -72,7 +74,11 @@ export const ActiveScenarioChip: React.FC = () => {
             {(isBaselineOnly || !activeScenario) && <Check className="w-3.5 h-3.5 text-primary-700 shrink-0" />}
           </button>
 
-          {scenarios.length > 0 && <div className="my-1 border-t border-border" />}
+          {scenarios.length > 0 && (
+            <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-text-secondary border-t border-b border-border mt-1">
+              Scenarios
+            </div>
+          )}
 
           <div className="max-h-60 overflow-y-auto">
             {scenarios.map((scen) => {

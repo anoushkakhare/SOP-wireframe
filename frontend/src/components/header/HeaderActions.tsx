@@ -165,11 +165,14 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
           <div className="absolute right-0 top-full mt-2 w-56 bg-surface border border-border rounded-card shadow-xl py-1 z-50 animate-in fade-in zoom-in-95 duration-150">
             <button
               type="button"
+              disabled={isActivityActive}
+              title={isActivityActive ? 'Finish or cancel the entry to change this' : undefined}
               onClick={() => {
+                if (isActivityActive) return;
                 setIsMoreOpen(false);
                 setIsSalesViewOpen(true);
               }}
-              className="w-full px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-page flex items-center justify-between gap-2 cursor-pointer border-b border-border"
+              className="w-full px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-page flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed border-b border-border"
             >
               <span className="flex items-center gap-2 shrink-0">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-text-secondary" />

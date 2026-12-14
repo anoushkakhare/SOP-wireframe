@@ -17,6 +17,7 @@ function stripInternal({ fuDeltas: _f, fuDeltasByVersion: _fv, ...rest }: Stored
   return {
     ...rest,
     kind: rest.kind ?? 'activity',
+    driverIds: rest.driverIds && rest.driverIds.length > 0 ? [rest.driverIds[0]] : [],
   };
 }
 

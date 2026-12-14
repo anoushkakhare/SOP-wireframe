@@ -45,11 +45,19 @@ function getDemoStorageKey(): string {
   return `sop_demo_activities_${getDemoUser().id}`;
 }
 
+function normalizeActivity(a: Activity): Activity {
+  return {
+    ...a,
+    kind: a.kind ?? 'activity',
+    driverIds: a.driverIds && a.driverIds.length > 0 ? [a.driverIds[0]] : [],
+  };
+}
+
 function readDemoActivities(): Activity[] {
   try {
     const raw = localStorage.getItem(getDemoStorageKey());
     const list = raw ? (JSON.parse(raw) as Activity[]) : [];
-    return list.map((a) => ({ ...a, kind: a.kind ?? 'activity' }));
+    return list.map(normalizeActivity);
   } catch {
     return [];
   }
@@ -70,7 +78,7 @@ export const activityService = {
   async list(): Promise<Activity[]> {
     if (isDemoMode()) return readDemoActivities();
     const list = await request<Activity[]>('/activities');
-    return list.map((a) => ({ ...a, kind: a.kind ?? 'activity' }));
+    return list.map(normalizeActivity);
   },
 
   async preview(payload: ActivityPreviewRequest): Promise<ActivityPreviewResponse> {

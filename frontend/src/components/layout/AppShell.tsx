@@ -65,9 +65,6 @@ interface AppShellProps {
   onConfirmDiscard?: () => void;
 
   onCreateActivity?: (kind: ActivityKind) => void;
-  onConfirmActivityScope?: () => void;
-  onCancelActivity?: () => void;
-  activityScopeSummary?: string;
   plannerOptions?: Array<{ id: string; name: string }>;
   isReviewMode?: boolean;
   reviewAdjustmentId?: string | null;
@@ -113,9 +110,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   onCloseDiscardModal = () => {},
   onConfirmDiscard = () => {},
   onCreateActivity,
-  onConfirmActivityScope,
-  onCancelActivity,
-  activityScopeSummary,
   plannerOptions,
   isReviewMode = false,
   reviewAdjustmentId = null,
@@ -146,9 +140,6 @@ export const AppShell: React.FC<AppShellProps> = ({
           onOpenFilter={() => onCloseFilter()}
           onOpenScenarios={() => onCloseScenario()}
           onCreateActivity={onCreateActivity}
-          onConfirmActivityScope={onConfirmActivityScope}
-          onCancelActivity={onCancelActivity}
-          activityScopeSummary={activityScopeSummary}
           activeFilterCount={activeFilterCount}
           selectionRow={selectionRow}
           isReviewMode={isReviewMode}

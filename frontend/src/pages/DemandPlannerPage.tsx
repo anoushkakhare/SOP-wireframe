@@ -84,7 +84,6 @@ export const DemandPlannerPage: React.FC = () => {
     drillUp,
     drillHistory,
     resetHeaderOnly,
-    confirmActivityScope,
     resetActivity,
     activityMode,
     tableVisible,
@@ -92,6 +91,7 @@ export const DemandPlannerPage: React.FC = () => {
   } = useViewStore();
 
   const [isActivityDetailsOpen, setIsActivityDetailsOpen] = React.useState(false);
+  const [returnToActivityModal, setReturnToActivityModal] = React.useState(false);
   const [createKind, setCreateKind] = React.useState<ActivityKind>('activity');
 
   const [barDrillOn, setBarDrillOn] = React.useState(false);
@@ -277,30 +277,6 @@ export const DemandPlannerPage: React.FC = () => {
     syncWithGrain('month');
   };
 
-  const handleConfirmActivityScope = () => {
-    const nodeIds =
-      scope.length > 0
-        ? scope
-        : hierarchyNodes.filter((n) => n.level === productLevel).map((n) => n.id);
-    confirmActivityScope(
-      {
-        productLevel,
-        nodeIds,
-        apgs: apg,
-        timeGrain,
-        monthRange: {
-          from: appliedFilters.startDate,
-          to: appliedFilters.endDate,
-        },
-      },
-      productLevel
-    );
-  };
-
-  const handleCancelActivity = () => {
-    resetActivity();
-  };
-
   // Scenario operations
   const handleDeleteScenario = async () => {
     if (deleteScenarioTarget) {
@@ -326,38 +302,6 @@ export const DemandPlannerPage: React.FC = () => {
 
   const { charts: cl } = labels;
   const levelLabel = LEVEL_MAP[productLevel]?.label || 'Brand';
-
-  const activityScopeSummary = React.useMemo(() => {
-    if (activityMode !== 'scope') return undefined;
-    const nodeNameMap = new Map(hierarchyNodes.map((n) => [n.id, n.name]));
-    const prodText =
-      scope.length === 0
-        ? `All products (${levelLabel})`
-        : scope.length <= 2
-          ? `${scope.map((id) => nodeNameMap.get(id) || id).join(', ')} (${levelLabel})`
-          : `${nodeNameMap.get(scope[0]) || scope[0]} +${scope.length - 1} (${levelLabel})`;
-    const custText =
-      apg.length === 0
-        ? 'All 4 APGs'
-        : apg.length <= 2
-          ? apg.join(', ')
-          : `${apg.slice(0, 2).join(', ')} +${apg.length - 2}`;
-    const grainName =
-      timeGrain === 'half'
-        ? 'Half-year'
-        : timeGrain.charAt(0).toUpperCase() + timeGrain.slice(1);
-    const timeText = `${appliedFilters.startDate} – ${appliedFilters.endDate} (${grainName})`;
-    return `${prodText} · ${custText} · ${timeText}`;
-  }, [
-    activityMode,
-    scope,
-    hierarchyNodes,
-    levelLabel,
-    apg,
-    timeGrain,
-    appliedFilters.startDate,
-    appliedFilters.endDate,
-  ]);
   const isCompareActive = compare.on && Boolean(compare.b);
   const [barChartMode, setBarChartMode] = React.useState<'buildup' | 'byLevel'>(() =>
     isCompareActive ? 'byLevel' : 'buildup',
@@ -531,11 +475,9 @@ export const DemandPlannerPage: React.FC = () => {
       allowedLevels={allowed}
       onCreateActivity={isReviewMode ? undefined : (kind) => {
         setCreateKind(kind);
+        setReturnToActivityModal(false);
         setIsActivityDetailsOpen(true);
       }}
-      onConfirmActivityScope={handleConfirmActivityScope}
-      onCancelActivity={handleCancelActivity}
-      activityScopeSummary={activityScopeSummary}
       isReviewMode={isReviewMode}
       reviewAdjustmentId={reviewId}
       customerView={customerView}
@@ -816,7 +758,16 @@ export const DemandPlannerPage: React.FC = () => {
       {!isReviewMode && (
         <ActivityDetailsModal
           isOpen={isActivityDetailsOpen}
-          onClose={() => setIsActivityDetailsOpen(false)}
+          isHidden={returnToActivityModal && isFilterDrawerOpen}
+          onClose={() => {
+            setIsActivityDetailsOpen(false);
+            setReturnToActivityModal(false);
+          }}
+          onChangeScope={() => {
+            setReturnToActivityModal(true);
+            setFilterDrawerOpen(true);
+          }}
+          hierarchyNodes={hierarchyNodes}
           initialKind={createKind}
         />
       )}

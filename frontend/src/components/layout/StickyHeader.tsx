@@ -14,7 +14,7 @@ import { DataReviewNav } from '../header/DataReviewNav';
 import { Uom, ProductLevelNum, TimeGrain, ActivityKind } from '../../types';
 import { CustomerViewOption, useViewStore } from '../../store/viewStore';
 import { useComments } from '../../hooks/useComments';
-import { SlidersHorizontal, X, RotateCcw, Megaphone, Sliders, Filter, MessageSquare } from 'lucide-react';
+import { SlidersHorizontal, X, RotateCcw, Filter, MessageSquare } from 'lucide-react';
 import { labels } from '../../constants/labels';
 import { LEVEL_MAP } from '../../constants/hierarchy';
 
@@ -38,9 +38,6 @@ interface StickyHeaderProps {
   onOpenFilter?: () => void;
   onOpenScenarios?: () => void;
   onCreateActivity?: (kind: ActivityKind) => void;
-  onConfirmActivityScope?: () => void;
-  onCancelActivity?: () => void;
-  activityScopeSummary?: string;
   activeFilterCount?: number;
   selectionRow?: React.ReactNode;
   isReviewMode?: boolean;
@@ -67,9 +64,6 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   onOpenFilter,
   onOpenScenarios,
   onCreateActivity,
-  onConfirmActivityScope,
-  onCancelActivity,
-  activityScopeSummary,
   activeFilterCount = 0,
   selectionRow,
   isReviewMode = false,
@@ -80,7 +74,9 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   const isDataReview = location.pathname.startsWith('/data-review');
   const isLeadership = location.pathname.startsWith('/leadership');
   const { selects } = labels.header;
-  const { activityMode, activityDraft } = useViewStore();
+  const { activityMode } = useViewStore();
+  const isEntryOpen = activityMode === 'edit';
+  const entryLockTooltip = 'Finish or cancel the entry to change this';
   const { openCount: openCommentCount } = useComments();
 
   const commentsButton = onOpenComments ? (
@@ -155,6 +151,8 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
         value={timeGrain}
         options={resolvedTimeGrains}
         onChange={(v) => onTimeGrainChange?.(v as TimeGrain)}
+        disabled={isEntryOpen}
+        title={isEntryOpen ? entryLockTooltip : undefined}
       />
       {/* Customer view */}
       <LabeledSelect
@@ -169,9 +167,14 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
         value={measure}
         options={resolvedMeasures}
         onChange={(v) => onMeasureChange?.(v as Uom)}
+        disabled={isEntryOpen}
+        title={isEntryOpen ? entryLockTooltip : undefined}
       />
       {/* Sales view (>= 1280px; moves to More menu below 1280px) */}
-      <SalesViewSelect />
+      <SalesViewSelect
+        disabled={isEntryOpen}
+        title={isEntryOpen ? entryLockTooltip : undefined}
+      />
       {/* Reset header */}
       {onResetHeaderOnly && (
         <div className="relative group shrink-0">
@@ -293,6 +296,8 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                 value={timeGrain}
                 options={resolvedTimeGrains}
                 onChange={(v) => onTimeGrainChange?.(v as TimeGrain)}
+                disabled={isEntryOpen}
+                title={isEntryOpen ? entryLockTooltip : undefined}
               />
               <LabeledSelect
                 label={selects.customerView}
@@ -305,6 +310,8 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                 value={measure}
                 options={resolvedMeasures}
                 onChange={(v) => onMeasureChange?.(v as Uom)}
+                disabled={isEntryOpen}
+                title={isEntryOpen ? entryLockTooltip : undefined}
               />
             </div>
             {!isLeadership && onOpenFilter && onOpenScenarios && (
@@ -334,53 +341,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
         )}
       </div>
 
-      {/* 2. Activity scope banner */}
-      {!isDataReview && activityMode === 'scope' && activityDraft && (
-        <div className="w-full bg-primary-50 border-b border-primary-200 px-4 md:px-6 py-2">
-          <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs text-primary-900 min-w-0">
-              {activityDraft.kind === 'adjustment' ? (
-                <Sliders className="w-4 h-4 text-primary-700 shrink-0" />
-              ) : (
-                <Megaphone className="w-4 h-4 text-primary-700 shrink-0" />
-              )}
-              <span className="font-semibold shrink-0">
-                {labels.activity.scopeBanner.creatingByKind(activityDraft.kind, activityDraft.name)}
-              </span>
-              {activityScopeSummary && (
-                <span className="text-text-secondary truncate" title={activityScopeSummary}>
-                  · {activityScopeSummary}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={onCancelActivity}
-                className="px-3 py-1 text-xs font-medium text-text-secondary bg-surface border border-border rounded-card hover:bg-bg-subtle cursor-pointer"
-              >
-                {labels.activity.scopeBanner.cancel}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenFilter}
-                className="px-3 py-1 text-xs font-medium text-primary-700 bg-surface border border-primary-300 rounded-card hover:bg-primary-100/60 cursor-pointer"
-              >
-                {labels.activity.scopeBanner.changeScope}
-              </button>
-              <button
-                type="button"
-                onClick={onConfirmActivityScope}
-                className="px-3.5 py-1 text-xs font-semibold text-white bg-primary-700 rounded-card hover:bg-primary-900 cursor-pointer"
-              >
-                {labels.activity.scopeBanner.confirmScope}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 3. Selection row (Summary dashboard only) */}
+      {/* 2. Selection row (Summary dashboard only) */}
       {selectionRow && (
         <div className="w-full bg-bg-page border-b border-border shadow-xs px-4 md:px-6 py-2 select-none">
           <div className="max-w-[1600px] mx-auto">

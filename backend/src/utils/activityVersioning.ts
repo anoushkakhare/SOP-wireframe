@@ -133,7 +133,7 @@ export function createVersionedActivity<T extends SharedActivityRecord>(
 ): T {
   const kind: SharedActivityKind = input.kind === 'adjustment' ? 'adjustment' : 'activity';
   const trimmedName = input.name.trim();
-  const driverIds = [...(input.driverIds || [])];
+  const driverIds = input.driverIds && input.driverIds.length > 0 ? [input.driverIds[0]] : [];
   const notes = input.notes || '';
   const scope = cloneScope(input.scope);
   const inputLevel = input.inputLevel || scope.productLevel || 3;
@@ -188,7 +188,7 @@ export function applyActivityVersion<T extends SharedActivityRecord>(
   const nextVersion = (existing.version || existingVersions.length || 1) + 1;
   const kind: SharedActivityKind = input.kind === 'adjustment' ? 'adjustment' : (input.kind === 'activity' ? 'activity' : (existing.kind || 'activity'));
   const trimmedName = input.name.trim();
-  const driverIds = [...(input.driverIds || [])];
+  const driverIds = input.driverIds && input.driverIds.length > 0 ? [input.driverIds[0]] : [];
   const notes = input.notes || '';
   const scope = cloneScope(input.scope);
   const inputLevel = input.inputLevel || scope.productLevel || 3;
@@ -239,7 +239,7 @@ export function duplicateActivity<T extends SharedActivityRecord>(
   const scope = cloneScope(existing.scope);
   const uplift = cloneUplift(existing.uplift);
   const overrides = cloneOverrides(existing.overrides);
-  const driverIds = [...(existing.driverIds || [])];
+  const driverIds = existing.driverIds && existing.driverIds.length > 0 ? [existing.driverIds[0]] : [];
 
   const snapshot: SharedActivityVersionSnapshot = {
     version: 1,

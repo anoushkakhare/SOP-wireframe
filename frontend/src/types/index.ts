@@ -759,7 +759,7 @@ export interface CreateActivityDto {
 
 export type UpdateActivityDto = CreateActivityDto;
 
-export type ActivityMode = 'none' | 'scope' | 'edit';
+export type ActivityMode = 'none' | 'edit';
 
 export interface ActivityDraft {
   editingActivityId?: string;
