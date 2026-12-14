@@ -17,8 +17,8 @@ import { BuildupChart, BuildupSeriesPopover, useBuildupVisibility } from '../com
 import { DrillToolbar } from '../components/charts/DrillToolbar';
 import { WaterfallChart } from '../components/charts/WaterfallChart';
 import { TreemapChart } from '../components/charts/TreemapChart';
-import { BottomDock } from '../components/table/BottomDock';
 import { BottomDockInline } from '../components/table/BottomDockInline';
+import { ActivityEntryTable } from '../components/activities/ActivityEntryTable';
 
 import { useAuthStore } from '../store/authStore';
 import { useViewStore } from '../store/viewStore';
@@ -237,8 +237,10 @@ export const DemandPlannerPage: React.FC = () => {
     } catch {}
   }, [user, isPresetsLoading, presets, hierarchyNodes.length, applyPreset]);
 
-  // Allowed product levels given current scope
-  const allowed = allowedLevels(scope, hierarchyNodes);
+  // Allowed product levels given current scope (all 1..5 in activity edit mode so user can inspect rollups up to Category & override below)
+  const allowed: ProductLevelNum[] = activityMode === 'edit'
+    ? [1, 2, 3, 4, 5]
+    : allowedLevels(scope, hierarchyNodes);
   // If current level is below min allowed, auto-snap
   React.useEffect(() => {
     if (allowed.length > 0 && !allowed.includes(productLevel)) {
@@ -289,6 +291,7 @@ export const DemandPlannerPage: React.FC = () => {
         productLevel,
         nodeIds,
         apgs: apg,
+        timeGrain,
         monthRange: {
           from: appliedFilters.startDate,
           to: appliedFilters.endDate,
@@ -296,7 +299,6 @@ export const DemandPlannerPage: React.FC = () => {
       },
       productLevel
     );
-    setTableVisible(true);
   };
 
   const handleCancelActivity = () => {
@@ -348,6 +350,38 @@ export const DemandPlannerPage: React.FC = () => {
 
   const { charts: cl } = labels;
   const levelLabel = LEVEL_MAP[productLevel]?.label || 'Brand';
+
+  const activityScopeSummary = React.useMemo(() => {
+    if (activityMode !== 'scope') return undefined;
+    const nodeNameMap = new Map(hierarchyNodes.map((n) => [n.id, n.name]));
+    const prodText =
+      scope.length === 0
+        ? `All products (${levelLabel})`
+        : scope.length <= 2
+          ? `${scope.map((id) => nodeNameMap.get(id) || id).join(', ')} (${levelLabel})`
+          : `${nodeNameMap.get(scope[0]) || scope[0]} +${scope.length - 1} (${levelLabel})`;
+    const custText =
+      apg.length === 0
+        ? 'All 4 APGs'
+        : apg.length <= 2
+          ? apg.join(', ')
+          : `${apg.slice(0, 2).join(', ')} +${apg.length - 2}`;
+    const grainName =
+      timeGrain === 'half'
+        ? 'Half-year'
+        : timeGrain.charAt(0).toUpperCase() + timeGrain.slice(1);
+    const timeText = `${appliedFilters.startDate} – ${appliedFilters.endDate} (${grainName})`;
+    return `${prodText} · ${custText} · ${timeText}`;
+  }, [
+    activityMode,
+    scope,
+    hierarchyNodes,
+    levelLabel,
+    apg,
+    timeGrain,
+    appliedFilters.startDate,
+    appliedFilters.endDate,
+  ]);
   const isCompareActive = compare.on && Boolean(compare.b);
   const [barChartMode, setBarChartMode] = React.useState<'buildup' | 'byLevel'>(() =>
     isCompareActive ? 'byLevel' : 'buildup',
@@ -525,6 +559,7 @@ export const DemandPlannerPage: React.FC = () => {
       }}
       onConfirmActivityScope={handleConfirmActivityScope}
       onCancelActivity={handleCancelActivity}
+      activityScopeSummary={activityScopeSummary}
       isReviewMode={isReviewMode}
       reviewAdjustmentId={reviewId}
       customerView={customerView}
@@ -537,7 +572,7 @@ export const DemandPlannerPage: React.FC = () => {
       onTimeGrainChange={handleTimeGrainChange}
       onApgChange={setApg}
       onResetHeaderOnly={handleResetHeader}
-      isTableActive={activityMode === 'edit'}
+      isTableActive={false}
       activeFilterCount={activeFilterCount}
       isFilterOpen={isFilterDrawerOpen}
       onCloseFilter={() => setFilterDrawerOpen(!isFilterDrawerOpen)}
@@ -804,16 +839,8 @@ export const DemandPlannerPage: React.FC = () => {
         )}
       </section>
 
-      {/* 3. Bottom table dock */}
-      {!fullscreenChartId && (
-        <BottomDock
-          tableData={tableData}
-          level={legacyLevel}
-          productLevelNum={productLevel}
-          isLoading={isTableLoading}
-          isReviewMode={isReviewMode}
-        />
-      )}
+      {/* 3. Inline activity / adjustment entry table (only in this flow) */}
+      {!isReviewMode && !fullscreenChartId && <ActivityEntryTable />}
 
       {!isReviewMode && <SavePresetModal hierarchyNodes={hierarchyNodes} />}
       {!isReviewMode && (

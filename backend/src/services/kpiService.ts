@@ -15,6 +15,7 @@ export class KpiService {
     planningCycle?: string;
     compareTo?: string;
     activity?: string;
+    userId?: string;
   }): Promise<KpiItem[]> {
     return kpiRepository.getKpis(params);
   }

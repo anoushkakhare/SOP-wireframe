@@ -267,6 +267,8 @@ export const labels = {
     /** Waterfall step labels */
     waterfall: {
       baseline: 'Baseline',
+      activities: 'Activities',
+      adjustments: 'Adjustments',
       demandDrivers: 'Demand drivers',
       manualAdjustment: 'Manual adjustment',
       finalForecast: 'Final forecast',
@@ -475,20 +477,33 @@ export const labels = {
     },
     scopeBanner: {
       creating: (name: string) => `Creating ${name}: choose scope with the header and filters`,
+      creatingByKind: (kind: 'activity' | 'adjustment', name: string) =>
+        `${kind === 'adjustment' ? 'Adjustment' : 'Activity'}: ${name}`,
+      changeScope: 'Change scope',
       confirmScope: 'Confirm scope',
       cancel: 'Cancel',
     },
     editBar: {
       title: (name: string) => `Activity: ${name}`,
+      titleByKind: (kind: 'activity' | 'adjustment', name: string) =>
+        `${kind === 'adjustment' ? 'Adjustment' : 'Activity'}: ${name}`,
       editingBanner: (name: string, baseVersion: number, nextVersion: number) =>
         `Editing ${name} v${baseVersion}, saving creates v${nextVersion}`,
       modePct: '%',
       modeAbs: 'Abs',
+      sameInAll: (pluralPeriods: string) => `Same value in all ${pluralPeriods}`,
+      editMode: 'Edit',
+      deltaView: 'Delta',
+      showAllCols: 'Show all columns',
+      hideConstCols: 'Hide constant columns',
+      autoBalance: 'Auto-balance',
       upliftHint: 'Monthly uplift:',
       previewing: 'Updating preview…',
       overriddenCount: (count: number) => `${count} overridden`,
       footerCancel: 'Cancel',
-      footerSave: 'Save activity',
+      footerSave: 'Save',
+      footerSaveByKind: (kind: 'activity' | 'adjustment') =>
+        kind === 'adjustment' ? 'Save adjustment' : 'Save activity',
       saving: 'Saving…',
     },
     saveDialog: {

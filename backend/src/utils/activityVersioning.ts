@@ -2,20 +2,32 @@ export interface SharedActivityScope {
   productLevel: 1 | 2 | 3 | 4 | 5;
   nodeIds: string[];
   apgs: string[];
+  timeGrain?: 'year' | 'half' | 'half_year' | 'quarter' | 'month' | 'week';
   monthRange: {
     from: string;
     to: string;
   };
 }
 
+export interface SharedActivityRowEntry {
+  nodeId: string;
+  apg: string;
+  sameInAllPeriods?: boolean;
+  uniformValue?: number;
+  byPeriod: Record<string, number>;
+}
+
 export interface SharedActivityUplift {
   mode: 'pct' | 'abs';
+  sameInAllPeriods?: boolean;
   byPeriod: Record<string, number>;
+  byRow?: Record<string, SharedActivityRowEntry>;
 }
 
 export interface SharedActivityOverride {
   level: 1 | 2 | 3 | 4 | 5;
   nodeId: string;
+  apg?: string;
   period: string;
   value: number;
 }
@@ -82,6 +94,7 @@ function cloneScope(scope: SharedActivityScope): SharedActivityScope {
     productLevel: scope.productLevel,
     nodeIds: [...(scope.nodeIds || [])],
     apgs: [...(scope.apgs || [])],
+    ...(scope.timeGrain ? { timeGrain: scope.timeGrain } : {}),
     monthRange: {
       from: scope.monthRange.from,
       to: scope.monthRange.to,
@@ -90,9 +103,19 @@ function cloneScope(scope: SharedActivityScope): SharedActivityScope {
 }
 
 function cloneUplift(uplift: SharedActivityUplift): SharedActivityUplift {
+  const clonedByRow: Record<string, SharedActivityRowEntry> | undefined = uplift.byRow
+    ? Object.fromEntries(
+        Object.entries(uplift.byRow).map(([k, v]) => [
+          k,
+          { ...v, byPeriod: { ...(v.byPeriod || {}) } },
+        ])
+      )
+    : undefined;
   return {
     mode: uplift.mode,
+    ...(uplift.sameInAllPeriods !== undefined ? { sameInAllPeriods: uplift.sameInAllPeriods } : {}),
     byPeriod: { ...(uplift.byPeriod || {}) },
+    ...(clonedByRow ? { byRow: clonedByRow } : {}),
   };
 }
 

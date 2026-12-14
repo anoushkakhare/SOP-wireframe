@@ -17,6 +17,7 @@ export class KpiRepository {
     compareTo?: string;
     activity?: string;
     pastPeriodsOnly?: boolean;
+    userId?: string;
   }): Promise<KpiItem[]> {
     if (params.compareTo) {
       const cycleA = params.planningCycle || 'Current cycle';
@@ -68,6 +69,7 @@ export class KpiRepository {
       planningCycle: params.planningCycle,
       activity: params.activity,
       pastPeriodsOnly: params.pastPeriodsOnly,
+      userId: params.userId,
     });
 
     let totalForecast = groups.reduce((s, g) => s + g.totalForecast, 0);

@@ -58,7 +58,7 @@ export const ActivityDetailsModal: React.FC<ActivityDetailsModalProps> = ({
       notes: notes.trim(),
       scope: null,
       inputLevel: null,
-      uplift: { mode: 'pct', byPeriod: {} },
+      uplift: { mode: 'pct', sameInAllPeriods: true, byPeriod: {}, byRow: {} },
       overrides: [],
     });
     setActivityMode('scope');

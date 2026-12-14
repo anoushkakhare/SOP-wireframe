@@ -18,7 +18,7 @@ import {
 } from '../../../backend/src/utils/activityVersioning';
 
 const isDemoMode = (): boolean =>
-  import.meta.env.VITE_DEMO_MODE !== 'false';
+  import.meta.env.VITE_DEMO_MODE === 'true';
 
 const DEMO_DRIVERS: DemandDriver[] = [
   { id: 'promotion_discount', label: 'Promotion / Discount' },

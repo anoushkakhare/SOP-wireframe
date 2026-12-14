@@ -596,20 +596,32 @@ export interface ActivityScope {
   productLevel: ProductLevelNum;
   nodeIds: string[];
   apgs: string[];
+  timeGrain?: TimeGrain;
   monthRange: {
     from: string;
     to: string;
   };
 }
 
+export interface ActivityRowEntry {
+  nodeId: string;
+  apg: string;
+  sameInAllPeriods?: boolean;
+  uniformValue?: number;
+  byPeriod: Record<string, number>;
+}
+
 export interface ActivityUplift {
   mode: 'pct' | 'abs';
+  sameInAllPeriods?: boolean;
   byPeriod: Record<string, number>;
+  byRow?: Record<string, ActivityRowEntry>;
 }
 
 export interface ActivityOverride {
   level: ProductLevelNum;
   nodeId: string;
+  apg?: string;
   period: string;
   value: number;
 }
@@ -695,11 +707,17 @@ export interface ActivityPreviewRequest {
   overrides?: ActivityOverride[];
   measure?: Measure | string;
   planningCycle?: string;
+  editingActivityId?: string;
+  autoBalance?: boolean | { nodeId?: string; apg?: string; period?: string };
 }
 
 export interface ActivityPreviewResponse {
+  periods?: string[];
   fuLines: ActivityFuLine[];
   rollupsByLevel: Record<number, any[]>;
+  rowsByLevel?: Record<number, import('@shared/activityDisaggregation').ActivityEntryTableRow[]>;
+  reconciliation?: import('@shared/activityDisaggregation').ActivityReconciliationSummary;
+  balancedOverrides?: ActivityOverride[];
   delta: {
     total: number;
     byPeriod: Record<string, number>;

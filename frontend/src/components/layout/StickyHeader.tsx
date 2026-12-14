@@ -13,7 +13,7 @@ import { DataReviewNav } from '../header/DataReviewNav';
 import { Uom, ProductLevelNum, TimeGrain, ActivityKind } from '../../types';
 import { CustomerViewOption, useViewStore } from '../../store/viewStore';
 import { useComments } from '../../hooks/useComments';
-import { SlidersHorizontal, X, RotateCcw, Megaphone, Filter, MessageSquare } from 'lucide-react';
+import { SlidersHorizontal, X, RotateCcw, Megaphone, Sliders, Filter, MessageSquare } from 'lucide-react';
 import { labels } from '../../constants/labels';
 import { LEVEL_MAP } from '../../constants/hierarchy';
 
@@ -39,6 +39,7 @@ interface StickyHeaderProps {
   onCreateActivity?: (kind: ActivityKind) => void;
   onConfirmActivityScope?: () => void;
   onCancelActivity?: () => void;
+  activityScopeSummary?: string;
   activeFilterCount?: number;
   selectionRow?: React.ReactNode;
   isReviewMode?: boolean;
@@ -67,6 +68,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   onCreateActivity,
   onConfirmActivityScope,
   onCancelActivity,
+  activityScopeSummary,
   activeFilterCount = 0,
   selectionRow,
   isReviewMode = false,
@@ -337,23 +339,41 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
       {/* 2. Activity scope banner */}
       {!isDataReview && activityMode === 'scope' && activityDraft && (
         <div className="w-full bg-primary-50 border-b border-primary-200 px-4 md:px-6 py-2">
-          <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-medium text-primary-900">
-              <Megaphone className="w-4 h-4 text-primary-700 shrink-0" />
-              <span>{labels.activity.scopeBanner.creating(activityDraft.name)}</span>
+          <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs text-primary-900 min-w-0">
+              {activityDraft.kind === 'adjustment' ? (
+                <Sliders className="w-4 h-4 text-primary-700 shrink-0" />
+              ) : (
+                <Megaphone className="w-4 h-4 text-primary-700 shrink-0" />
+              )}
+              <span className="font-semibold shrink-0">
+                {labels.activity.scopeBanner.creatingByKind(activityDraft.kind, activityDraft.name)}
+              </span>
+              {activityScopeSummary && (
+                <span className="text-text-secondary truncate" title={activityScopeSummary}>
+                  · {activityScopeSummary}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={onCancelActivity}
-                className="px-3 py-1 text-xs font-medium text-text-secondary bg-surface border border-border rounded-card hover:bg-bg-subtle"
+                className="px-3 py-1 text-xs font-medium text-text-secondary bg-surface border border-border rounded-card hover:bg-bg-subtle cursor-pointer"
               >
                 {labels.activity.scopeBanner.cancel}
               </button>
               <button
                 type="button"
+                onClick={onOpenFilter}
+                className="px-3 py-1 text-xs font-medium text-primary-700 bg-surface border border-primary-300 rounded-card hover:bg-primary-100/60 cursor-pointer"
+              >
+                {labels.activity.scopeBanner.changeScope}
+              </button>
+              <button
+                type="button"
                 onClick={onConfirmActivityScope}
-                className="px-3.5 py-1 text-xs font-semibold text-white bg-primary-700 rounded-card hover:bg-primary-900"
+                className="px-3.5 py-1 text-xs font-semibold text-white bg-primary-700 rounded-card hover:bg-primary-900 cursor-pointer"
               >
                 {labels.activity.scopeBanner.confirmScope}
               </button>

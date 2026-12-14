@@ -3,7 +3,8 @@ import { Activity } from '../types';
 export interface ActivityFuDeltaEntry {
   fuId: string;
   apg: string;
-  period: string; // 'MMM YY' label
+  period: string; // period label at the item's grain
+  grain?: string; // 'year' | 'half' | 'quarter' | 'month' | 'week'
   deltaUnits: number; // in base units
 }
 

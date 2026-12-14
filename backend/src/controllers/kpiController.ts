@@ -21,6 +21,7 @@ export class KpiController {
         planningCycle: planningCycle as string,
         compareTo: compareTo as string,
         activity: activity as string,
+        userId: req.user?.id,
       });
       res.json(kpis);
     } catch (err: any) {
