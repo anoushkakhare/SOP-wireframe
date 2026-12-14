@@ -102,7 +102,7 @@ export const labels = {
       tableView: 'Table view',
       filters: 'Filters',
       scenarios: 'Scenarios',
-      createActivity: 'Create activity',
+      createActivity: 'Create activity or adjustment',
       comments: 'Comments',
       more: 'More',
       calendar: 'Planning cycle calendar',
@@ -444,13 +444,31 @@ export const labels = {
 
   // ─── Activity creation flow ───────────────────────────────────────────
   activity: {
+    createMenu: {
+      activityTitle: 'Activity',
+      activityDesc: 'Change the forecast. Adds to Total assumptions, so Total header forecast moves. Selected forecast stays untouched.',
+      adjustmentTitle: 'Adjustment',
+      adjustmentDesc: 'Change opportunity or risk. A + value is opportunity, a − value is risk. Forecast stays unchanged.',
+    },
     detailsModal: {
-      title: 'Create activity',
-      nameLabel: 'Activity name',
-      namePlaceholder: 'e.g. Diwali promo uplift',
-      nameRequired: 'Enter an activity name.',
+      title: 'Create activity or adjustment',
+      titleByKind: {
+        activity: 'Create activity',
+        adjustment: 'Create adjustment',
+      },
+      typeLabel: 'Type',
+      typeOptions: {
+        activity: 'Activity',
+        adjustment: 'Adjustment',
+      },
+      nameLabel: 'Name',
+      namePlaceholderByKind: {
+        activity: 'e.g. Diwali promo uplift',
+        adjustment: 'e.g. Q4 upside / supply risk',
+      },
+      nameRequired: 'Enter a name.',
       driversLabel: 'Demand drivers',
-      notesLabel: 'Notes',
+      notesLabel: 'Notes (optional)',
       notesPlaceholder: 'Optional context or assumptions…',
       cancel: 'Cancel',
       save: 'Next: choose scope',

@@ -20,11 +20,14 @@ export interface SharedActivityOverride {
   value: number;
 }
 
+export type SharedActivityKind = 'activity' | 'adjustment';
+
 export interface SharedActivityVersionSnapshot {
   version: number;
   savedAt: string;
   savedBy: string;
   note: string;
+  kind?: SharedActivityKind;
   name: string;
   driverIds: string[];
   notes: string;
@@ -36,6 +39,7 @@ export interface SharedActivityVersionSnapshot {
 
 export interface SharedActivityRecord {
   id: string;
+  kind?: SharedActivityKind;
   name: string;
   driverIds: string[];
   notes: string;
@@ -55,6 +59,7 @@ export interface SharedActivityRecord {
 }
 
 export interface ActivityPayloadInput {
+  kind?: SharedActivityKind;
   name: string;
   driverIds?: string[];
   notes?: string;
@@ -103,6 +108,7 @@ export function createVersionedActivity<T extends SharedActivityRecord>(
   now: string,
   summary?: ActivityUpliftSummary
 ): T {
+  const kind: SharedActivityKind = input.kind === 'adjustment' ? 'adjustment' : 'activity';
   const trimmedName = input.name.trim();
   const driverIds = [...(input.driverIds || [])];
   const notes = input.notes || '';
@@ -116,6 +122,7 @@ export function createVersionedActivity<T extends SharedActivityRecord>(
     savedAt: now,
     savedBy,
     note: (input.note || '').trim(),
+    kind,
     name: trimmedName,
     driverIds: [...driverIds],
     notes,
@@ -127,6 +134,7 @@ export function createVersionedActivity<T extends SharedActivityRecord>(
 
   return {
     id,
+    kind,
     name: trimmedName,
     driverIds,
     notes,
@@ -155,6 +163,7 @@ export function applyActivityVersion<T extends SharedActivityRecord>(
 ): T {
   const existingVersions = Array.isArray(existing.versions) ? existing.versions : [];
   const nextVersion = (existing.version || existingVersions.length || 1) + 1;
+  const kind: SharedActivityKind = input.kind === 'adjustment' ? 'adjustment' : (input.kind === 'activity' ? 'activity' : (existing.kind || 'activity'));
   const trimmedName = input.name.trim();
   const driverIds = [...(input.driverIds || [])];
   const notes = input.notes || '';
@@ -168,6 +177,7 @@ export function applyActivityVersion<T extends SharedActivityRecord>(
     savedAt: now,
     savedBy,
     note: (input.note || '').trim(),
+    kind,
     name: trimmedName,
     driverIds: [...driverIds],
     notes,
@@ -179,6 +189,7 @@ export function applyActivityVersion<T extends SharedActivityRecord>(
 
   return {
     ...existing,
+    kind,
     name: trimmedName,
     driverIds,
     notes,
@@ -200,6 +211,7 @@ export function duplicateActivity<T extends SharedActivityRecord>(
   savedBy: string,
   now: string
 ): T {
+  const kind: SharedActivityKind = existing.kind || 'activity';
   const copyName = `${existing.name} (copy)`;
   const scope = cloneScope(existing.scope);
   const uplift = cloneUplift(existing.uplift);
@@ -211,6 +223,7 @@ export function duplicateActivity<T extends SharedActivityRecord>(
     savedAt: now,
     savedBy,
     note: `Duplicated from ${existing.name} v${existing.version || 1}`,
+    kind,
     name: copyName,
     driverIds: [...driverIds],
     notes: existing.notes || '',
@@ -223,6 +236,7 @@ export function duplicateActivity<T extends SharedActivityRecord>(
   return {
     ...existing,
     id: newId,
+    kind,
     name: copyName,
     driverIds,
     scope,

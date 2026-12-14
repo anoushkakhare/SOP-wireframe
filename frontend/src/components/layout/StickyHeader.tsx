@@ -10,7 +10,7 @@ import { HeaderIconButton } from '../header/HeaderIconButton';
 import { CalendarPopover } from '../header/CalendarPopover';
 import { ComparePopover } from '../header/ComparePopover';
 import { DataReviewNav } from '../header/DataReviewNav';
-import { Uom, ProductLevelNum, TimeGrain } from '../../types';
+import { Uom, ProductLevelNum, TimeGrain, ActivityKind } from '../../types';
 import { CustomerViewOption, useViewStore } from '../../store/viewStore';
 import { useComments } from '../../hooks/useComments';
 import { SlidersHorizontal, X, RotateCcw, Megaphone, Filter, MessageSquare } from 'lucide-react';
@@ -34,13 +34,11 @@ interface StickyHeaderProps {
   onResetHeaderOnly?: () => void;
   onSaveScenario?: () => void;
   onCommitScenario?: () => void;
-  onToggleTable?: () => void;
   onOpenFilter?: () => void;
   onOpenScenarios?: () => void;
-  onCreateActivity?: () => void;
+  onCreateActivity?: (kind: ActivityKind) => void;
   onConfirmActivityScope?: () => void;
   onCancelActivity?: () => void;
-  isTableActive?: boolean;
   activeFilterCount?: number;
   selectionRow?: React.ReactNode;
   isReviewMode?: boolean;
@@ -64,13 +62,11 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
   onResetHeaderOnly,
   onSaveScenario,
   onCommitScenario,
-  onToggleTable,
   onOpenFilter,
   onOpenScenarios,
   onCreateActivity,
   onConfirmActivityScope,
   onCancelActivity,
-  isTableActive = false,
   activeFilterCount = 0,
   selectionRow,
   isReviewMode = false,
@@ -246,16 +242,14 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
               </div>
             )}
 
-            {!isDataReview && !isLeadership && onSaveScenario && onCommitScenario && onToggleTable && onOpenFilter && onOpenScenarios && (
+            {!isDataReview && !isLeadership && onSaveScenario && onCommitScenario && onOpenFilter && onOpenScenarios && (
               <div className="hidden sm:flex items-center gap-1.5 min-[1500px]:gap-2 pl-1.5 min-[1500px]:pl-2 border-l border-white/20">
                 <HeaderActions
                   onSaveScenario={onSaveScenario}
                   onCommitScenario={onCommitScenario}
-                  onToggleTable={onToggleTable}
                   onOpenFilter={onOpenFilter}
                   onOpenScenarios={onOpenScenarios}
                   onCreateActivity={onCreateActivity}
-                  isTableActive={isTableActive}
                   activeFilterCount={activeFilterCount}
                   isReviewMode={isReviewMode}
                 />
@@ -311,16 +305,14 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                 onChange={(v) => onMeasureChange?.(v as Uom)}
               />
             </div>
-            {!isLeadership && onSaveScenario && onCommitScenario && onToggleTable && onOpenFilter && onOpenScenarios && (
+            {!isLeadership && onSaveScenario && onCommitScenario && onOpenFilter && onOpenScenarios && (
               <div className="flex sm:hidden justify-end gap-2 pt-2 border-t border-white/20">
                 <HeaderActions
                   onSaveScenario={onSaveScenario}
                   onCommitScenario={onCommitScenario}
-                  onToggleTable={onToggleTable}
                   onOpenFilter={onOpenFilter}
                   onOpenScenarios={onOpenScenarios}
                   onCreateActivity={onCreateActivity}
-                  isTableActive={isTableActive}
                   activeFilterCount={activeFilterCount}
                   isReviewMode={isReviewMode}
                 />

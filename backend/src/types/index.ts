@@ -594,15 +594,16 @@ export interface DemandDriver {
 }
 
 export const DEMAND_DRIVERS: readonly DemandDriver[] = [
-  { id: 'festive_seasonal', label: 'Festive / seasonal' },
-  { id: 'promotion_discount', label: 'Promotion / discount' },
+  { id: 'promotion_discount', label: 'Promotion / Discount' },
   { id: 'price_change', label: 'Price change' },
   { id: 'trade_scheme', label: 'Trade scheme' },
   { id: 'marketing_campaign', label: 'Marketing campaign' },
-  { id: 'launch_distribution', label: 'Launch / distribution' },
+  { id: 'launch_distribution', label: 'Launch / Distribution' },
   { id: 'competitor_activity', label: 'Competitor activity' },
   { id: 'other', label: 'Other' },
 ];
+
+export type ActivityKind = 'activity' | 'adjustment';
 
 export interface ActivityScope {
   productLevel: ProductLevelNum;
@@ -631,6 +632,7 @@ export interface ActivityVersionSnapshot {
   savedAt: string;
   savedBy: string;
   note: string;
+  kind: ActivityKind;
   name: string;
   driverIds: DemandDriverId[];
   notes: string;
@@ -642,6 +644,7 @@ export interface ActivityVersionSnapshot {
 
 export interface Activity {
   id: string;
+  kind: ActivityKind;
   name: string;
   driverIds: DemandDriverId[];
   notes: string;
@@ -718,6 +721,7 @@ export interface ActivityPreviewResponse {
 }
 
 export interface CreateActivityDto {
+  kind?: ActivityKind;
   name: string;
   driverIds?: DemandDriverId[];
   notes?: string;

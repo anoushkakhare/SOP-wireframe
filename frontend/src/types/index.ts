@@ -614,11 +614,14 @@ export interface ActivityOverride {
   value: number;
 }
 
+export type ActivityKind = 'activity' | 'adjustment';
+
 export interface ActivityVersionSnapshot {
   version: number;
   savedAt: string;
   savedBy: string;
   note: string;
+  kind?: ActivityKind;
   name: string;
   driverIds: DemandDriverId[];
   notes: string;
@@ -630,6 +633,7 @@ export interface ActivityVersionSnapshot {
 
 export interface Activity {
   id: string;
+  kind: ActivityKind;
   name: string;
   driverIds: DemandDriverId[];
   notes: string;
@@ -706,6 +710,7 @@ export interface ActivityPreviewResponse {
 }
 
 export interface CreateActivityDto {
+  kind?: ActivityKind;
   name: string;
   driverIds?: DemandDriverId[];
   notes?: string;
@@ -728,6 +733,7 @@ export interface ActivityDraft {
   editingActivityId?: string;
   editingVersion?: number;
   baseVersion?: number;
+  kind: ActivityKind;
   name: string;
   driverIds: DemandDriverId[];
   notes: string;

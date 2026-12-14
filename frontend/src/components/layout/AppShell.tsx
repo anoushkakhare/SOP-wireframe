@@ -15,6 +15,7 @@ import {
   Uom,
   TimeGrain,
   ProductLevelNum,
+  ActivityKind,
 } from '../../types';
 import { CustomerViewOption } from '../../store/viewStore';
 import { useUiStore } from '../../store/uiStore';
@@ -41,7 +42,6 @@ interface AppShellProps {
   onResetHeaderOnly?: () => void;
 
   isTableActive?: boolean;
-  onToggleTable?: () => void;
   activeFilterCount?: number;
 
   isFilterOpen?: boolean;
@@ -66,7 +66,7 @@ interface AppShellProps {
   onCloseDiscardModal?: () => void;
   onConfirmDiscard?: () => void;
 
-  onCreateActivity?: () => void;
+  onCreateActivity?: (kind: ActivityKind) => void;
   onConfirmActivityScope?: () => void;
   onCancelActivity?: () => void;
   plannerOptions?: Array<{ id: string; name: string }>;
@@ -94,7 +94,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   onApgChange = () => {},
   onResetHeaderOnly = () => {},
   isTableActive = false,
-  onToggleTable = () => {},
   activeFilterCount = 0,
   isFilterOpen = false,
   onCloseFilter = () => {},
@@ -146,13 +145,11 @@ export const AppShell: React.FC<AppShellProps> = ({
           onResetHeaderOnly={onResetHeaderOnly}
           onSaveScenario={() => onCloseSaveModal()}
           onCommitScenario={() => onCloseCommitModal()}
-          onToggleTable={onToggleTable}
           onOpenFilter={() => onCloseFilter()}
           onOpenScenarios={() => onCloseScenario()}
           onCreateActivity={onCreateActivity}
           onConfirmActivityScope={onConfirmActivityScope}
           onCancelActivity={onCancelActivity}
-          isTableActive={isTableActive}
           activeFilterCount={activeFilterCount}
           selectionRow={selectionRow}
           isReviewMode={isReviewMode}

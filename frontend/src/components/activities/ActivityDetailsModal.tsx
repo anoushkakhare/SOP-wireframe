@@ -1,20 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { X, Megaphone } from 'lucide-react';
+import { X, Megaphone, Sliders } from 'lucide-react';
 import { labels } from '../../constants/labels';
-import { DemandDriverId } from '../../types';
+import { ActivityKind, DemandDriverId } from '../../types';
 import { useActivities } from '../../hooks/useActivities';
 import { useViewStore } from '../../store/viewStore';
 
 interface ActivityDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialKind?: ActivityKind;
 }
 
-export const ActivityDetailsModal: React.FC<ActivityDetailsModalProps> = ({ isOpen, onClose }) => {
+export const ActivityDetailsModal: React.FC<ActivityDetailsModalProps> = ({
+  isOpen,
+  onClose,
+  initialKind = 'activity',
+}) => {
   const { detailsModal: l } = labels.activity;
   const { drivers } = useActivities();
   const { setActivityDraft, setActivityMode } = useViewStore();
 
+  const [kind, setKind] = useState<ActivityKind>(initialKind);
   const [name, setName] = useState('');
   const [driverIds, setDriverIds] = useState<DemandDriverId[]>([]);
   const [notes, setNotes] = useState('');
@@ -22,12 +28,13 @@ export const ActivityDetailsModal: React.FC<ActivityDetailsModalProps> = ({ isOp
 
   useEffect(() => {
     if (isOpen) {
+      setKind(initialKind);
       setName('');
       setDriverIds([]);
       setNotes('');
       setError(null);
     }
-  }, [isOpen]);
+  }, [isOpen, initialKind]);
 
   if (!isOpen) return null;
 
@@ -45,6 +52,7 @@ export const ActivityDetailsModal: React.FC<ActivityDetailsModalProps> = ({ isOp
       return;
     }
     setActivityDraft({
+      kind,
       name: trimmed,
       driverIds,
       notes: notes.trim(),
@@ -57,13 +65,15 @@ export const ActivityDetailsModal: React.FC<ActivityDetailsModalProps> = ({ isOp
     onClose();
   };
 
+  const HeaderIcon = kind === 'adjustment' ? Sliders : Megaphone;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="bg-surface border border-border rounded-card shadow-lg w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
           <div className="flex items-center gap-2">
-            <Megaphone className="w-4 h-4 text-primary-700" />
-            <h2 className="text-base font-semibold text-text-primary">{l.title}</h2>
+            <HeaderIcon className="w-4 h-4 text-primary-700" />
+            <h2 className="text-base font-semibold text-text-primary">{l.titleByKind[kind]}</h2>
           </div>
           <button
             type="button"
@@ -77,6 +87,33 @@ export const ActivityDetailsModal: React.FC<ActivityDetailsModalProps> = ({ isOp
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
+            <label className="block text-xs font-semibold text-text-primary mb-1.5">
+              {l.typeLabel}
+            </label>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={l.typeLabel}>
+              {(['activity', 'adjustment'] as const).map((option) => {
+                const active = kind === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setKind(option)}
+                    className={`px-3 py-2 text-xs font-semibold rounded-card border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-primary-50 text-primary-700 border-primary-400'
+                        : 'bg-surface text-text-secondary border-border hover:bg-bg-subtle'
+                    }`}
+                  >
+                    {l.typeOptions[option]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
             <label className="block text-xs font-semibold text-text-primary mb-1">
               {l.nameLabel} <span className="text-negative">*</span>
             </label>
@@ -87,7 +124,7 @@ export const ActivityDetailsModal: React.FC<ActivityDetailsModalProps> = ({ isOp
                 setName(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder={l.namePlaceholder}
+              placeholder={l.namePlaceholderByKind[kind]}
               autoFocus
               className="w-full px-3 py-2 text-sm border border-border rounded-card bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500"
             />

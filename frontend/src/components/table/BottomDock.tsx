@@ -131,7 +131,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     [effectiveTableData?.rows, effectiveTableData?.period, isComparing]
   );
 
-  if (!tableVisible && !isEditActivity) return null;
+  if (!isEditActivity) return null;
 
   const handleToggleEdit = () => {
     if (!canEdit) return;
@@ -188,6 +188,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     if (!activityDraft?.scope) return;
     setSaveError(null);
     const payload = {
+      kind: activityDraft.kind,
       name: activityDraft.name,
       driverIds: activityDraft.driverIds,
       notes: activityDraft.notes,

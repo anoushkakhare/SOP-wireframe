@@ -158,10 +158,8 @@ export const DevGalleryPage: React.FC = () => {
           <HeaderActions
             onSaveScenario={() => { }}
             onCommitScenario={() => { }}
-            onToggleTable={() => { }}
             onOpenFilter={() => { }}
             onOpenScenarios={() => { }}
-            isTableActive={false}
           />
         </div>
       </section>

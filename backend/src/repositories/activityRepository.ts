@@ -17,7 +17,10 @@ export class ActivityRepository {
   async listByUser(userId: string): Promise<Activity[]> {
     return this.activities
       .filter((a) => a.ownerUserId === userId)
-      .map(({ fuDeltas: _fuDeltas, ...rest }) => rest);
+      .map(({ fuDeltas: _fuDeltas, ...rest }) => ({
+        ...rest,
+        kind: rest.kind ?? 'activity',
+      }));
   }
 
   async findById(id: string): Promise<StoredActivity | undefined> {

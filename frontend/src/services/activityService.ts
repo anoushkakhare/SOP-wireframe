@@ -48,7 +48,8 @@ function getDemoStorageKey(): string {
 function readDemoActivities(): Activity[] {
   try {
     const raw = localStorage.getItem(getDemoStorageKey());
-    return raw ? (JSON.parse(raw) as Activity[]) : [];
+    const list = raw ? (JSON.parse(raw) as Activity[]) : [];
+    return list.map((a) => ({ ...a, kind: a.kind ?? 'activity' }));
   } catch {
     return [];
   }
@@ -68,7 +69,8 @@ export const activityService = {
 
   async list(): Promise<Activity[]> {
     if (isDemoMode()) return readDemoActivities();
-    return request<Activity[]>('/activities');
+    const list = await request<Activity[]>('/activities');
+    return list.map((a) => ({ ...a, kind: a.kind ?? 'activity' }));
   },
 
   async preview(payload: ActivityPreviewRequest): Promise<ActivityPreviewResponse> {

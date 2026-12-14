@@ -45,7 +45,6 @@ import {
   buildWaterfallExportData,
 } from '../exports/chartExport';
 import { useFullscreen } from '../hooks/useFullscreen';
-import { useCycle } from '../hooks/useCycle';
 import { metaService } from '../services/metaService';
 import { leadershipService } from '../services/leadershipService';
 import { labels } from '../constants/labels';
@@ -53,7 +52,7 @@ import { allowedLevels } from '../utils/allowedLevels';
 import { setDataRange, formatAppliedRange } from '../utils/dateRange';
 import { LEVELS, LEVEL_MAP } from '../constants/hierarchy';
 import { ROW_DEFS } from '../constants/tableRows';
-import { ProductLevelNum } from '../types';
+import { ActivityKind, ProductLevelNum } from '../types';
 
 export const DemandPlannerPage: React.FC = () => {
   const { user } = useAuthStore();
@@ -87,11 +86,13 @@ export const DemandPlannerPage: React.FC = () => {
     resetHeaderOnly,
     confirmActivityScope,
     resetActivity,
+    activityMode,
     tableVisible,
     setTableVisible,
   } = useViewStore();
 
   const [isActivityDetailsOpen, setIsActivityDetailsOpen] = React.useState(false);
+  const [createKind, setCreateKind] = React.useState<ActivityKind>('activity');
 
   const [barDrillOn, setBarDrillOn] = React.useState(false);
   const [treemapDrillOn, setTreemapDrillOn] = React.useState(false);
@@ -104,7 +105,6 @@ export const DemandPlannerPage: React.FC = () => {
     mode,
     setMode,
     hiddenRows,
-    hasUnsavedEdits,
   } = useTableStore();
 
   const {
@@ -126,47 +126,23 @@ export const DemandPlannerPage: React.FC = () => {
     addToast,
   } = useUiStore();
 
-  const { cycle } = useCycle();
-  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
-  const canEditTable = !isReviewMode && !isCycleFrozen && !compare.on && (timeGrain === 'month' || timeGrain === 'week');
-
   const chartsSectionRef = React.useRef<HTMLElement>(null);
   const prevScrollYRef = React.useRef<number>(0);
   const prevFullscreenIdRef = React.useRef<string | null>(null);
   const prevTableVisibleRef = React.useRef<boolean>(tableVisible);
-  const pendingCloseFullscreenRef = React.useRef<boolean>(false);
-  const pendingHideTableRef = React.useRef<boolean>(false);
 
   const handleRequestCloseFullscreen = React.useCallback(() => {
-    if (hasUnsavedEdits()) {
-      pendingCloseFullscreenRef.current = true;
-      setDiscardConfirmModalOpen(true);
-      return;
-    }
     setFullscreenChartId(null);
     setTableVisible(false);
-  }, [hasUnsavedEdits, setDiscardConfirmModalOpen, setFullscreenChartId, setTableVisible]);
+  }, [setFullscreenChartId, setTableVisible]);
 
   const handleRequestHideTable = React.useCallback(() => {
-    if (hasUnsavedEdits()) {
-      pendingHideTableRef.current = true;
-      setDiscardConfirmModalOpen(true);
-      return;
-    }
     setTableVisible(false);
-  }, [hasUnsavedEdits, setDiscardConfirmModalOpen, setTableVisible]);
+  }, [setTableVisible]);
 
   const handleShowFullscreenTable = React.useCallback(() => {
     setTableVisible(true);
   }, [setTableVisible]);
-
-  const handleToggleTable = React.useCallback(() => {
-    if (tableVisible) {
-      handleRequestHideTable();
-    } else {
-      setTableVisible(true);
-    }
-  }, [tableVisible, handleRequestHideTable, setTableVisible]);
 
   const { fullscreenChartId, openFullscreen } = useFullscreen(handleRequestCloseFullscreen);
 
@@ -179,9 +155,7 @@ export const DemandPlannerPage: React.FC = () => {
     if (!prev && fullscreenChartId) {
       prevScrollYRef.current = window.scrollY;
       setTableVisible(true);
-      if (canEditTable) {
-        setMode('edit');
-      } else if (mode === 'edit') {
+      if (mode !== 'view' && activityMode !== 'edit') {
         setMode('view');
       }
       requestAnimationFrame(() => {
@@ -192,9 +166,7 @@ export const DemandPlannerPage: React.FC = () => {
         window.scrollTo({ top: targetY, behavior: 'smooth' });
       });
     } else if (prev && fullscreenChartId && !prevTableVisible && tableVisible) {
-      if (canEditTable) {
-        setMode('edit');
-      } else if (mode === 'edit') {
+      if (mode !== 'view' && activityMode !== 'edit') {
         setMode('view');
       }
       requestAnimationFrame(() => {
@@ -202,15 +174,12 @@ export const DemandPlannerPage: React.FC = () => {
       });
     } else if (prev && !fullscreenChartId) {
       setTableVisible(false);
-      if (mode === 'edit' && !hasUnsavedEdits()) {
-        setMode('view');
-      }
       const savedY = prevScrollYRef.current;
       requestAnimationFrame(() => {
         window.scrollTo({ top: savedY, behavior: 'smooth' });
       });
     }
-  }, [fullscreenChartId, tableVisible, setTableVisible, canEditTable, mode, setMode, hasUnsavedEdits]);
+  }, [fullscreenChartId, tableVisible, setTableVisible, activityMode, mode, setMode]);
 
   // Data fetching
   const metaQuery = useQuery({
@@ -366,15 +335,6 @@ export const DemandPlannerPage: React.FC = () => {
   const handleConfirmDiscard = () => {
     discardEdits();
     setDiscardConfirmModalOpen(false);
-    if (pendingCloseFullscreenRef.current) {
-      pendingCloseFullscreenRef.current = false;
-      setFullscreenChartId(null);
-      setTableVisible(false);
-    }
-    if (pendingHideTableRef.current) {
-      pendingHideTableRef.current = false;
-      setTableVisible(false);
-    }
   };
 
   // Filter badge = scope nodes count + apg filters + non-default planning cycle / activity
@@ -559,7 +519,10 @@ export const DemandPlannerPage: React.FC = () => {
       hierarchyNodes={hierarchyNodes}
       productLevel={productLevel}
       allowedLevels={allowed}
-      onCreateActivity={isReviewMode ? undefined : () => setIsActivityDetailsOpen(true)}
+      onCreateActivity={isReviewMode ? undefined : (kind) => {
+        setCreateKind(kind);
+        setIsActivityDetailsOpen(true);
+      }}
       onConfirmActivityScope={handleConfirmActivityScope}
       onCancelActivity={handleCancelActivity}
       isReviewMode={isReviewMode}
@@ -574,8 +537,7 @@ export const DemandPlannerPage: React.FC = () => {
       onTimeGrainChange={handleTimeGrainChange}
       onApgChange={setApg}
       onResetHeaderOnly={handleResetHeader}
-      isTableActive={tableVisible}
-      onToggleTable={handleToggleTable}
+      isTableActive={activityMode === 'edit'}
       activeFilterCount={activeFilterCount}
       isFilterOpen={isFilterDrawerOpen}
       onCloseFilter={() => setFilterDrawerOpen(!isFilterDrawerOpen)}
@@ -593,11 +555,7 @@ export const DemandPlannerPage: React.FC = () => {
       onCloseDeleteModal={() => setDeleteScenarioTarget(null)}
       onConfirmDelete={handleDeleteScenario}
       isDiscardModalOpen={isDiscardConfirmModalOpen}
-      onCloseDiscardModal={() => {
-        pendingCloseFullscreenRef.current = false;
-        pendingHideTableRef.current = false;
-        setDiscardConfirmModalOpen(false);
-      }}
+      onCloseDiscardModal={() => setDiscardConfirmModalOpen(false)}
       onConfirmDiscard={handleConfirmDiscard}
       selectionRow={<SelectionKpiRow hierarchyNodes={hierarchyNodes} />}
     >
@@ -650,7 +608,6 @@ export const DemandPlannerPage: React.FC = () => {
                 level={legacyLevel}
                 productLevelNum={productLevel}
                 isLoading={isTableLoading}
-                isReviewMode={isReviewMode}
                 isFullscreen={true}
                 onClose={handleRequestHideTable}
               />
@@ -863,6 +820,7 @@ export const DemandPlannerPage: React.FC = () => {
         <ActivityDetailsModal
           isOpen={isActivityDetailsOpen}
           onClose={() => setIsActivityDetailsOpen(false)}
+          initialKind={createKind}
         />
       )}
       <ExportReportModal

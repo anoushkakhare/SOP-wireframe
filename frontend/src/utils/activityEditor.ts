@@ -68,6 +68,7 @@ export function loadActivityIntoEditor(
     editingActivityId: activity.id,
     editingVersion: activity.version || 1,
     baseVersion: target.version,
+    kind: target.kind ?? activity.kind ?? 'activity',
     name: target.name,
     driverIds: [...(target.driverIds || [])],
     notes: target.notes || '',
