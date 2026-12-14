@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Filter, Layers, Megaphone, Sliders, MoreHorizontal, SlidersHorizontal } from 'lucide-react';
+import { Filter, Layers, Megaphone, PlusCircle, Sliders, MoreHorizontal, SlidersHorizontal } from 'lucide-react';
 import { HeaderIconButton } from './HeaderIconButton';
 import { SalesViewPanel, formatSalesViewLabel } from './SalesViewSelect';
 import { labels } from '../../constants/labels';
@@ -103,8 +103,9 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
         {!isReviewMode && onCreateActivity && (
           <div className="relative" ref={createMenuRef}>
             <HeaderIconButton
-              icon={<Megaphone className="w-4 h-4" />}
+              icon={<PlusCircle className="w-4 h-4" />}
               tooltip={actions.createActivity}
+              tooltipAlign="right"
               onClick={isActivityActive ? () => {} : () => setIsCreateMenuOpen((o) => !o)}
               disabled={isActivityActive}
               active={isActivityActive || isCreateMenuOpen}
@@ -153,6 +154,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
         <HeaderIconButton
           icon={<MoreHorizontal className="w-4 h-4" />}
           tooltip={actions.more}
+          tooltipAlign="right"
           onClick={() => {
             setIsSalesViewOpen(false);
             setIsMoreOpen((o) => !o);

@@ -7,6 +7,7 @@ import { HeaderActions } from '../header/HeaderActions';
 import { ReadinessChip } from '../header/ReadinessChip';
 import { CycleStatusChip } from '../header/CycleStatusChip';
 import { HeaderIconButton } from '../header/HeaderIconButton';
+import { Tooltip } from '../common/Tooltip';
 import { CalendarPopover } from '../header/CalendarPopover';
 import { ComparePopover } from '../header/ComparePopover';
 import { ActiveScenarioChip } from '../header/ActiveScenarioChip';
@@ -83,6 +84,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
     <HeaderIconButton
       icon={<MessageSquare className="w-4 h-4" />}
       tooltip={labels.header.actions.comments}
+      tooltipAlign="right"
       onClick={onOpenComments}
       badge={
         openCommentCount > 0 ? (
@@ -177,7 +179,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
       />
       {/* Reset header */}
       {onResetHeaderOnly && (
-        <div className="relative group shrink-0">
+        <Tooltip content={selects.resetView} className="relative inline-flex shrink-0">
           <button
             type="button"
             onClick={onResetHeaderOnly}
@@ -186,12 +188,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
-          <div className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus-within:block z-50 pointer-events-none">
-            <div className="bg-text-primary text-white text-[11px] font-medium py-1 px-2.5 rounded-card whitespace-nowrap shadow-md">
-              {selects.resetView}
-            </div>
-          </div>
-        </div>
+        </Tooltip>
       )}
     </div>
   ) : (

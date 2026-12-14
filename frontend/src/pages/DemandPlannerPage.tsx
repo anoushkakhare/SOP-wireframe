@@ -589,7 +589,7 @@ export const DemandPlannerPage: React.FC = () => {
       <section
         ref={chartsSectionRef}
         aria-label="Forecast visualisations"
-        style={!isReviewMode && !fullscreenChartId && entryDockHeight > 0 ? { paddingBottom: `${entryDockHeight}px` } : undefined}
+        style={!isReviewMode && !fullscreenChartId && entryDockHeight > 0 ? { paddingBottom: `${entryDockHeight + 12}px` } : undefined}
       >
         {fullscreenChartId ? (
           (() => {

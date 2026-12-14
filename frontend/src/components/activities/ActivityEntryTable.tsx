@@ -157,7 +157,7 @@ const InlineNumberCell: React.FC<InlineNumberCellProps> = ({
           setDraft(String(Number(rawInputValue.toFixed(4))));
           setFocused(true);
         }}
-        className={`relative w-full min-w-[68px] px-1.5 py-1 text-xs text-right tabular-nums rounded border cursor-text hover:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 ${bgCls}`}
+        className={`relative w-full min-w-[68px] h-8 px-1.5 flex items-center justify-end text-xs text-right tabular-nums rounded border cursor-text hover:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 ${bgCls}`}
       >
         {displayText}
         {hasIndicator && (
@@ -189,7 +189,7 @@ const InlineNumberCell: React.FC<InlineNumberCellProps> = ({
           setFocused(false);
         }
       }}
-      className="w-full min-w-[68px] px-1.5 py-1 text-xs text-right tabular-nums rounded border border-primary-600 bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+      className="w-full min-w-[68px] h-8 px-1.5 text-xs text-right tabular-nums rounded border border-primary-600 bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500/30"
     />
   );
 };
@@ -832,7 +832,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
             ? { height: `${manualHeight}px` }
             : { maxHeight: `${maxAutoHeight}px` }
       }
-      className="fixed bottom-14 md:bottom-0 left-0 lg:left-[72px] right-0 z-30 bg-surface border-t border-border-strong shadow-dock flex flex-col"
+      className="fixed bottom-14 md:bottom-0 left-0 lg:left-[72px] right-0 z-30 bg-surface border-t-[3px] border-t-primary-700 rounded-t-[12px] shadow-dock overflow-hidden flex flex-col"
     >
       {!isCollapsed && (
         <DockResizeHandle
@@ -845,7 +845,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
       )}
 
       {/* Panel header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 md:px-4 py-2 bg-primary-50 border-b border-border shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-primary-50 border-b border-border shrink-0">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <HeaderIcon className="w-4 h-4 text-primary-700 shrink-0" />
           <span
@@ -1014,7 +1014,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
           )}
 
           {/* Entry matrix table */}
-          <div className="flex-1 min-h-0 overflow-auto">
+          <div className="min-h-0 overflow-auto p-4">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="sticky top-0 z-20 bg-primary-700 text-white text-[11px] font-semibold">
                 <tr>
@@ -1101,7 +1101,7 @@ export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
                           : formatNum(uniformRawVal, true);
 
                     return (
-                      <tr key={row.rowKey} className="group hover:bg-[#F7F7FD] transition-colors">
+                      <tr key={row.rowKey} className="h-10 group hover:bg-[#F7F7FD] transition-colors">
                         {visibleLevels.map((lvl, idx) => (
                           <td
                             key={lvl.id}
