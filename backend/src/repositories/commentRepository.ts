@@ -1,4 +1,6 @@
-import { CommentEntry, CommentThread, CommentThreadStatus } from '../types';
+import { CommentEntry, CommentLinkType, CommentThread, CommentThreadLink, CommentThreadStatus } from '../types';
+import { activityRepository } from './activityRepository';
+import { scenarioRepository } from './scenarioRepository';
 import { userRepository } from './userRepository';
 
 function makeHttpError(message: string, statusCode: number): Error {
@@ -7,7 +9,16 @@ function makeHttpError(message: string, statusCode: number): Error {
   return err;
 }
 
+const VALID_LINK_TYPES: ReadonlySet<CommentLinkType> = new Set([
+  'general',
+  'scenario',
+  'activity',
+  'adjustment',
+]);
+
 export interface CommentFilters {
+  linkType?: CommentLinkType;
+  linkId?: string;
   adjustmentId?: string;
   assigneeId?: string;
   status?: CommentThreadStatus;
@@ -17,6 +28,36 @@ export class CommentRepository {
   private threads: CommentThread[] = [];
   private seeded = false;
 
+  private resolveLink(
+    link?: Partial<CommentThreadLink> | null,
+    legacyAdjustmentId?: string | null
+  ): CommentThreadLink {
+    if (link && link.type && VALID_LINK_TYPES.has(link.type)) {
+      return link.type === 'general' || !link.id
+        ? { type: 'general', id: null }
+        : { type: link.type, id: link.id };
+    }
+    if (legacyAdjustmentId) {
+      if (scenarioRepository.findByIdSync(legacyAdjustmentId)) {
+        return { type: 'scenario', id: legacyAdjustmentId };
+      }
+      const act = activityRepository.findByIdSync(legacyAdjustmentId);
+      if (act) {
+        return { type: act.kind === 'adjustment' ? 'adjustment' : 'activity', id: legacyAdjustmentId };
+      }
+      return { type: 'scenario', id: legacyAdjustmentId };
+    }
+    return { type: 'general', id: null };
+  }
+
+  private migrateThread(thread: CommentThread): CommentThread {
+    if (!thread.link || thread.adjustmentId !== undefined) {
+      thread.link = this.resolveLink(thread.link, thread.adjustmentId);
+      delete thread.adjustmentId;
+    }
+    return thread;
+  }
+
   private async ensureSeeded(): Promise<void> {
     if (this.seeded) return;
     this.seeded = true;
@@ -25,27 +66,74 @@ export class CommentRepository {
     const leader = await userRepository.findByRole('leadership');
     if (!planner || !leader) return;
 
-    const t1 = new Date(Date.now() - 3600 * 1000 * 5).toISOString();
-    const t2 = new Date(Date.now() - 3600 * 1000 * 3).toISOString();
+    const scenarios = scenarioRepository.listAllSync();
+    const activities = activityRepository.getAllSync();
+    const upsideScenario = scenarios.find((s) => s.name === 'Upside case') || scenarios[0];
+    const delayRisk = activities.find((a) => a.name === 'Raw material delay risk') || activities[0];
+
+    const t1 = new Date(Date.now() - 3600 * 1000 * 6).toISOString();
+    const t2 = new Date(Date.now() - 3600 * 1000 * 4).toISOString();
+    const t3 = new Date(Date.now() - 3600 * 1000 * 2).toISOString();
+
+    if (upsideScenario) {
+      this.threads.push({
+        id: 'thr_1',
+        link: { type: 'scenario', id: upsideScenario.id },
+        status: 'open',
+        assigneeId: planner.id,
+        createdById: leader.id,
+        comments: [
+          {
+            id: 'cmt_1',
+            authorId: leader.id,
+            text: `Can you confirm the Modern Trade uplift assumption in ${upsideScenario.name} before freeze?`,
+            createdAt: t1,
+            editedAt: null,
+          },
+          {
+            id: 'cmt_2',
+            authorId: planner.id,
+            text: 'Confirmed — promo calendar and distributor stock build are aligned with key accounts.',
+            createdAt: t2,
+            editedAt: null,
+          },
+        ],
+      });
+    }
+
+    if (delayRisk) {
+      this.threads.push({
+        id: 'thr_2',
+        link: {
+          type: delayRisk.kind === 'adjustment' ? 'adjustment' : 'activity',
+          id: delayRisk.id,
+        },
+        status: 'open',
+        assigneeId: planner.id,
+        createdById: leader.id,
+        comments: [
+          {
+            id: 'cmt_3',
+            authorId: leader.id,
+            text: `Should we keep the full supplier buffer on ${delayRisk.name} through Jan 27?`,
+            createdAt: t3,
+            editedAt: null,
+          },
+        ],
+      });
+    }
 
     this.threads.push({
-      id: 'thr_1',
-      adjustmentId: 'scen_1',
+      id: 'thr_3',
+      link: { type: 'general', id: null },
       status: 'open',
-      assigneeId: planner.id,
-      createdById: leader.id,
+      assigneeId: leader.id,
+      createdById: planner.id,
       comments: [
         {
-          id: 'cmt_1',
-          authorId: leader.id,
-          text: 'Can you confirm the Modern Trade uplift assumption for Festive Season Upside before freeze?',
-          createdAt: t1,
-          editedAt: null,
-        },
-        {
-          id: 'cmt_2',
+          id: 'cmt_4',
           authorId: planner.id,
-          text: 'Confirmed — promo calendar and distributor stock build are aligned with key accounts.',
+          text: 'All cycle data readiness checks are complete ahead of Friday S&OP review.',
           createdAt: t2,
           editedAt: null,
         },
@@ -54,6 +142,7 @@ export class CommentRepository {
   }
 
   private async enrichThread(thread: CommentThread): Promise<CommentThread> {
+    this.migrateThread(thread);
     const users = await userRepository.getAll();
     const nameById = new Map(users.map((u) => [u.id, u.name]));
 
@@ -70,9 +159,14 @@ export class CommentRepository {
 
   async list(filters: CommentFilters = {}): Promise<CommentThread[]> {
     await this.ensureSeeded();
+    for (const t of this.threads) this.migrateThread(t);
     let result = this.threads;
-    if (filters.adjustmentId !== undefined) {
-      result = result.filter((t) => t.adjustmentId === filters.adjustmentId);
+    if (filters.linkType) {
+      result = result.filter((t) => t.link.type === filters.linkType);
+    }
+    const targetId = filters.linkId ?? filters.adjustmentId;
+    if (targetId !== undefined) {
+      result = result.filter((t) => t.link.id === targetId);
     }
     if (filters.assigneeId) {
       result = result.filter((t) => t.assigneeId === filters.assigneeId);
@@ -87,15 +181,21 @@ export class CommentRepository {
     await this.ensureSeeded();
     const counts: Record<string, number> = {};
     for (const t of this.threads) {
-      if (t.adjustmentId) {
-        counts[t.adjustmentId] = (counts[t.adjustmentId] || 0) + t.comments.length;
+      this.migrateThread(t);
+      if (t.link.type !== 'general' && t.link.id) {
+        counts[t.link.id] = (counts[t.link.id] || 0) + t.comments.length;
       }
     }
     return counts;
   }
 
   async createThread(
-    input: { adjustmentId?: string | null; assigneeId?: string; text: string },
+    input: {
+      link?: Partial<CommentThreadLink> | null;
+      adjustmentId?: string | null;
+      assigneeId?: string;
+      text: string;
+    },
     authorId: string
   ): Promise<CommentThread> {
     await this.ensureSeeded();
@@ -111,7 +211,7 @@ export class CommentRepository {
     const now = new Date().toISOString();
     const thread: CommentThread = {
       id: `thr_${Date.now()}`,
-      adjustmentId: input.adjustmentId ?? null,
+      link: this.resolveLink(input.link, input.adjustmentId),
       status: 'open',
       assigneeId,
       createdById: authorId,

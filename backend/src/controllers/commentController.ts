@@ -1,17 +1,19 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { commentRepository } from '../repositories/commentRepository';
-import { CommentThreadStatus } from '../types';
+import { CommentLinkType, CommentThreadStatus } from '../types';
 
 export class CommentController {
   async list(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { adjustmentId, assigneeId, status } = req.query as {
+      const { linkType, linkId, adjustmentId, assigneeId, status } = req.query as {
+        linkType?: CommentLinkType;
+        linkId?: string;
         adjustmentId?: string;
         assigneeId?: string;
         status?: CommentThreadStatus;
       };
-      const threads = await commentRepository.list({ adjustmentId, assigneeId, status });
+      const threads = await commentRepository.list({ linkType, linkId, adjustmentId, assigneeId, status });
       res.json(threads);
     } catch (err: any) {
       res.status(err.statusCode || 500).json({ error: err.message || 'Error listing comments' });
@@ -20,9 +22,9 @@ export class CommentController {
 
   async createThread(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { adjustmentId, assigneeId, text } = req.body || {};
+      const { link, adjustmentId, assigneeId, text } = req.body || {};
       const created = await commentRepository.createThread(
-        { adjustmentId: adjustmentId ?? null, assigneeId, text },
+        { link: link ?? null, adjustmentId: adjustmentId ?? null, assigneeId, text },
         req.user!.id
       );
       res.status(201).json(created);

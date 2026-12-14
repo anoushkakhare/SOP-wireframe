@@ -1,8 +1,9 @@
 import { request } from './apiClient';
-import { CommentThread, CommentThreadStatus } from '../types';
+import { CommentLinkType, CommentThread, CommentThreadLink, CommentThreadStatus } from '../types';
 
 export interface CommentListParams {
-  adjustmentId?: string;
+  linkType?: CommentLinkType;
+  linkId?: string;
   assigneeId?: string;
   status?: CommentThreadStatus;
 }
@@ -10,14 +11,15 @@ export interface CommentListParams {
 export const commentService = {
   list(params: CommentListParams = {}): Promise<CommentThread[]> {
     const qs = new URLSearchParams();
-    if (params.adjustmentId !== undefined) qs.set('adjustmentId', params.adjustmentId);
+    if (params.linkType) qs.set('linkType', params.linkType);
+    if (params.linkId !== undefined) qs.set('linkId', params.linkId);
     if (params.assigneeId) qs.set('assigneeId', params.assigneeId);
     if (params.status) qs.set('status', params.status);
     const s = qs.toString();
     return request<CommentThread[]>(`/comments${s ? `?${s}` : ''}`);
   },
 
-  createThread(input: { adjustmentId?: string | null; assigneeId?: string; text: string }): Promise<CommentThread> {
+  createThread(input: { link?: CommentThreadLink | null; assigneeId?: string; text: string }): Promise<CommentThread> {
     return request<CommentThread>('/comments', {
       method: 'POST',
       body: JSON.stringify(input),

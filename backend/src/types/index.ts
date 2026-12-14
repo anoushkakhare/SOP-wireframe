@@ -874,9 +874,18 @@ export interface CommentEntry {
 
 export type CommentThreadStatus = 'open' | 'resolved';
 
+export type CommentLinkType = 'general' | 'scenario' | 'activity' | 'adjustment';
+
+export interface CommentThreadLink {
+  type: CommentLinkType;
+  id: string | null;
+}
+
 export interface CommentThread {
   id: string;
-  adjustmentId: string | null;
+  link: CommentThreadLink;
+  /** @deprecated Legacy field migrated into `link` */
+  adjustmentId?: string | null;
   status: CommentThreadStatus;
   assigneeId: string;
   assigneeName?: string;

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   ExternalLink,
@@ -14,11 +14,13 @@ import {
 import { Drawer } from '../layout/Drawer';
 import { ConfirmDialog } from '../layout/ConfirmDialog';
 import { SingleFilterSelect } from '../filters/FilterSelect';
+import { CommentLinkPicker, LinkKindChip, resolveCommentLinkMeta } from './CommentLinkPicker';
 import { useComments } from '../../hooks/useComments';
 import { useAuthStore } from '../../store/authStore';
+import { useScenarioStore } from '../../store/scenarioStore';
 import { useUiStore } from '../../store/uiStore';
 import { formatRelativeTime } from '../../utils/relativeTime';
-import { CommentThread } from '../../types';
+import { CommentThread, CommentThreadLink } from '../../types';
 
 type ThreadFilterTab = 'all' | 'assigned' | 'open' | 'resolved';
 
@@ -29,8 +31,10 @@ interface CommentsDrawerProps {
 
 export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuthStore();
-  const { commentsAdjustmentId, setCommentsDrawerOpen } = useUiStore();
+  const { activeScenario, isBaselineOnly } = useScenarioStore();
+  const { commentsLinkFilter, setCommentsDrawerOpen } = useUiStore();
   const {
     threads,
     isLoading,
@@ -48,68 +52,101 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
   const [search, setSearch] = useState('');
   const [newText, setNewText] = useState('');
   const [newAssigneeId, setNewAssigneeId] = useState('');
-  const [newAdjustmentId, setNewAdjustmentId] = useState('');
+  const [newLink, setNewLink] = useState<CommentThreadLink>({ type: 'general', id: null });
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [editingComment, setEditingComment] = useState<{ threadId: string; commentId: string; text: string } | null>(null);
   const [deleteThreadTarget, setDeleteThreadTarget] = useState<CommentThread | null>(null);
   const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
   const prefilledForRef = useRef<string | null>(null);
 
+  const scenarioItemIdsByScenarioId = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const a of adjustments) {
+      map.set(a.id, new Set((a.items || []).map((it) => it.id)));
+    }
+    return map;
+  }, [adjustments]);
+
+  const contextualDefaultLink = useMemo<CommentThreadLink>(() => {
+    if (commentsLinkFilter) return commentsLinkFilter;
+    const params = new URLSearchParams(location.search);
+    const reviewId = params.get('review');
+    const reviewItemId = params.get('item');
+    if (reviewId && reviewItemId) {
+      const scen = adjustments.find((a) => a.id === reviewId);
+      const item = scen?.items?.find((it) => it.id === reviewItemId);
+      if (item) {
+        return { type: item.kind === 'adjustment' ? 'adjustment' : 'activity', id: item.id };
+      }
+    }
+    if (reviewId) {
+      return { type: 'scenario', id: reviewId };
+    }
+    if (!isBaselineOnly && activeScenario && activeScenario.status !== 'committed') {
+      return { type: 'scenario', id: activeScenario.id };
+    }
+    return { type: 'general', id: null };
+  }, [commentsLinkFilter, location.search, adjustments, isBaselineOnly, activeScenario]);
+
   useEffect(() => {
     if (!isOpen) {
       prefilledForRef.current = null;
       return;
     }
-    if (commentsAdjustmentId) {
-      setNewAdjustmentId(commentsAdjustmentId);
-      if (prefilledForRef.current !== commentsAdjustmentId) {
-        const adj = adjustments.find((a) => a.id === commentsAdjustmentId);
-        if (adj) {
-          setNewAssigneeId(adj.plannerId && adj.plannerId !== user?.id ? adj.plannerId : '');
-          prefilledForRef.current = commentsAdjustmentId;
-        }
-        requestAnimationFrame(() => composerTextareaRef.current?.focus());
+    setNewLink(contextualDefaultLink);
+    const filterKey = commentsLinkFilter ? `${commentsLinkFilter.type}:${commentsLinkFilter.id || ''}` : null;
+    if (filterKey && prefilledForRef.current !== filterKey) {
+      const targetId = commentsLinkFilter?.id;
+      const adj = targetId
+        ? adjustments.find((a) => a.id === targetId || (a.items || []).some((it) => it.id === targetId))
+        : undefined;
+      if (adj) {
+        setNewAssigneeId(adj.plannerId && adj.plannerId !== user?.id ? adj.plannerId : '');
       }
-    } else {
-      setNewAdjustmentId('');
+      prefilledForRef.current = filterKey;
+      requestAnimationFrame(() => composerTextareaRef.current?.focus());
+    } else if (!filterKey) {
       prefilledForRef.current = null;
     }
-  }, [isOpen, commentsAdjustmentId, adjustments, user?.id]);
+  }, [isOpen, contextualDefaultLink, commentsLinkFilter, adjustments, user?.id]);
 
   useEffect(() => {
-    if (!commentsAdjustmentId && !newAssigneeId && users.length > 0) {
+    if (!commentsLinkFilter && !newAssigneeId && users.length > 0) {
       const other = users.find((u) => u.id !== user?.id) || users[0];
       setNewAssigneeId(other.id);
     }
-  }, [commentsAdjustmentId, users, user?.id, newAssigneeId]);
-
-  const adjustmentNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const a of adjustments) {
-      map.set(a.id, a.name);
-    }
-    return map;
-  }, [adjustments]);
+  }, [commentsLinkFilter, users, user?.id, newAssigneeId]);
 
   const filteredThreads = useMemo(() => {
     const q = search.trim().toLowerCase();
     return threads.filter((t) => {
-      if (commentsAdjustmentId && t.adjustmentId !== commentsAdjustmentId) return false;
+      if (commentsLinkFilter) {
+        if (commentsLinkFilter.type === 'general') {
+          if (t.link.type !== 'general') return false;
+        } else if (commentsLinkFilter.type === 'scenario' && commentsLinkFilter.id) {
+          const itemIds = scenarioItemIdsByScenarioId.get(commentsLinkFilter.id);
+          const matchesScenario = t.link.type === 'scenario' && t.link.id === commentsLinkFilter.id;
+          const matchesChildItem = Boolean(t.link.id && itemIds?.has(t.link.id));
+          if (!matchesScenario && !matchesChildItem) return false;
+        } else if (commentsLinkFilter.id) {
+          if (t.link.id !== commentsLinkFilter.id) return false;
+        }
+      }
       if (filterTab === 'assigned' && t.assigneeId !== user?.id) return false;
       if (filterTab === 'open' && t.status !== 'open') return false;
       if (filterTab === 'resolved' && t.status !== 'resolved') return false;
 
       if (!q) return true;
-      const adjName = t.adjustmentId ? (adjustmentNameById.get(t.adjustmentId) || t.adjustmentId).toLowerCase() : '';
+      const linkName = resolveCommentLinkMeta(t.link, adjustments).name.toLowerCase();
       const assignee = (t.assigneeName || t.assigneeId).toLowerCase();
       const commentHit = t.comments.some(
         (c) =>
           c.text.toLowerCase().includes(q) ||
           (c.authorName || c.authorId).toLowerCase().includes(q)
       );
-      return adjName.includes(q) || assignee.includes(q) || commentHit;
+      return linkName.includes(q) || assignee.includes(q) || commentHit;
     });
-  }, [threads, commentsAdjustmentId, filterTab, search, user?.id, adjustmentNameById]);
+  }, [threads, commentsLinkFilter, filterTab, search, user?.id, adjustments, scenarioItemIdsByScenarioId]);
 
   const handleCreateThread = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,7 +155,7 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
     await createThread.mutateAsync({
       text,
       assigneeId: newAssigneeId || undefined,
-      adjustmentId: newAdjustmentId || null,
+      link: newLink,
     });
     setNewText('');
   };
@@ -142,10 +179,12 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
     setEditingComment(null);
   };
 
-  const handleNavigateAdjustment = (adjustmentId: string) => {
+  const handleNavigateLink = (to: string) => {
     onClose();
-    navigate(`/summary?review=${encodeURIComponent(adjustmentId)}`);
+    navigate(to);
   };
+
+  const activeFilterMeta = commentsLinkFilter ? resolveCommentLinkMeta(commentsLinkFilter, adjustments) : null;
 
   const tabs: Array<{ id: ThreadFilterTab; label: string }> = [
     { id: 'all', label: 'All' },
@@ -160,21 +199,19 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
         <div className="flex flex-col h-full -mx-5 -my-4">
           {/* Filters & Search */}
           <div className="px-4 pt-3 pb-2.5 border-b border-border bg-bg-subtle space-y-2.5">
-            {commentsAdjustmentId && (
+            {commentsLinkFilter && activeFilterMeta && (
               <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-card bg-primary-50 border border-primary-200 text-[11px] text-primary-900">
-                <span className="truncate">
-                  Filtered:{' '}
-                  <strong className="font-semibold">
-                    {adjustmentNameById.get(commentsAdjustmentId) || commentsAdjustmentId}
-                  </strong>
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span className="shrink-0">Filtered:</span>
+                  <strong className="font-semibold truncate">{activeFilterMeta.name}</strong>
+                  <LinkKindChip kind={activeFilterMeta.kind} />
                 </span>
                 <button
                   type="button"
                   onClick={() => setCommentsDrawerOpen(true, null)}
-                  className="text-primary-700 hover:text-primary-900 shrink-0"
-                  title="Show all threads"
+                  className="text-primary-700 hover:text-primary-900 font-semibold shrink-0 cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  Show all
                 </button>
               </div>
             )}
@@ -195,6 +232,14 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
                 </button>
               ))}
             </div>
+
+            <CommentLinkPicker
+              adjustments={adjustments}
+              value={commentsLinkFilter}
+              onChange={(link) => setCommentsDrawerOpen(true, link)}
+              allowAll
+              placement="bottom"
+            />
 
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -228,9 +273,7 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
               </div>
             ) : (
               filteredThreads.map((thread) => {
-                const adjName = thread.adjustmentId
-                  ? adjustmentNameById.get(thread.adjustmentId) || thread.adjustmentId
-                  : null;
+                const linkMeta = resolveCommentLinkMeta(thread.link, adjustments);
                 const isCreator = thread.createdById === user?.id;
                 const isResolved = thread.status === 'resolved';
 
@@ -244,17 +287,26 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
                     {/* Thread header */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 space-y-1">
-                        {adjName && thread.adjustmentId ? (
-                          <button
-                            type="button"
-                            onClick={() => handleNavigateAdjustment(thread.adjustmentId!)}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:underline text-left"
-                          >
-                            <span className="truncate">{adjName}</span>
-                            <ExternalLink className="w-3 h-3 shrink-0" />
-                          </button>
+                        {linkMeta.kind !== 'general' ? (
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-xs font-semibold text-text-primary truncate">
+                              {linkMeta.name}
+                            </span>
+                            <LinkKindChip kind={linkMeta.kind} />
+                            {linkMeta.navigateTo && (
+                              <button
+                                type="button"
+                                onClick={() => handleNavigateLink(linkMeta.navigateTo!)}
+                                title={`Open ${linkMeta.name}`}
+                                aria-label={`Open ${linkMeta.name}`}
+                                className="p-0.5 rounded text-primary-700 hover:bg-primary-50 shrink-0 cursor-pointer"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
                         ) : (
-                          <span className="text-xs font-semibold text-text-secondary">General thread</span>
+                          <span className="text-xs font-semibold text-text-secondary">General</span>
                         )}
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary-50 text-primary-800 border border-primary-200">
@@ -448,15 +500,14 @@ export const CommentsDrawer: React.FC<CommentsDrawerProps> = ({ isOpen, onClose 
                   ...users.map((u) => ({ value: u.id, label: u.name })),
                 ]}
               />
-              <SingleFilterSelect
-                label="Adjustment (optional)"
-                value={newAdjustmentId}
-                onChange={setNewAdjustmentId}
+              <CommentLinkPicker
+                label="Link to (optional)"
                 labelClassName="block text-[10px] font-medium text-text-muted mb-0.5"
-                options={[
-                  { value: '', label: 'None (General)' },
-                  ...adjustments.map((a) => ({ value: a.id, label: a.name })),
-                ]}
+                adjustments={adjustments}
+                value={newLink}
+                onChange={(next) => setNewLink(next || { type: 'general', id: null })}
+                allowAll={false}
+                placement="top"
               />
             </div>
             <button

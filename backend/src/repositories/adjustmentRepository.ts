@@ -151,6 +151,8 @@ export class AdjustmentRepository {
         text: buildScopeText(productNodes, apgs, earliestFrom, latestTo),
       };
 
+      const itemCommentCount = reviewItems.reduce((sum, it) => sum + it.commentCount, 0);
+
       items.push({
         id: s.id,
         name: s.name,
@@ -164,7 +166,7 @@ export class AdjustmentRepository {
         deltaValue,
         direction: deltaUnits > 0 ? 'up' : deltaUnits < 0 ? 'down' : 'neutral',
         status: s.status,
-        commentCount: commentCounts[s.id] || 0,
+        commentCount: (commentCounts[s.id] || 0) + itemCommentCount,
         items: reviewItems,
         readOnly: true,
         comments: [],
@@ -296,7 +298,11 @@ export class AdjustmentRepository {
         adjustedUnits: Math.round(computeBaselineUnits(productNodes, apgs, from, to)) + deltaUnits,
       };
     }
-    const comments = await commentRepository.list({ adjustmentId: id });
+    const itemIds = new Set((found.items || []).map((it) => it.id));
+    const allThreads = await commentRepository.list();
+    const comments = allThreads.filter(
+      (t) => t.link.id === id || (t.link.id !== null && itemIds.has(t.link.id))
+    );
     return {
       ...found,
       commentCount: comments.reduce((s, t) => s + t.comments.length, 0),

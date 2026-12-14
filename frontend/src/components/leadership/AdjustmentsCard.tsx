@@ -497,7 +497,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setCommentsDrawerOpen(true, adj.id);
+                              setCommentsDrawerOpen(true, { type: 'scenario', id: adj.id });
                             }}
                             title="Add or view comments"
                             aria-label={`Add or view comments for ${adj.name} (${adj.commentCount})`}
@@ -574,7 +574,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setCommentsDrawerOpen(true, item.id);
+                                    setCommentsDrawerOpen(true, { type: item.kind, id: item.id });
                                   }}
                                   title="Add or view comments"
                                   aria-label={`Add or view comments for ${item.name} (${item.commentCount})`}

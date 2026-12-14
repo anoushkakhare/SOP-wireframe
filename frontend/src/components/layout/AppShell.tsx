@@ -143,7 +143,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           activeFilterCount={activeFilterCount}
           selectionRow={selectionRow}
           isReviewMode={isReviewMode}
-          onOpenComments={() => setCommentsDrawerOpen(true, reviewAdjustmentId ?? null)}
+          onOpenComments={() => setCommentsDrawerOpen(true, null)}
         />
 
         <div className="flex flex-1 min-h-[calc(100vh-56px)] pb-14 md:pb-0 overflow-hidden">

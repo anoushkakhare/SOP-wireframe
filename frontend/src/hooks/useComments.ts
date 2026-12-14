@@ -4,7 +4,7 @@ import { authService } from '../services/authService';
 import { leadershipService } from '../services/leadershipService';
 import { useAuthStore } from '../store/authStore';
 import { useUiStore } from '../store/uiStore';
-import { CommentThreadStatus } from '../types';
+import { CommentThreadLink, CommentThreadStatus } from '../types';
 
 export const COMMENTS_QUERY_KEY = ['comments'] as const;
 
@@ -40,7 +40,7 @@ export function useComments() {
   };
 
   const createThread = useMutation({
-    mutationFn: (input: { adjustmentId?: string | null; assigneeId?: string; text: string }) =>
+    mutationFn: (input: { link?: CommentThreadLink | null; assigneeId?: string; text: string }) =>
       commentService.createThread(input),
     onSuccess: () => {
       invalidate();

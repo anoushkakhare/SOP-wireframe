@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { CommentThreadLink } from '../types';
 
 export interface ToastItem {
   id: string;
@@ -10,7 +11,7 @@ interface UiState {
   isFilterDrawerOpen: boolean;
   isScenarioDrawerOpen: boolean;
   isCommentsDrawerOpen: boolean;
-  commentsAdjustmentId: string | null;
+  commentsLinkFilter: CommentThreadLink | null;
   isSaveScenarioModalOpen: boolean;
   isCommitModalOpen: boolean;
   isDiscardConfirmModalOpen: boolean;
@@ -21,7 +22,7 @@ interface UiState {
 
   setFilterDrawerOpen: (open: boolean) => void;
   setScenarioDrawerOpen: (open: boolean) => void;
-  setCommentsDrawerOpen: (open: boolean, adjustmentId?: string | null) => void;
+  setCommentsDrawerOpen: (open: boolean, linkFilter?: CommentThreadLink | null) => void;
   setSaveScenarioModalOpen: (open: boolean) => void;
   setCommitModalOpen: (open: boolean) => void;
   setDiscardConfirmModalOpen: (open: boolean) => void;
@@ -37,7 +38,7 @@ export const useUiStore = create<UiState>((set) => ({
   isFilterDrawerOpen: false,
   isScenarioDrawerOpen: false,
   isCommentsDrawerOpen: false,
-  commentsAdjustmentId: null,
+  commentsLinkFilter: null,
   isSaveScenarioModalOpen: false,
   isCommitModalOpen: false,
   isDiscardConfirmModalOpen: false,
@@ -48,10 +49,10 @@ export const useUiStore = create<UiState>((set) => ({
 
   setFilterDrawerOpen: (open) => set({ isFilterDrawerOpen: open }),
   setScenarioDrawerOpen: (open) => set({ isScenarioDrawerOpen: open }),
-  setCommentsDrawerOpen: (open, adjustmentId) =>
+  setCommentsDrawerOpen: (open, linkFilter) =>
     set((state) => ({
       isCommentsDrawerOpen: open,
-      commentsAdjustmentId: adjustmentId !== undefined ? adjustmentId : state.commentsAdjustmentId,
+      commentsLinkFilter: linkFilter !== undefined ? linkFilter : state.commentsLinkFilter,
     })),
   setSaveScenarioModalOpen: (open) => set({ isSaveScenarioModalOpen: open }),
   setCommitModalOpen: (open) => set({ isCommitModalOpen: open }),

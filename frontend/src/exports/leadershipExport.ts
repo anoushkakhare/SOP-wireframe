@@ -9,6 +9,7 @@ import {
   Uom,
 } from '../types';
 import { formatCompactNumber } from '../utils/formatters';
+import { resolveCommentLinkMeta } from '../components/comments/CommentLinkPicker';
 import { captureChartPng, CapturedChartImage } from './chartExport';
 import {
   ExportContextBlock,
@@ -320,7 +321,7 @@ async function generatePackExcel(input: CycleReviewPackInput): Promise<string> {
   ];
   const cmtRows = input.threads.map((t) => [
     t.id,
-    t.adjustmentId || 'Cycle-level',
+    resolveCommentLinkMeta(t.link, input.adjustments).name,
     t.status,
     t.assigneeName || t.assigneeId,
     t.createdByName || t.createdById,
@@ -559,7 +560,7 @@ async function generatePackPdf(
     [28, 36, 22, contentW - 86],
     ['Thread', 'Assignee', 'Status', 'Replies'],
     openThreads.map((t) => [
-      t.adjustmentId || 'Cycle',
+      resolveCommentLinkMeta(t.link, input.adjustments).name,
       t.assigneeName || t.assigneeId,
       t.status,
       t.comments
@@ -773,7 +774,7 @@ async function generatePackPptx(
     `Open Comment Threads (${openThreads.length})`,
     ['Target', 'Assignee', 'Status', 'Replies'],
     openThreads.map((t) => [
-      t.adjustmentId || 'Cycle',
+      resolveCommentLinkMeta(t.link, input.adjustments).name,
       t.assigneeName || t.assigneeId,
       t.status,
       t.comments.map((c) => `${c.authorName || c.authorId}: ${c.text}`).join(' | '),
