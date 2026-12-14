@@ -93,6 +93,7 @@ export const DemandPlannerPage: React.FC = () => {
   const [isActivityDetailsOpen, setIsActivityDetailsOpen] = React.useState(false);
   const [returnToActivityModal, setReturnToActivityModal] = React.useState(false);
   const [createKind, setCreateKind] = React.useState<ActivityKind>('activity');
+  const [entryDockHeight, setEntryDockHeight] = React.useState(0);
 
   const [barDrillOn, setBarDrillOn] = React.useState(false);
   const [treemapDrillOn, setTreemapDrillOn] = React.useState(false);
@@ -545,7 +546,11 @@ export const DemandPlannerPage: React.FC = () => {
       </section>
 
       {/* 2. Charts */}
-      <section ref={chartsSectionRef} aria-label="Forecast visualisations">
+      <section
+        ref={chartsSectionRef}
+        aria-label="Forecast visualisations"
+        style={!isReviewMode && !fullscreenChartId && entryDockHeight > 0 ? { paddingBottom: `${entryDockHeight}px` } : undefined}
+      >
         {fullscreenChartId ? (
           (() => {
             const visibleRowCount = Math.max(1, ROW_DEFS.length - hiddenRows.length);
@@ -751,8 +756,13 @@ export const DemandPlannerPage: React.FC = () => {
         )}
       </section>
 
-      {/* 3. Inline activity / adjustment entry table (only in this flow) */}
-      {!isReviewMode && !fullscreenChartId && <ActivityEntryTable />}
+      {/* 3. Docked activity / adjustment entry panel (only in this flow) */}
+      {!isReviewMode && !fullscreenChartId && (
+        <ActivityEntryTable
+          hierarchyNodes={hierarchyNodes}
+          onHeightChange={setEntryDockHeight}
+        />
+      )}
 
       {!isReviewMode && <SavePresetModal hierarchyNodes={hierarchyNodes} />}
       {!isReviewMode && (

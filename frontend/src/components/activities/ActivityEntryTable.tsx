@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Megaphone, RotateCcw, Sliders, Sparkles } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Megaphone, RotateCcw, Sliders, Sparkles } from 'lucide-react';
 import {
   ActivityEntryTableRow,
   ActivityReconciliationSummary,
 } from '@shared/activityDisaggregation';
 import {
   periodPluralLabel,
-  rowKey as makeRowKey,
 } from '../../../../backend/src/shared/activityDisaggregation';
 import {
   ActivityOverride,
   ActivityPreviewResponse,
   ActivityRowEntry,
   ActivityValidationIssue,
+  HierarchyNode,
   ProductLevelNum,
 } from '../../types';
 import { LEVELS, LEVEL_MAP } from '../../constants/hierarchy';
@@ -20,7 +20,9 @@ import { labels } from '../../constants/labels';
 import { useViewStore } from '../../store/viewStore';
 import { useUiStore } from '../../store/uiStore';
 import { useActivities } from '../../hooks/useActivities';
-import { formatCompactNumber } from '../../utils/formatters';
+import { TableScale, formatScaledNumber } from '../../utils/tableScale';
+import { DockResizeHandle } from '../table/DockResizeHandle';
+import { ConfirmDialog } from '../layout/ConfirmDialog';
 import { ActivitySaveDialog } from './ActivitySaveDialog';
 import { ActivityWarningsDialog } from './ActivityWarningsDialog';
 
@@ -69,7 +71,7 @@ const InlineNumberCell: React.FC<InlineNumberCellProps> = ({
     return (
       <span
         title={title}
-        className="block px-1.5 py-1 text-xs tabular-nums text-text-secondary text-center select-none"
+        className="block px-1.5 py-1 text-xs tabular-nums text-text-secondary text-right select-none"
       >
         {displayText}
       </span>
@@ -117,11 +119,11 @@ const InlineNumberCell: React.FC<InlineNumberCellProps> = ({
           setDraft(String(Number(rawInputValue.toFixed(4))));
           setFocused(true);
         }}
-        className={`relative w-full min-w-[68px] px-1.5 py-1 text-xs text-center tabular-nums rounded border cursor-text hover:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 ${bgCls}`}
+        className={`relative w-full min-w-[68px] px-1.5 py-1 text-xs text-right tabular-nums rounded border cursor-text hover:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30 ${bgCls}`}
       >
         {displayText}
         {hasIndicator && (
-          <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-primary-600 pointer-events-none" />
+          <span className="absolute top-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-primary-600 pointer-events-none" />
         )}
       </div>
     );
@@ -144,16 +146,39 @@ const InlineNumberCell: React.FC<InlineNumberCellProps> = ({
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         } else if (e.key === 'Escape') {
           e.preventDefault();
+          e.stopPropagation();
           setDraft(String(Number(rawInputValue.toFixed(4))));
           setFocused(false);
         }
       }}
-      className="w-full min-w-[68px] px-1.5 py-1 text-xs text-center tabular-nums rounded border border-primary-600 bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500/30"
+      className="w-full min-w-[68px] px-1.5 py-1 text-xs text-right tabular-nums rounded border border-primary-600 bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary-500/30"
     />
   );
 };
 
-export const ActivityEntryTable: React.FC = () => {
+interface ActivityEntryTableProps {
+  hierarchyNodes?: HierarchyNode[];
+  onHeightChange?: (height: number) => void;
+}
+
+const MIN_DOCK_HEIGHT = 220;
+const COLLAPSED_DOCK_HEIGHT = 48;
+
+function getDefaultDockHeight(): number {
+  if (typeof window === 'undefined') return 360;
+  const ratio = window.innerWidth < 1024 ? 0.6 : 0.45;
+  return Math.max(MIN_DOCK_HEIGHT, Math.round(window.innerHeight * ratio));
+}
+
+function getMaxDockHeight(): number {
+  if (typeof window === 'undefined') return 640;
+  return Math.max(MIN_DOCK_HEIGHT, Math.floor(window.innerHeight * 0.8));
+}
+
+export const ActivityEntryTable: React.FC<ActivityEntryTableProps> = ({
+  hierarchyNodes = [],
+  onHeightChange,
+}) => {
   const {
     productLevel,
     measure,
@@ -175,12 +200,95 @@ export const ActivityEntryTable: React.FC = () => {
   const [pendingWarnings, setPendingWarnings] = useState<ActivityValidationIssue[]>([]);
   const [isWarningsOpen, setIsWarningsOpen] = useState(false);
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
+  const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const [pendingNote, setPendingNote] = useState('');
   const [isBalancing, setIsBalancing] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [panelHeight, setPanelHeight] = useState<number>(() => getDefaultDockHeight());
+  const [maxHeight, setMaxHeight] = useState<number>(() => getMaxDockHeight());
+  const [defaultHeight, setDefaultHeight] = useState<number>(() => getDefaultDockHeight());
   const reqSeqRef = useRef(0);
+  const initialDraftSnapshotRef = useRef<string | null>(null);
+  const draftSessionKeyRef = useRef<string | null>(null);
 
   const isSaving = isCreating || isUpdating;
   const isOpen = activityMode === 'edit' && Boolean(activityDraft?.scope);
+
+  useEffect(() => {
+    const onResize = () => {
+      const nextMax = getMaxDockHeight();
+      const nextDefault = getDefaultDockHeight();
+      setMaxHeight(nextMax);
+      setDefaultHeight(nextDefault);
+      setPanelHeight((prev) => Math.min(nextMax, Math.max(MIN_DOCK_HEIGHT, prev)));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen && activityDraft?.scope) {
+      const sessionKey = `${activityDraft.editingActivityId ?? 'new'}::${activityDraft.name}::${JSON.stringify(activityDraft.scope)}`;
+      if (draftSessionKeyRef.current !== sessionKey) {
+        draftSessionKeyRef.current = sessionKey;
+        initialDraftSnapshotRef.current = JSON.stringify({
+          uplift: activityDraft.uplift,
+          overrides: activityDraft.overrides,
+        });
+        setIsCollapsed(false);
+        setPanelHeight(getDefaultDockHeight());
+      }
+    } else {
+      draftSessionKeyRef.current = null;
+      initialDraftSnapshotRef.current = null;
+      setIsDiscardOpen(false);
+    }
+  }, [isOpen, activityDraft]);
+
+  const effectiveHeight = Math.min(maxHeight, Math.max(MIN_DOCK_HEIGHT, panelHeight));
+  const reportedHeight = !isOpen ? 0 : isCollapsed ? COLLAPSED_DOCK_HEIGHT : effectiveHeight;
+
+  useEffect(() => {
+    onHeightChange?.(reportedHeight);
+  }, [reportedHeight, onHeightChange]);
+
+  useEffect(() => () => onHeightChange?.(0), [onHeightChange]);
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!isOpen || !activityDraft || initialDraftSnapshotRef.current === null) return false;
+    const current = JSON.stringify({
+      uplift: activityDraft.uplift,
+      overrides: activityDraft.overrides,
+    });
+    return current !== initialDraftSnapshotRef.current;
+  }, [isOpen, activityDraft]);
+
+  const handleConfirmDiscard = useCallback(() => {
+    setIsDiscardOpen(false);
+    setSaveError(null);
+    resetActivity();
+  }, [resetActivity]);
+
+  const handleRequestClose = useCallback(() => {
+    if (isSaving) return;
+    if (hasUnsavedChanges) {
+      setIsDiscardOpen(true);
+    } else {
+      handleConfirmDiscard();
+    }
+  }, [isSaving, hasUnsavedChanges, handleConfirmDiscard]);
+
+  useEffect(() => {
+    if (!isOpen || isSaveDialogOpen || isWarningsOpen || isDiscardOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleRequestClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isSaveDialogOpen, isWarningsOpen, isDiscardOpen, handleRequestClose]);
 
   const scope = activityDraft?.scope ?? null;
   const entryLevel: ProductLevelNum =
@@ -252,6 +360,41 @@ export const ActivityEntryTable: React.FC = () => {
   }, [previewData, entryLevel]);
 
   const periods = useMemo(() => previewData?.periods || [], [previewData]);
+
+  const tableScale: TableScale = useMemo(() => {
+    let maxAbs = 0;
+    for (const r of rows) {
+      for (const p of periods) {
+        for (const v of [r.baseByPeriod[p], r.deltaByPeriod[p], r.resultByPeriod[p]]) {
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            const abs = Math.abs(v);
+            if (abs > maxAbs) maxAbs = abs;
+          }
+        }
+      }
+    }
+    if (maxAbs >= 10_000_000) return { key: 'millions', divisor: 1_000_000, decimals: 2 };
+    if (maxAbs >= 10_000) return { key: 'thousands', divisor: 1_000, decimals: 1 };
+    return { key: 'units', divisor: 1, decimals: 0 };
+  }, [rows, periods]);
+
+  const scopeChips = useMemo(() => {
+    if (!scope) return { product: '', customer: '', time: '' };
+    const scopeLevelLabel = LEVEL_MAP[scope.productLevel]?.label || 'Brand';
+    const allAtLevel = hierarchyNodes.filter((n) => n.level === scope.productLevel);
+    const nodeNameMap = new Map(hierarchyNodes.map((n) => [n.id, n.name]));
+    const product =
+      scope.nodeIds.length === 0 || (allAtLevel.length > 0 && scope.nodeIds.length >= allAtLevel.length)
+        ? `All (${scopeLevelLabel})`
+        : scope.nodeIds.map((id) => nodeNameMap.get(id) || id).join(', ');
+    const customer = scope.apgs.length === 0 ? 'All APGs' : scope.apgs.join(', ');
+    const grainName =
+      effectiveGrain === 'half'
+        ? 'Half-year'
+        : effectiveGrain.charAt(0).toUpperCase() + effectiveGrain.slice(1);
+    const time = `${scope.monthRange.from} – ${scope.monthRange.to} · ${grainName}`;
+    return { product, customer, time };
+  }, [scope, hierarchyNodes, effectiveGrain]);
 
   const reconciliation: ActivityReconciliationSummary = useMemo(
     () =>
@@ -587,7 +730,7 @@ export const ActivityEntryTable: React.FC = () => {
   };
 
   const formatNum = (val: number, withSign = false) =>
-    formatCompactNumber(val, { withSign, isNeutral: !withSign, measure });
+    formatScaledNumber(val, tableScale, { isNeutral: !withSign, withSign });
 
   const formatDeltaDisplay = (row: ActivityEntryTableRow, period: string, storedPct?: number) => {
     const delta = row.deltaByPeriod[period] ?? 0;
@@ -600,6 +743,12 @@ export const ActivityEntryTable: React.FC = () => {
     return formatNum(delta, true);
   };
 
+  const scaleInputForCell = (rawVal: number, isPctValue: boolean) =>
+    isPctValue ? rawVal : rawVal / tableScale.divisor;
+
+  const unscaleInputFromCell = (inputVal: number, isPctValue: boolean) =>
+    isPctValue ? inputVal : inputVal * tableScale.divisor;
+
   const HeaderIcon = activityDraft.kind === 'adjustment' ? Sliders : Megaphone;
   const hardError = previewData?.errors?.[0]?.message || previewError || saveError;
   const saveBlocked =
@@ -608,24 +757,36 @@ export const ActivityEntryTable: React.FC = () => {
     reconciliation.hasMismatch ||
     Boolean(previewData?.errors?.length) ||
     rows.length === 0;
+  const headerTitle = activityDraft.editingActivityId
+    ? labels.activity.editBar.editingBanner(
+        activityDraft.name,
+        activityDraft.baseVersion ?? activityDraft.editingVersion ?? 1,
+        (activityDraft.editingVersion ?? 1) + 1
+      )
+    : labels.activity.editBar.titleByKind(activityDraft.kind, activityDraft.name);
 
   return (
     <section
       aria-label="Activity and adjustment entry table"
-      className="mt-4 bg-surface border border-border-strong rounded-card shadow-card overflow-hidden"
+      style={isCollapsed ? undefined : { height: `${effectiveHeight}px` }}
+      className="fixed bottom-14 md:bottom-0 left-0 lg:left-[72px] right-0 z-30 bg-surface border-t border-border-strong shadow-dock flex flex-col"
     >
-      {/* Top toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-primary-50 border-b border-border">
-        <div className="flex items-center gap-2.5 flex-wrap">
+      {!isCollapsed && (
+        <DockResizeHandle
+          height={effectiveHeight}
+          minHeight={MIN_DOCK_HEIGHT}
+          maxHeight={maxHeight}
+          defaultHeight={defaultHeight}
+          onChange={setPanelHeight}
+        />
+      )}
+
+      {/* Panel header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 md:px-4 py-2 bg-primary-50 border-b border-border shrink-0">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
           <HeaderIcon className="w-4 h-4 text-primary-700 shrink-0" />
-          <span className="text-xs font-semibold text-primary-900">
-            {activityDraft.editingActivityId
-              ? labels.activity.editBar.editingBanner(
-                  activityDraft.name,
-                  activityDraft.baseVersion ?? activityDraft.editingVersion ?? 1,
-                  (activityDraft.editingVersion ?? 1) + 1
-                )
-              : labels.activity.editBar.titleByKind(activityDraft.kind, activityDraft.name)}
+          <span className="text-xs font-semibold text-primary-900 truncate max-w-[200px]" title={headerTitle}>
+            {headerTitle}
           </span>
           <span
             className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
@@ -642,9 +803,30 @@ export const ActivityEntryTable: React.FC = () => {
                 ? `Manual override (${LEVEL_MAP[productLevel]?.label}; entry at ${LEVEL_MAP[entryLevel]?.label})`
                 : `Entry level: ${LEVEL_MAP[entryLevel]?.label}`}
           </span>
+          <span
+            title={scopeChips.product}
+            className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface text-text-secondary border border-border truncate max-w-[180px]"
+          >
+            Product: <span className="text-text-primary">{scopeChips.product}</span>
+          </span>
+          <span
+            title={scopeChips.customer}
+            className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface text-text-secondary border border-border truncate max-w-[150px]"
+          >
+            Customer: <span className="text-text-primary">{scopeChips.customer}</span>
+          </span>
+          <span
+            title={scopeChips.time}
+            className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface text-text-secondary border border-border whitespace-nowrap"
+          >
+            Time: <span className="text-text-primary">{scopeChips.time}</span>
+          </span>
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface text-text-secondary border border-border whitespace-nowrap">
+            {labels.table.scaleChip.format(measure, tableScale.key)}
+          </span>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           {/* Edit (resulting numbers) vs Delta (change) */}
           <div
             role="group"
@@ -705,303 +887,12 @@ export const ActivityEntryTable: React.FC = () => {
               {labels.activity.editBar.previewing}
             </span>
           )}
-        </div>
-      </div>
 
-      {/* Constant columns banner + Show all columns toggle */}
-      {hasHiddenConstants && (
-        <div className="bg-primary-50/60 border-b border-border px-4 py-1.5 flex items-center justify-between text-[11px] text-text-secondary">
-          <span className="truncate">
-            <span className="font-medium text-text-primary">{contextText}</span>
-          </span>
           <button
             type="button"
-            onClick={() => setShowAllCols((v) => !v)}
-            className="ml-3 shrink-0 text-primary-700 hover:underline font-medium cursor-pointer"
-          >
-            {showAllCols ? labels.activity.editBar.hideConstCols : labels.activity.editBar.showAllCols}
-          </button>
-        </div>
-      )}
-
-      {/* Reconciliation warning banner */}
-      {reconciliation.hasMismatch && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>
-              <strong>{reconciliation.mismatchCount}</strong> cell(s) out of balance — children must sum to the entered value before saving.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleAutoBalance()}
-            disabled={isBalancing}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-card bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{labels.activity.editBar.autoBalance}</span>
-          </button>
-        </div>
-      )}
-
-      {/* Entry matrix table */}
-      <div className="overflow-x-auto max-h-[440px] overflow-y-auto">
-        <table className="w-full text-left border-collapse text-xs">
-          <thead className="sticky top-0 z-20 bg-primary-700 text-white text-[11px] font-semibold">
-            <tr>
-              {visibleLevels.map((lvl) => (
-                <th key={lvl.id} className="py-2 px-3 whitespace-nowrap border-r border-primary-900/40">
-                  {lvl.label}
-                </th>
-              ))}
-              {showApg && (
-                <th className="py-2 px-3 whitespace-nowrap border-r border-primary-900/40">APG</th>
-              )}
-              {sameInAllPeriods && !isReadOnlyLevel && (
-                <th className="py-2 px-3 text-center whitespace-nowrap bg-primary-900 border-r border-primary-900/40">
-                  All {pluralPeriods}
-                </th>
-              )}
-              {(isEntryLevel || reconciliation.hasMismatch) && (
-                <th className="py-2 px-3 text-center whitespace-nowrap border-r border-primary-900/40">
-                  Diff
-                </th>
-              )}
-              {periods.map((p) => (
-                <th key={p} className="py-2 px-2.5 text-center whitespace-nowrap min-w-[84px]">
-                  {p}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={visibleLevels.length + (showApg ? 1 : 0) + periods.length + 2}
-                  className="py-6 text-center text-xs text-text-secondary"
-                >
-                  {isPreviewing ? labels.activity.editBar.previewing : labels.generic.noData}
-                </td>
-              </tr>
-            ) : (
-              rows.map((row) => {
-                const draftRow = activityDraft.uplift.byRow?.[row.rowKey];
-                const avgBase =
-                  periods.length > 0
-                    ? periods.reduce((s, p) => s + (row.baseByPeriod[p] || 0), 0) / periods.length
-                    : 0;
-                const avgDelta =
-                  periods.length > 0
-                    ? periods.reduce((s, p) => s + (row.deltaByPeriod[p] || 0), 0) / periods.length
-                    : 0;
-                const avgResult = avgBase + avgDelta;
-
-                // Total diff across periods for this row
-                const netDiff = periods.reduce((s, p) => s + (row.diffByPeriod[p] || 0), 0);
-                const firstNonZeroDiffPeriod = periods.find((p) => (row.diffByPeriod[p] || 0) !== 0);
-
-                // Uniform input display & raw values
-                const uniformStoredPct = draftRow?.uniformValue ?? 0;
-                const uniformRawVal =
-                  viewMode === 'edit'
-                    ? avgResult
-                    : isEntryLevel
-                      ? inputMode === 'pct'
-                        ? uniformStoredPct
-                        : (draftRow?.uniformValue ?? avgDelta)
-                      : inputMode === 'pct'
-                        ? avgBase !== 0
-                          ? (avgDelta / avgBase) * 100
-                          : 0
-                        : avgDelta;
-
-                const uniformDisplay =
-                  viewMode === 'edit'
-                    ? formatNum(avgResult)
-                    : inputMode === 'pct'
-                      ? `${uniformRawVal > 0 ? '+' : ''}${uniformRawVal.toFixed(1)}%`
-                      : formatNum(uniformRawVal, true);
-
-                return (
-                  <tr key={row.rowKey} className="hover:bg-[#F7F7FD] transition-colors">
-                    {visibleLevels.map((lvl) => (
-                      <td
-                        key={lvl.id}
-                        className="py-1.5 px-3 font-medium text-text-primary whitespace-nowrap border-r border-border"
-                      >
-                        {getRowLevelValue(row, lvl.id)}
-                      </td>
-                    ))}
-                    {showApg && (
-                      <td className="py-1.5 px-3 text-text-secondary whitespace-nowrap border-r border-border">
-                        {row.apg}
-                      </td>
-                    )}
-
-                    {sameInAllPeriods && !isReadOnlyLevel && (
-                      <td className="py-1 px-2 bg-primary-50/40 border-r border-border">
-                        <InlineNumberCell
-                          rawInputValue={uniformRawVal}
-                          displayText={uniformDisplay}
-                          title={`Base avg: ${formatNum(avgBase)}`}
-                          highlight={
-                            avgDelta > 0 ? 'positive' : avgDelta < 0 ? 'negative' : 'none'
-                          }
-                          onCommit={(val) =>
-                            isEntryLevel
-                              ? handleEntryRowUniformChange(row, val)
-                              : handleOverrideUniformChange(row, val)
-                          }
-                        />
-                      </td>
-                    )}
-
-                    {(isEntryLevel || reconciliation.hasMismatch) && (
-                      <td className="py-1 px-2 text-center whitespace-nowrap border-r border-border">
-                        {row.hasMismatch ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <span
-                              title={
-                                firstNonZeroDiffPeriod
-                                  ? `${firstNonZeroDiffPeriod}: ${formatNum(
-                                      row.diffByPeriod[firstNonZeroDiffPeriod],
-                                      true
-                                    )}`
-                                  : undefined
-                              }
-                              className="px-1.5 py-0.5 rounded bg-negative-bg text-negative border border-negative/30 font-semibold tabular-nums"
-                            >
-                              {formatNum(netDiff, true)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleAutoBalance({ nodeId: row.nodeId, apg: row.apg })
-                              }
-                              disabled={isBalancing}
-                              className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-semibold hover:bg-amber-200 cursor-pointer"
-                            >
-                              {labels.activity.editBar.autoBalance}
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-text-secondary tabular-nums">0</span>
-                        )}
-                      </td>
-                    )}
-
-                    {periods.map((p) => {
-                      const base = row.baseByPeriod[p] || 0;
-                      const delta = row.deltaByPeriod[p] || 0;
-                      const result = row.resultByPeriod[p] ?? base + delta;
-                      const isOverridden = row.overriddenPeriods.includes(p);
-                      const cellDisabled = isReadOnlyLevel || sameInAllPeriods;
-                      const storedCellVal =
-                        draftRow?.sameInAllPeriods === false
-                          ? (draftRow.byPeriod?.[p] ?? 0)
-                          : (draftRow?.uniformValue ?? 0);
-
-                      const rawCellInput =
-                        viewMode === 'edit'
-                          ? result
-                          : isEntryLevel && !sameInAllPeriods
-                            ? storedCellVal
-                            : inputMode === 'pct'
-                              ? base !== 0
-                                ? (delta / base) * 100
-                                : 0
-                              : delta;
-
-                      const displayCell =
-                        viewMode === 'edit'
-                          ? formatNum(result)
-                          : formatDeltaDisplay(
-                              row,
-                              p,
-                              isEntryLevel && inputMode === 'pct' ? storedCellVal : undefined
-                            );
-
-                      const highlight = isOverridden
-                        ? 'overridden'
-                        : delta > 0
-                          ? 'positive'
-                          : delta < 0
-                            ? 'negative'
-                            : 'none';
-
-                      return (
-                        <td key={p} className="py-1 px-1.5 text-center">
-                          <div className="flex items-center gap-0.5 justify-center">
-                            <InlineNumberCell
-                              rawInputValue={rawCellInput}
-                              displayText={displayCell}
-                              disabled={cellDisabled}
-                              highlight={highlight}
-                              hasIndicator={isOverridden}
-                              title={`Base: ${formatNum(base)} | Change: ${formatNum(delta, true)} | Result: ${formatNum(result)}`}
-                              onCommit={(val) =>
-                                isEntryLevel
-                                  ? handleEntryCellChange(row, p, val)
-                                  : handleOverrideCellChange(row, p, val)
-                              }
-                              onRevert={
-                                isOverrideLevel && isOverridden
-                                  ? () => handleRevertOverrideCell(row, p)
-                                  : undefined
-                              }
-                            />
-                            {isOverrideLevel && isOverridden && !sameInAllPeriods && (
-                              <button
-                                type="button"
-                                onClick={() => handleRevertOverrideCell(row, p)}
-                                title="Revert override"
-                                className="p-0.5 text-text-secondary hover:text-negative cursor-pointer"
-                              >
-                                <RotateCcw className="w-3 h-3" />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-bg-subtle border-t border-border">
-        <div className="flex-1 min-w-0">
-          {hardError ? (
-            <p className="text-xs font-medium text-negative truncate">{hardError}</p>
-          ) : reconciliation.hasMismatch ? (
-            <p className="text-xs font-medium text-amber-800 truncate">
-              Resolve or Auto-balance reconciliation differences to enable Save.
-            </p>
-          ) : (
-            <p className="text-xs text-text-secondary truncate">
-              {activityDraft.kind === 'adjustment'
-                ? 'Positive cells add to Opportunity; negative cells add to Risk. Forecast stays unchanged.'
-                : 'Saved activity adds to Total assumptions and moves Total header forecast.'}
-              {previewData?.delta ? ` Net change: ${formatNum(previewData.delta.total, true)}` : ''}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setSaveError(null);
-              resetActivity();
-            }}
+            onClick={handleRequestClose}
             disabled={isSaving}
-            className="px-3.5 py-1.5 text-xs font-medium text-text-secondary bg-surface border border-border rounded-card hover:bg-bg-subtle disabled:opacity-50 cursor-pointer"
+            className="px-3 py-1 text-xs font-medium text-text-secondary bg-surface border border-border rounded-card hover:bg-bg-subtle disabled:opacity-50 cursor-pointer"
           >
             {labels.activity.editBar.footerCancel}
           </button>
@@ -1009,7 +900,7 @@ export const ActivityEntryTable: React.FC = () => {
             type="button"
             onClick={() => setIsSaveDialogOpen(true)}
             disabled={saveBlocked}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-primary-700 rounded-card hover:bg-primary-900 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-white bg-primary-700 rounded-card hover:bg-primary-900 disabled:opacity-50 cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" />
             <span>
@@ -1018,8 +909,308 @@ export const ActivityEntryTable: React.FC = () => {
                 : labels.activity.editBar.footerSaveByKind(activityDraft.kind)}
             </span>
           </button>
+          <button
+            type="button"
+            onClick={() => setIsCollapsed((c) => !c)}
+            aria-label={isCollapsed ? 'Expand entry panel' : 'Collapse entry panel'}
+            title={isCollapsed ? 'Expand panel' : 'Collapse panel'}
+            className="p-1 text-text-secondary hover:text-text-primary hover:bg-surface rounded border border-transparent hover:border-border cursor-pointer"
+          >
+            {isCollapsed ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
         </div>
       </div>
+
+      {!isCollapsed && (
+        <>
+          {/* Constant columns banner + Show all columns toggle */}
+          {hasHiddenConstants && (
+            <div className="bg-primary-50/60 border-b border-border px-4 py-1.5 flex items-center justify-between text-[11px] text-text-secondary shrink-0">
+              <span className="truncate">
+                <span className="font-medium text-text-primary">{contextText}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllCols((v) => !v)}
+                className="ml-3 shrink-0 text-primary-700 hover:underline font-medium cursor-pointer"
+              >
+                {showAllCols ? labels.activity.editBar.hideConstCols : labels.activity.editBar.showAllCols}
+              </button>
+            </div>
+          )}
+
+          {/* Reconciliation warning banner */}
+          {reconciliation.hasMismatch && (
+            <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950 shrink-0">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>
+                  <strong>{reconciliation.mismatchCount}</strong> cell(s) out of balance — children must sum to the entered value before saving.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleAutoBalance()}
+                disabled={isBalancing}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-card bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{labels.activity.editBar.autoBalance}</span>
+              </button>
+            </div>
+          )}
+
+          {hardError && (
+            <div className="bg-negative-bg border-b border-negative/30 px-4 py-1.5 text-xs font-medium text-negative shrink-0">
+              {hardError}
+            </div>
+          )}
+
+          {/* Entry matrix table */}
+          <div className="flex-1 min-h-0 overflow-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="sticky top-0 z-20 bg-primary-700 text-white text-[11px] font-semibold">
+                <tr>
+                  {visibleLevels.map((lvl, idx) => (
+                    <th
+                      key={lvl.id}
+                      style={{ left: `${idx * 130}px` }}
+                      className="sticky z-30 bg-primary-700 py-2 px-3 w-[130px] min-w-[130px] whitespace-nowrap border-r border-primary-900/40"
+                    >
+                      {lvl.label}
+                    </th>
+                  ))}
+                  {showApg && (
+                    <th
+                      style={{ left: `${visibleLevels.length * 130}px` }}
+                      className="sticky z-30 bg-primary-700 py-2 px-3 w-[110px] min-w-[110px] whitespace-nowrap border-r border-primary-900/40"
+                    >
+                      APG
+                    </th>
+                  )}
+                  {sameInAllPeriods && !isReadOnlyLevel && (
+                    <th className="py-2 px-3 text-right whitespace-nowrap bg-primary-900 border-r border-primary-900/40">
+                      All {pluralPeriods}
+                    </th>
+                  )}
+                  {(isEntryLevel || reconciliation.hasMismatch) && (
+                    <th className="py-2 px-3 text-right whitespace-nowrap border-r border-primary-900/40">
+                      Diff
+                    </th>
+                  )}
+                  {periods.map((p) => (
+                    <th key={p} className="py-2 px-2.5 text-right whitespace-nowrap min-w-[84px]">
+                      {p}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={visibleLevels.length + (showApg ? 1 : 0) + periods.length + 2}
+                      className="py-6 text-center text-xs text-text-secondary"
+                    >
+                      {isPreviewing ? labels.activity.editBar.previewing : labels.generic.noData}
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((row) => {
+                    const draftRow = activityDraft.uplift.byRow?.[row.rowKey];
+                    const avgBase =
+                      periods.length > 0
+                        ? periods.reduce((s, p) => s + (row.baseByPeriod[p] || 0), 0) / periods.length
+                        : 0;
+                    const avgDelta =
+                      periods.length > 0
+                        ? periods.reduce((s, p) => s + (row.deltaByPeriod[p] || 0), 0) / periods.length
+                        : 0;
+                    const avgResult = avgBase + avgDelta;
+
+                    const netDiff = periods.reduce((s, p) => s + (row.diffByPeriod[p] || 0), 0);
+                    const firstNonZeroDiffPeriod = periods.find((p) => (row.diffByPeriod[p] || 0) !== 0);
+
+                    const uniformStoredPct = draftRow?.uniformValue ?? 0;
+                    const uniformRawVal =
+                      viewMode === 'edit'
+                        ? avgResult
+                        : isEntryLevel
+                          ? inputMode === 'pct'
+                            ? uniformStoredPct
+                            : (draftRow?.uniformValue ?? avgDelta)
+                          : inputMode === 'pct'
+                            ? avgBase !== 0
+                              ? (avgDelta / avgBase) * 100
+                              : 0
+                            : avgDelta;
+
+                    const isUniformPct = viewMode === 'delta' && inputMode === 'pct';
+                    const uniformDisplay =
+                      viewMode === 'edit'
+                        ? formatNum(avgResult)
+                        : inputMode === 'pct'
+                          ? `${uniformRawVal > 0 ? '+' : ''}${uniformRawVal.toFixed(1)}%`
+                          : formatNum(uniformRawVal, true);
+
+                    return (
+                      <tr key={row.rowKey} className="group hover:bg-[#F7F7FD] transition-colors">
+                        {visibleLevels.map((lvl, idx) => (
+                          <td
+                            key={lvl.id}
+                            style={{ left: `${idx * 130}px` }}
+                            className="sticky z-10 bg-surface group-hover:bg-[#F7F7FD] py-1.5 px-3 w-[130px] min-w-[130px] font-medium text-text-primary whitespace-nowrap border-r border-border truncate max-w-[160px]"
+                          >
+                            {getRowLevelValue(row, lvl.id)}
+                          </td>
+                        ))}
+                        {showApg && (
+                          <td
+                            style={{ left: `${visibleLevels.length * 130}px` }}
+                            className="sticky z-10 bg-surface group-hover:bg-[#F7F7FD] py-1.5 px-3 w-[110px] min-w-[110px] text-text-secondary whitespace-nowrap border-r border-border"
+                          >
+                            {row.apg}
+                          </td>
+                        )}
+
+                        {sameInAllPeriods && !isReadOnlyLevel && (
+                          <td className="py-1 px-2 bg-primary-50/40 border-r border-border text-right">
+                            <InlineNumberCell
+                              rawInputValue={scaleInputForCell(uniformRawVal, isUniformPct)}
+                              displayText={uniformDisplay}
+                              title={`Base avg: ${formatNum(avgBase)}`}
+                              highlight={
+                                avgDelta > 0 ? 'positive' : avgDelta < 0 ? 'negative' : 'none'
+                              }
+                              onCommit={(val) => {
+                                const nextVal = unscaleInputFromCell(val, isUniformPct);
+                                return isEntryLevel
+                                  ? handleEntryRowUniformChange(row, nextVal)
+                                  : handleOverrideUniformChange(row, nextVal);
+                              }}
+                            />
+                          </td>
+                        )}
+
+                        {(isEntryLevel || reconciliation.hasMismatch) && (
+                          <td className="py-1 px-2 text-right whitespace-nowrap border-r border-border">
+                            {row.hasMismatch ? (
+                              <div className="inline-flex items-center gap-1.5 justify-end">
+                                <span
+                                  title={
+                                    firstNonZeroDiffPeriod
+                                      ? `${firstNonZeroDiffPeriod}: ${formatNum(
+                                          row.diffByPeriod[firstNonZeroDiffPeriod],
+                                          true
+                                        )}`
+                                      : undefined
+                                  }
+                                  className="px-1.5 py-0.5 rounded bg-negative-bg text-negative border border-negative/30 font-semibold tabular-nums"
+                                >
+                                  {formatNum(netDiff, true)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleAutoBalance({ nodeId: row.nodeId, apg: row.apg })
+                                  }
+                                  disabled={isBalancing}
+                                  className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-semibold hover:bg-amber-200 cursor-pointer"
+                                >
+                                  {labels.activity.editBar.autoBalance}
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-text-secondary tabular-nums">0</span>
+                            )}
+                          </td>
+                        )}
+
+                        {periods.map((p) => {
+                          const base = row.baseByPeriod[p] || 0;
+                          const delta = row.deltaByPeriod[p] || 0;
+                          const result = row.resultByPeriod[p] ?? base + delta;
+                          const isOverridden = row.overriddenPeriods.includes(p);
+                          const cellDisabled = isReadOnlyLevel || sameInAllPeriods;
+                          const storedCellVal =
+                            draftRow?.sameInAllPeriods === false
+                              ? (draftRow.byPeriod?.[p] ?? 0)
+                              : (draftRow?.uniformValue ?? 0);
+
+                          const rawCellInput =
+                            viewMode === 'edit'
+                              ? result
+                              : isEntryLevel && !sameInAllPeriods
+                                ? storedCellVal
+                                : inputMode === 'pct'
+                                  ? base !== 0
+                                    ? (delta / base) * 100
+                                    : 0
+                                  : delta;
+
+                          const isCellPct = viewMode === 'delta' && inputMode === 'pct';
+                          const displayCell =
+                            viewMode === 'edit'
+                              ? formatNum(result)
+                              : formatDeltaDisplay(
+                                  row,
+                                  p,
+                                  isEntryLevel && inputMode === 'pct' ? storedCellVal : undefined
+                                );
+
+                          const highlight = isOverridden
+                            ? 'overridden'
+                            : delta > 0
+                              ? 'positive'
+                              : delta < 0
+                                ? 'negative'
+                                : 'none';
+
+                          return (
+                            <td key={p} className="py-1 px-1.5 text-right">
+                              <div className="flex items-center gap-0.5 justify-end">
+                                <InlineNumberCell
+                                  rawInputValue={scaleInputForCell(rawCellInput, isCellPct)}
+                                  displayText={displayCell}
+                                  disabled={cellDisabled}
+                                  highlight={highlight}
+                                  hasIndicator={isOverridden}
+                                  title={`Base: ${formatNum(base)} | Change: ${formatNum(delta, true)} | Result: ${formatNum(result)}`}
+                                  onCommit={(val) => {
+                                    const nextVal = unscaleInputFromCell(val, isCellPct);
+                                    return isEntryLevel
+                                      ? handleEntryCellChange(row, p, nextVal)
+                                      : handleOverrideCellChange(row, p, nextVal);
+                                  }}
+                                  onRevert={
+                                    isOverrideLevel && isOverridden
+                                      ? () => handleRevertOverrideCell(row, p)
+                                      : undefined
+                                  }
+                                />
+                                {isOverrideLevel && isOverridden && !sameInAllPeriods && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRevertOverrideCell(row, p)}
+                                    title="Revert override"
+                                    className="p-0.5 text-text-secondary hover:text-negative cursor-pointer"
+                                  >
+                                    <RotateCcw className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
       <ActivitySaveDialog
         isOpen={isSaveDialogOpen}
@@ -1038,6 +1229,17 @@ export const ActivityEntryTable: React.FC = () => {
         isSaving={isSaving}
         onCancel={() => setIsWarningsOpen(false)}
         onAcknowledge={() => handleSave(true, pendingNote)}
+      />
+
+      <ConfirmDialog
+        isOpen={isDiscardOpen}
+        onClose={() => setIsDiscardOpen(false)}
+        onConfirm={handleConfirmDiscard}
+        title="Discard unsaved changes?"
+        message="You have unsaved changes in this entry table. Are you sure you want to discard them?"
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        isDestructive
       />
     </section>
   );
