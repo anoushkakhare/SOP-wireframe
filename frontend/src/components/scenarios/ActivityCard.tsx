@@ -7,6 +7,7 @@ import {
   formatImpact,
   formatPeriodRange,
   formatProductScope,
+  getDriverIcon,
 } from './activityHelpers';
 
 interface ActivityCardProps {
@@ -40,10 +41,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
     activity.scope?.monthRange?.to
   );
   const impact = formatImpact(activity.totalUpliftUnits, activity.totalUpliftPct);
-  const driverLabel =
-    activity.driverIds && activity.driverIds.length > 0
-      ? driverMap.get(activity.driverIds[0]) || activity.driverIds[0]
-      : null;
+  const driverId = activity.driverIds?.[0];
+  const driverLabel = driverId ? driverMap.get(driverId) || driverId : null;
+  const DriverIcon = driverId ? getDriverIcon(driverId) : null;
 
   const scopeParts = [productScope.label, customerScope.label, periodRange].filter(Boolean);
   const scopeTooltip = [productScope.tooltip, customerScope.tooltip, periodRange]
@@ -52,7 +52,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
 
   return (
     <div className="p-3 bg-surface border border-border rounded-card shadow-card hover:border-border-strong transition-all space-y-1.5">
-      {/* Line 1: Name, kind, version + enabled switch */}
+      {/* Line 1: Name, kind chip + enabled switch */}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 flex-1 flex items-center gap-1.5">
           <h4 className="text-xs font-semibold text-text-primary truncate" title={activity.name}>
@@ -60,9 +60,6 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           </h4>
           <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-bg-subtle text-text-secondary border border-border shrink-0">
             {activity.kind === 'adjustment' ? 'Adjustment' : 'Activity'}
-          </span>
-          <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-primary-100 text-primary-900 shrink-0">
-            v{activity.version || 1}
           </span>
         </div>
 
@@ -87,24 +84,28 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         </label>
       </div>
 
-      {/* Line 2: Real scope, driver chip, impact + actions */}
+      {/* Line 2: Plain-text scope, single line with ellipsis + full tooltip */}
+      <div
+        className="text-[11px] text-text-secondary truncate"
+        title={scopeTooltip}
+      >
+        {scopeParts.join(' · ')}
+      </div>
+
+      {/* Line 3: Driver chip with icon, impact + action buttons */}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 flex-1 flex items-center gap-1.5">
-          <span
-            className="text-[11px] text-text-secondary truncate"
-            title={scopeTooltip}
-          >
-            {scopeParts.join(' · ')}
-          </span>
-          {driverLabel && (
-            <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-bg-subtle text-text-secondary border border-border shrink-0">
-              {driverLabel}
+          {driverLabel && DriverIcon && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded bg-bg-subtle text-text-secondary border border-border shrink-0">
+              <DriverIcon className="w-2.5 h-2.5 shrink-0" />
+              <span className="truncate max-w-28">{driverLabel}</span>
             </span>
           )}
           <span
-            className={`text-[11px] font-semibold shrink-0 ${
+            className={`text-[11px] font-semibold truncate ${
               impact.isNegative ? 'text-negative' : 'text-emerald-700'
             }`}
+            title={impact.text}
           >
             {impact.text}
           </span>

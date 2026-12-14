@@ -13,6 +13,15 @@ interface ScenarioState {
   removeScenarioFromList: (id: string) => void;
 }
 
+function dedupeScenarios(scenarios: Scenario[]): Scenario[] {
+  const seen = new Set<string>();
+  return scenarios.filter((s) => {
+    if (seen.has(s.id)) return false;
+    seen.add(s.id);
+    return true;
+  });
+}
+
 export const useScenarioStore = create<ScenarioState>((set) => ({
   activeScenario: null,
   isBaselineOnly: false,
@@ -20,8 +29,9 @@ export const useScenarioStore = create<ScenarioState>((set) => ({
 
   setActiveScenario: (scenario) => set({ activeScenario: scenario, isBaselineOnly: false }),
   setBaselineOnly: () => set({ activeScenario: null, isBaselineOnly: true }),
-  setScenarios: (scenarios) => set({ scenarios }),
-  addScenario: (scenario) => set((s) => ({ scenarios: [scenario, ...s.scenarios] })),
+  setScenarios: (scenarios) => set({ scenarios: dedupeScenarios(scenarios) }),
+  addScenario: (scenario) =>
+    set((s) => ({ scenarios: dedupeScenarios([scenario, ...s.scenarios]) })),
   updateScenarioInList: (updated) =>
     set((s) => ({
       scenarios: s.scenarios.map((item) => (item.id === updated.id ? updated : item)),

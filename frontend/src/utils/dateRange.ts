@@ -175,7 +175,7 @@ function expandShortYear(y: string): number {
   return num < 100 ? 2000 + num : num;
 }
 
-function periodToMonthYear(period: string, boundary: 'start' | 'end'): string {
+export function periodToMonthYear(period: string, boundary: 'start' | 'end'): string {
   const norm = normalizeDateInput(period.trim());
 
   const fyMatch = norm.match(/^FY(\d{2,4})$/i);

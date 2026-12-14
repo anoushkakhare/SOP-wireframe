@@ -116,7 +116,10 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
 
   const filteredScenarios = useMemo(() => {
     const q = scenFilters.search.trim().toLowerCase();
+    const seen = new Set<string>();
     return scenarios.filter((s) => {
+      if (seen.has(s.id)) return false;
+      seen.add(s.id);
       if (q && !s.name.toLowerCase().includes(q)) return false;
       if (scenFilters.status !== 'all' && s.status !== scenFilters.status) return false;
       return true;
@@ -252,6 +255,8 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
           <ScenarioDetailView
             scenario={detailScenario}
             activities={activities}
+            drivers={drivers}
+            nodeById={nodeById}
             committedScenario={committedScenario}
             isCycleFrozen={isCycleFrozen}
             isUpdating={isUpdating}
@@ -308,7 +313,7 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                     <ScenarioCard
                       key={scen.id}
                       scenario={scen}
-                      isActive={activeScenario?.id === scen.id}
+                      isActive={Boolean(activeScenario?.id && activeScenario.id === scen.id)}
                       outdatedItems={getOutdatedItems(scen)}
                       isUpdating={isUpdating}
                       onSelect={(s) => {

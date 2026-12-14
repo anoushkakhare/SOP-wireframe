@@ -1,6 +1,38 @@
-import { Activity, DemandDriver, HierarchyNode } from '../../types';
+import {
+  Briefcase,
+  CircleDot,
+  DollarSign,
+  Megaphone,
+  Rocket,
+  Sparkles,
+  Tag,
+  Target,
+} from 'lucide-react';
+import { Activity, DemandDriver, DemandDriverId, HierarchyNode } from '../../types';
 import { APG_OPTIONS, APG_NORM_MAP } from '../../constants/hierarchy';
-import { MONTHS } from '../../utils/dateRange';
+import { MONTHS, periodToMonthYear } from '../../utils/dateRange';
+
+export function getDriverIcon(driverId?: DemandDriverId) {
+  switch (driverId) {
+    case 'promotion_discount':
+      return Tag;
+    case 'price_change':
+      return DollarSign;
+    case 'trade_scheme':
+      return Briefcase;
+    case 'marketing_campaign':
+      return Megaphone;
+    case 'launch_distribution':
+      return Rocket;
+    case 'competitor_activity':
+      return Target;
+    case 'festive_seasonal':
+      return Sparkles;
+    case 'other':
+    default:
+      return CircleDot;
+  }
+}
 
 export interface ActivityFilterState {
   search: string;
@@ -95,14 +127,22 @@ function matchesPeriodScope(
   filterTo: string
 ): boolean {
   if (!filterFrom && !filterTo) return true;
-  const actFrom = parseMonthToNum(monthRange?.from);
-  const actTo = parseMonthToNum(monthRange?.to);
+  const rawFrom = monthRange?.from?.trim();
+  const rawTo = monthRange?.to?.trim() || rawFrom;
+  if (!rawFrom) return false;
+
+  const actFrom = parseMonthToNum(periodToMonthYear(rawFrom, 'start'));
+  const actTo = parseMonthToNum(periodToMonthYear(rawTo!, 'end'));
   if (actFrom === null && actTo === null) return false;
   const aStart = actFrom ?? actTo!;
   const aEnd = actTo ?? actFrom!;
-  const fStart = parseMonthToNum(filterFrom) ?? -Infinity;
-  const fEnd = parseMonthToNum(filterTo) ?? Infinity;
-  return fStart <= aEnd && fEnd >= aStart;
+
+  const fStart = parseMonthToNum(filterFrom || filterTo);
+  const fEnd = parseMonthToNum(filterTo || filterFrom);
+  if (fStart === null || fEnd === null) return true;
+  const lo = Math.min(fStart, fEnd);
+  const hi = Math.max(fStart, fEnd);
+  return lo <= aEnd && hi >= aStart;
 }
 
 export function filterActivities(

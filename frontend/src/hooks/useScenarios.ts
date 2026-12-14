@@ -5,6 +5,15 @@ import { CreateScenarioDto, Scenario, UpdateScenarioDto } from '../types';
 
 const SUMMARY_KEYS = ['kpis', 'forecast-line', 'forecast-lines', 'stacked-bar', 'waterfall', 'buildup', 'treemap', 'table'];
 
+function dedupeById(list: Scenario[]): Scenario[] {
+  const seen = new Set<string>();
+  return list.filter((s) => {
+    if (seen.has(s.id)) return false;
+    seen.add(s.id);
+    return true;
+  });
+}
+
 export function useScenarios() {
   const queryClient = useQueryClient();
   const { setScenarios, setActiveScenario, activeScenario, isBaselineOnly } = useScenarioStore();
@@ -18,7 +27,7 @@ export function useScenarios() {
   const query = useQuery({
     queryKey: ['scenarios'],
     queryFn: async () => {
-      const data = await scenarioService.list();
+      const data = dedupeById(await scenarioService.list());
       setScenarios(data);
       const current = useScenarioStore.getState();
       if (!current.isBaselineOnly) {
@@ -37,8 +46,17 @@ export function useScenarios() {
   const createMutation = useMutation({
     mutationFn: (dto: CreateScenarioDto) => scenarioService.create(dto),
     onSuccess: (newScenario: Scenario) => {
-      queryClient.invalidateQueries({ queryKey: ['scenarios'] });
+      queryClient.setQueryData<Scenario[]>(['scenarios'], (old = []) => {
+        const base =
+          newScenario.status === 'committed'
+            ? old.map((s) => (s.status === 'committed' ? { ...s, status: 'saved' as const } : s))
+            : old;
+        const next = dedupeById([newScenario, ...base]);
+        setScenarios(next);
+        return next;
+      });
       setActiveScenario(newScenario);
+      queryClient.invalidateQueries({ queryKey: ['scenarios'] });
       invalidateSummary();
     },
   });
@@ -46,10 +64,15 @@ export function useScenarios() {
   const updateMutation = useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: UpdateScenarioDto }) => scenarioService.update(id, dto),
     onSuccess: (updated: Scenario) => {
-      queryClient.invalidateQueries({ queryKey: ['scenarios'] });
-      if (activeScenario?.id === updated.id) {
+      queryClient.setQueryData<Scenario[]>(['scenarios'], (old = []) => {
+        const next = dedupeById(old.map((s) => (s.id === updated.id ? updated : s)));
+        setScenarios(next);
+        return next;
+      });
+      if (useScenarioStore.getState().activeScenario?.id === updated.id) {
         setActiveScenario(updated);
       }
+      queryClient.invalidateQueries({ queryKey: ['scenarios'] });
       invalidateSummary();
     },
   });
@@ -57,8 +80,21 @@ export function useScenarios() {
   const commitMutation = useMutation({
     mutationFn: (id: string) => scenarioService.commit(id),
     onSuccess: (committed: Scenario) => {
-      queryClient.invalidateQueries({ queryKey: ['scenarios'] });
+      queryClient.setQueryData<Scenario[]>(['scenarios'], (old = []) => {
+        const next = dedupeById(
+          old.map((s) =>
+            s.id === committed.id
+              ? committed
+              : s.status === 'committed'
+                ? { ...s, status: 'saved' as const }
+                : s
+          )
+        );
+        setScenarios(next);
+        return next;
+      });
       setActiveScenario(committed);
+      queryClient.invalidateQueries({ queryKey: ['scenarios'] });
       invalidateSummary();
     },
   });
@@ -66,12 +102,17 @@ export function useScenarios() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => scenarioService.delete(id),
     onSuccess: (_resp, id) => {
-      queryClient.invalidateQueries({ queryKey: ['scenarios'] });
-      if (activeScenario?.id === id) {
+      queryClient.setQueryData<Scenario[]>(['scenarios'], (old = []) => {
+        const next = old.filter((s) => s.id !== id);
+        setScenarios(next);
+        return next;
+      });
+      if (useScenarioStore.getState().activeScenario?.id === id) {
         const remaining = useScenarioStore.getState().scenarios.filter((s) => s.id !== id);
         const committed = remaining.find((s) => s.status === 'committed') || null;
         setActiveScenario(committed);
       }
+      queryClient.invalidateQueries({ queryKey: ['scenarios'] });
       invalidateSummary();
     },
   });

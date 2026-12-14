@@ -1,14 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-react';
 import { DemandDriver, HierarchyNode } from '../../types';
 import { APG_OPTIONS } from '../../constants/hierarchy';
-import { getGrainPeriods, isPeriodActualized } from '../../utils/dateRange';
+import { MONTHS, YEARS, isPeriodActualized } from '../../utils/dateRange';
 import { HierarchyTreePicker } from '../filters/HierarchyTreePicker';
 import { FilterSelect, SingleFilterSelect } from '../filters/FilterSelect';
 import {
   ActivityFilterState,
   DEFAULT_ACTIVITY_FILTERS,
   countActiveActivityFilters,
+  parseMonthToNum,
 } from './activityHelpers';
 
 interface ActivityFilterBarProps {
@@ -27,6 +28,9 @@ export const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
   placeholder = 'Search…',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [calendarYear, setCalendarYear] = useState<number>(() =>
+    YEARS.includes(2026) ? 2026 : YEARS[0] ?? 2026
+  );
   const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -42,21 +46,30 @@ export const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
 
   const activeCount = countActiveActivityFilters(filters);
 
-  const monthOptions = useMemo(
-    () => [
-      { value: '', label: 'Any' },
-      ...getGrainPeriods('month').map((m) => {
-        const act = isPeriodActualized(m, 'month');
-        return {
-          value: m,
-          label: m,
-          disabled: act.actualized,
-          title: act.tooltip,
-        };
-      }),
-    ],
-    []
-  );
+  const minYear = YEARS[0] ?? 2025;
+  const maxYear = YEARS[YEARS.length - 1] ?? 2027;
+
+  const rangeStartNum = parseMonthToNum(filters.periodFrom);
+  const rangeEndNum = parseMonthToNum(filters.periodTo) ?? rangeStartNum;
+  const loNum =
+    rangeStartNum !== null && rangeEndNum !== null ? Math.min(rangeStartNum, rangeEndNum) : null;
+  const hiNum =
+    rangeStartNum !== null && rangeEndNum !== null ? Math.max(rangeStartNum, rangeEndNum) : null;
+
+  const handleMonthClick = (monthLabel: string) => {
+    const clickedNum = parseMonthToNum(monthLabel);
+    if (clickedNum === null) return;
+    if (!filters.periodFrom || (filters.periodFrom && filters.periodTo)) {
+      onChange({ ...filters, periodFrom: monthLabel, periodTo: '' });
+      return;
+    }
+    const fromNum = parseMonthToNum(filters.periodFrom);
+    if (fromNum === null || clickedNum >= fromNum) {
+      onChange({ ...filters, periodTo: monthLabel });
+    } else {
+      onChange({ ...filters, periodFrom: monthLabel, periodTo: filters.periodFrom });
+    }
+  };
 
   const driverOptions = useMemo(
     () => [
@@ -169,20 +182,84 @@ export const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
                 allLabel="All APGs"
               />
 
-              {/* Period from / to */}
-              <div className="grid grid-cols-2 gap-2">
-                <SingleFilterSelect
-                  label="Period from"
-                  options={monthOptions}
-                  value={filters.periodFrom}
-                  onChange={(periodFrom) => onChange({ ...filters, periodFrom })}
-                />
-                <SingleFilterSelect
-                  label="Period to"
-                  options={monthOptions}
-                  value={filters.periodTo}
-                  onChange={(periodTo) => onChange({ ...filters, periodTo })}
-                />
+              {/* Period (month-range calendar picker) */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
+                    Period
+                  </label>
+                  {(filters.periodFrom || filters.periodTo) && (
+                    <button
+                      type="button"
+                      onClick={() => onChange({ ...filters, periodFrom: '', periodTo: '' })}
+                      className="text-[10px] font-medium text-primary-700 hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="border border-border rounded-card p-2 bg-bg-subtle/40 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      disabled={calendarYear <= minYear}
+                      onClick={() => setCalendarYear((y) => Math.max(minYear, y - 1))}
+                      aria-label="Previous year"
+                      className="p-1 rounded hover:bg-bg-subtle text-text-secondary disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="text-xs font-semibold text-text-primary">{calendarYear}</span>
+                    <button
+                      type="button"
+                      disabled={calendarYear >= maxYear}
+                      onClick={() => setCalendarYear((y) => Math.min(maxYear, y + 1))}
+                      aria-label="Next year"
+                      className="p-1 rounded hover:bg-bg-subtle text-text-secondary disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {MONTHS.map((m) => {
+                      const label = `${m} ${calendarYear}`;
+                      const act = isPeriodActualized(label, 'month');
+                      const mNum = parseMonthToNum(label);
+                      const isEdge =
+                        mNum !== null &&
+                        loNum !== null &&
+                        hiNum !== null &&
+                        (mNum === loNum || mNum === hiNum);
+                      const isInRange =
+                        mNum !== null &&
+                        loNum !== null &&
+                        hiNum !== null &&
+                        mNum > loNum &&
+                        mNum < hiNum;
+
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          disabled={act.actualized}
+                          title={act.actualized ? act.tooltip : label}
+                          onClick={() => handleMonthClick(label)}
+                          className={`py-1 text-[11px] rounded transition-colors ${
+                            act.actualized
+                              ? 'opacity-35 text-text-secondary bg-bg-subtle cursor-not-allowed'
+                              : isEdge
+                                ? 'bg-primary-700 text-white font-semibold cursor-pointer'
+                                : isInRange
+                                  ? 'bg-primary-100 text-primary-900 font-medium cursor-pointer'
+                                  : 'bg-surface text-text-primary border border-border hover:border-primary-700 hover:bg-primary-50 cursor-pointer'
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {/* Demand driver & Status */}
@@ -230,7 +307,11 @@ export const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
           )}
           {(filters.periodFrom || filters.periodTo) && (
             <FilterChip
-              label={`Period: ${filters.periodFrom || 'Any'}–${filters.periodTo || 'Any'}`}
+              label={
+                filters.periodFrom && (!filters.periodTo || filters.periodFrom === filters.periodTo)
+                  ? `Period: ${filters.periodFrom}`
+                  : `Period: ${filters.periodFrom || 'Any'}–${filters.periodTo || 'Any'}`
+              }
               onRemove={() => onChange({ ...filters, periodFrom: '', periodTo: '' })}
             />
           )}
