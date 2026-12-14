@@ -1,5 +1,5 @@
 import { request } from './apiClient';
-import { LeadershipAdjustment, LeadershipWaterfallResponse } from '../types';
+import { LeadershipAdjustment, LeadershipWaterfallResponse, PackView, SalesBasis } from '../types';
 
 export interface LeadershipQueryParams {
   scope?: string;
@@ -11,6 +11,8 @@ export interface LeadershipQueryParams {
   planningCycle?: string;
   activity?: string;
   plannerId?: string;
+  salesBasis?: SalesBasis;
+  packView?: PackView;
 }
 
 function buildQs(params: LeadershipQueryParams): string {
@@ -24,6 +26,8 @@ function buildQs(params: LeadershipQueryParams): string {
   if (params.planningCycle) p.set('planningCycle', params.planningCycle);
   if (params.activity) p.set('activity', params.activity);
   if (params.plannerId) p.set('plannerId', params.plannerId);
+  if (params.salesBasis) p.set('salesBasis', params.salesBasis);
+  if (params.packView) p.set('packView', params.packView);
   const s = p.toString();
   return s ? `?${s}` : '';
 }

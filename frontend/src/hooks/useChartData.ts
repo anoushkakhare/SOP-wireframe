@@ -11,7 +11,7 @@ import {
 } from '../utils/editsOverlay';
 
 export function useChartData() {
-  const { productLevel, scope, apg, measure, timeGrain, compare } = useViewStore();
+  const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { draftEdits, savedEdits } = useTableStore();
 
@@ -34,6 +34,8 @@ export function useChartData() {
     planningCycle: appliedFilters.planningCycle,
     compareTo,
     activity: appliedFilters.activity,
+    salesBasis,
+    packView,
   };
 
   const keyPrefix = [
@@ -47,6 +49,8 @@ export function useChartData() {
     appliedFilters.planningCycle,
     compareTo,
     appliedFilters.activity,
+    salesBasis,
+    packView,
   ];
 
   const forecastLineQuery = useQuery({

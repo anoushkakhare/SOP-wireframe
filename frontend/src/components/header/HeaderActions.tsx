@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Save, CloudUpload, Table, Filter, Layers, Megaphone, MoreHorizontal, Check } from 'lucide-react';
+import { Save, CloudUpload, Table, Filter, Layers, Megaphone, MoreHorizontal, Check, SlidersHorizontal } from 'lucide-react';
 import { HeaderIconButton } from './HeaderIconButton';
+import { SalesViewPanel, formatSalesViewLabel } from './SalesViewSelect';
 import { labels } from '../../constants/labels';
 import { useViewStore } from '../../store/viewStore';
 import { useCycle } from '../../hooks/useCycle';
@@ -31,9 +32,10 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
   isReviewMode = false,
 }) => {
   const { actions } = labels.header;
-  const { compare, activityMode } = useViewStore();
+  const { compare, activityMode, salesBasis, packView } = useViewStore();
   const { cycle } = useCycle();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const [isSalesViewOpen, setIsSalesViewOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
 
   const isComparing = compare.on;
@@ -41,14 +43,18 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
   const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
 
   useEffect(() => {
-    if (!isMoreOpen) return;
+    if (!isMoreOpen && !isSalesViewOpen) return;
     const handleOutside = (e: MouseEvent) => {
       if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
         setIsMoreOpen(false);
+        setIsSalesViewOpen(false);
       }
     };
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsMoreOpen(false);
+      if (e.key === 'Escape') {
+        setIsMoreOpen(false);
+        setIsSalesViewOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleKey);
@@ -56,7 +62,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [isMoreOpen]);
+  }, [isMoreOpen, isSalesViewOpen]);
 
   const saveTooltip = isComparing ? 'Scenario save disabled in compare mode' : actions.saveScenario;
   const commitTooltip = isCycleFrozen
@@ -121,18 +127,38 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
         )}
       </div>
 
-      {/* Below 1280px: More menu for Table, Scenarios, Create activity */}
+      {/* Below 1280px: More menu for Sales view, Table, Scenarios, Create activity */}
       <div className="relative xl:hidden" ref={moreRef}>
         <HeaderIconButton
           icon={<MoreHorizontal className="w-4 h-4" />}
           tooltip={actions.more}
-          onClick={() => setIsMoreOpen((o) => !o)}
-          active={isMoreOpen}
+          onClick={() => {
+            setIsSalesViewOpen(false);
+            setIsMoreOpen((o) => !o);
+          }}
+          active={isMoreOpen || isSalesViewOpen}
           ariaLabel={actions.more}
         />
 
         {isMoreOpen && (
-          <div className="absolute right-0 top-full mt-2 w-48 bg-surface border border-border rounded-lg shadow-xl py-1 z-50 animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute right-0 top-full mt-2 w-56 bg-surface border border-border rounded-card shadow-xl py-1 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <button
+              type="button"
+              onClick={() => {
+                setIsMoreOpen(false);
+                setIsSalesViewOpen(true);
+              }}
+              className="w-full px-3 py-2 text-left text-xs font-medium text-text-primary hover:bg-bg-page flex items-center justify-between gap-2 cursor-pointer border-b border-border"
+            >
+              <span className="flex items-center gap-2 shrink-0">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-text-secondary" />
+                {labels.header.selects.salesView}
+              </span>
+              <span className="text-[11px] font-semibold text-primary-700 truncate">
+                {formatSalesViewLabel(salesBasis, packView)}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -176,6 +202,20 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
               </button>
             )}
           </div>
+        )}
+
+        {isSalesViewOpen && (
+          <>
+            <div
+              className="fixed inset-0 bg-black/40 z-40 sm:hidden"
+              onClick={() => setIsSalesViewOpen(false)}
+              aria-hidden="true"
+            />
+            <SalesViewPanel
+              onClose={() => setIsSalesViewOpen(false)}
+              className="fixed inset-x-0 bottom-0 rounded-t-card sm:rounded-card sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80"
+            />
+          </>
         )}
       </div>
 

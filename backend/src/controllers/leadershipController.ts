@@ -13,6 +13,9 @@ function extractFilters(req: AuthenticatedRequest): AdjustmentFilterParams {
     planningCycle: req.query.planningCycle as string | undefined,
     activity: req.query.activity as string | undefined,
     plannerId: req.query.plannerId as string | undefined,
+    // TODO: apply salesBasis & packView when backend data supports it
+    salesBasis: req.query.salesBasis as string | undefined,
+    packView: req.query.packView as string | undefined,
   };
 }
 

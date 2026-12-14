@@ -6,6 +6,8 @@ import {
   WaterfallResponse,
   TreemapResponse,
   BuildupResponse,
+  SalesBasis,
+  PackView,
 } from '../types';
 
 export interface DataParams {
@@ -19,6 +21,8 @@ export interface DataParams {
   planningCycle?: string;
   compareTo?: string;
   activity?: string;
+  salesBasis?: SalesBasis;
+  packView?: PackView;
 }
 
 function toQs(params: DataParams): string {
@@ -33,6 +37,8 @@ function toQs(params: DataParams): string {
   if (params.planningCycle) p.set('planningCycle', params.planningCycle);
   if (params.compareTo) p.set('compareTo', params.compareTo);
   if (params.activity) p.set('activity', params.activity);
+  if (params.salesBasis) p.set('salesBasis', params.salesBasis);
+  if (params.packView) p.set('packView', params.packView);
   const s = p.toString();
   return s ? `?${s}` : '';
 }

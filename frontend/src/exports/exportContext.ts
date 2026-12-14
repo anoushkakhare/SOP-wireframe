@@ -1,4 +1,4 @@
-import { HierarchyNode, ProductLevelNum, TimeGrain, Uom } from '../types';
+import { HierarchyNode, PackView, ProductLevelNum, SalesBasis, TimeGrain, Uom } from '../types';
 import { CompareState } from '../store/viewStore';
 import { LEVEL_MAP } from '../constants/hierarchy';
 import { labels } from '../constants/labels';
@@ -9,6 +9,7 @@ export interface ExportContextBlock {
   customerApg: string;
   timeRangeGrain: string;
   measure: string;
+  salesView: string;
   planningCycle: string;
   compareAb?: string;
   generatedBy: string;
@@ -22,6 +23,8 @@ export interface BuildExportContextInput {
   apg: string[];
   measure: Uom;
   timeGrain: TimeGrain;
+  salesBasis?: SalesBasis;
+  packView?: PackView;
   startDate: string;
   endDate: string;
   planningCycle?: string;
@@ -93,6 +96,11 @@ export function buildExportContext(input: BuildExportContextInput): ExportContex
   const grainLabel = GRAIN_LABELS[input.timeGrain] || input.timeGrain;
   const timeRangeGrain = `${totalText} (${grainLabel})`;
   const measure = MEASURE_LABELS[input.measure] || input.measure;
+  const sv = labels.header.selects.salesViewPopover;
+  const salesView = sv.formatValue(
+    sv.basisOptions[input.salesBasis ?? 'primary'],
+    sv.packsOptions[input.packView ?? 'unexploded']
+  );
   const rawCycle = input.cycleName || input.planningCycle || 'Current';
   const compareAb =
     input.compare.on && input.compare.b
@@ -108,6 +116,7 @@ export function buildExportContext(input: BuildExportContextInput): ExportContex
     customerApg,
     timeRangeGrain,
     measure,
+    salesView,
     planningCycle: rawCycle,
     compareAb,
     generatedBy,
@@ -123,6 +132,7 @@ export function contextToRows(ctx: ExportContextBlock): Array<[string, string]> 
     [l.customerApg, ctx.customerApg],
     [l.timeRange, ctx.timeRangeGrain],
     [l.measure, ctx.measure],
+    [l.salesView, ctx.salesView],
     [l.planningCycle, ctx.planningCycle],
   ];
   if (ctx.compareAb) {
@@ -139,6 +149,7 @@ export function formatContextLine(ctx: ExportContextBlock): string {
     `APG: ${ctx.customerApg}`,
     ctx.timeRangeGrain,
     ctx.measure,
+    ctx.salesView,
     `Cycle: ${ctx.planningCycle}`,
   ];
   if (ctx.compareAb) {

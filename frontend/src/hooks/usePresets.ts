@@ -64,7 +64,7 @@ export function usePresets() {
 
 export function useApplyPreset(hierarchyNodes: HierarchyNode[]) {
   const { setActivePresetId } = usePresetStore();
-  const { setScope, setApg, setProductLevel, setTimeGrain, setMeasure, setCustomerView, timeGrain, productLevel } =
+  const { setScope, setApg, setProductLevel, setTimeGrain, setMeasure, setCustomerView, setSalesBasis, setPackView, timeGrain, productLevel } =
     useViewStore();
   const { replaceAppliedFilters, resetAll } = useFilterStore();
   const { setFilterDrawerOpen, addToast } = useUiStore();
@@ -87,6 +87,8 @@ export function useApplyPreset(hierarchyNodes: HierarchyNode[]) {
         setTimeGrain(preset.view.timeGrain);
         setMeasure(preset.view.measure);
         setCustomerView(preset.view.customerView);
+        setSalesBasis(preset.view.salesBasis ?? 'primary');
+        setPackView(preset.view.packView ?? 'unexploded');
       }
       setProductLevel(nextLevel);
 
@@ -127,6 +129,8 @@ export function useApplyPreset(hierarchyNodes: HierarchyNode[]) {
       setTimeGrain,
       setMeasure,
       setCustomerView,
+      setSalesBasis,
+      setPackView,
       setProductLevel,
       replaceAppliedFilters,
       setFilterDrawerOpen,

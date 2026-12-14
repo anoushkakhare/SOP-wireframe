@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { RoleBadge } from '../header/RoleBadge';
 import { LabeledSelect } from '../header/LabeledSelect';
+import { SalesViewSelect } from '../header/SalesViewSelect';
 import { HeaderActions } from '../header/HeaderActions';
 import { ReadinessChip } from '../header/ReadinessChip';
 import { CycleStatusChip } from '../header/CycleStatusChip';
@@ -170,6 +171,8 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
         options={resolvedMeasures}
         onChange={(v) => onMeasureChange?.(v as Uom)}
       />
+      {/* Sales view (>= 1280px; moves to More menu below 1280px) */}
+      <SalesViewSelect />
       {/* Reset header */}
       {onResetHeaderOnly && (
         <div className="relative group shrink-0">

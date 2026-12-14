@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { ProductLevelNum, Uom, TimeGrain, HierarchyNode, ActivityMode, ActivityDraft, ActivityScope } from '../types';
+import { ProductLevelNum, Uom, TimeGrain, HierarchyNode, ActivityMode, ActivityDraft, ActivityScope, SalesBasis, PackView } from '../types';
 import { APG_OPTIONS } from '../constants/hierarchy';
 
 export type CustomerViewOption = 'apg';
@@ -25,6 +25,8 @@ interface ViewState {
   customerView: CustomerViewOption;
   measure: Uom;
   timeGrain: TimeGrain;
+  salesBasis: SalesBasis;
+  packView: PackView;
   apg: string[];            // selected APG values (empty = all)
   drillHistory: DrillState[];
   compare: CompareState;
@@ -37,6 +39,8 @@ interface ViewState {
   setCustomerView: (v: CustomerViewOption) => void;
   setMeasure: (m: Uom) => void;
   setTimeGrain: (grain: TimeGrain) => void;
+  setSalesBasis: (basis: SalesBasis) => void;
+  setPackView: (view: PackView) => void;
   setApg: (apg: string[]) => void;
   setCompare: (compare: CompareState | boolean, b?: string) => void;
   drillDown: (nodeId: string, childLevel?: ProductLevelNum) => void;
@@ -52,11 +56,13 @@ interface ViewState {
   resetAll: () => void;
 }
 
-const DEFAULT: Pick<ViewState, 'productLevel' | 'customerView' | 'measure' | 'timeGrain'> = {
+const DEFAULT: Pick<ViewState, 'productLevel' | 'customerView' | 'measure' | 'timeGrain' | 'salesBasis' | 'packView'> = {
   productLevel: 3,
   customerView: 'apg',
   measure: 'units',
   timeGrain: 'month',
+  salesBasis: 'primary',
+  packView: 'unexploded',
 };
 
 export const useViewStore = create<ViewState>()(
@@ -67,6 +73,8 @@ export const useViewStore = create<ViewState>()(
       customerView: DEFAULT.customerView,
       measure: DEFAULT.measure,
       timeGrain: DEFAULT.timeGrain,
+      salesBasis: DEFAULT.salesBasis,
+      packView: DEFAULT.packView,
       apg: [],
       drillHistory: [],
       compare: { on: false, b: '' },
@@ -79,6 +87,8 @@ export const useViewStore = create<ViewState>()(
       setCustomerView: (v) => set({ customerView: v }),
       setMeasure: (m) => set({ measure: m }),
       setTimeGrain: (grain) => set({ timeGrain: grain }),
+      setSalesBasis: (basis) => set({ salesBasis: basis }),
+      setPackView: (view) => set({ packView: view }),
       setApg: (apg) => set({ apg }),
       setCompare: (compare, b) =>
         set((state) => {
@@ -125,6 +135,8 @@ export const useViewStore = create<ViewState>()(
           customerView: DEFAULT.customerView,
           measure: DEFAULT.measure,
           timeGrain: DEFAULT.timeGrain,
+          salesBasis: DEFAULT.salesBasis,
+          packView: DEFAULT.packView,
           // scope and apg intentionally NOT reset
         }),
 
@@ -154,6 +166,8 @@ export const useViewStore = create<ViewState>()(
           customerView: DEFAULT.customerView,
           measure: DEFAULT.measure,
           timeGrain: DEFAULT.timeGrain,
+          salesBasis: DEFAULT.salesBasis,
+          packView: DEFAULT.packView,
           apg: [],
           drillHistory: [],
           compare: { on: false, b: '' },
@@ -172,6 +186,8 @@ export const useViewStore = create<ViewState>()(
         customerView: state.customerView,
         measure: state.measure,
         timeGrain: state.timeGrain,
+        salesBasis: state.salesBasis,
+        packView: state.packView,
         apg: state.apg,
         drillHistory: state.drillHistory,
         compare: state.compare,

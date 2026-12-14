@@ -8,7 +8,7 @@ import { buildExportContext, ExportContextBlock } from './exportContext';
 
 export function useExportContext(compareACycle?: string): ExportContextBlock {
   const { user } = useAuthStore();
-  const { productLevel, scope, apg, measure, timeGrain, compare } = useViewStore();
+  const { productLevel, scope, apg, measure, timeGrain, salesBasis, packView, compare } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { cycle } = useCycle();
   const hierarchyQuery = useQuery({
@@ -23,6 +23,8 @@ export function useExportContext(compareACycle?: string): ExportContextBlock {
     apg,
     measure,
     timeGrain,
+    salesBasis,
+    packView,
     startDate: appliedFilters.startDate,
     endDate: appliedFilters.endDate,
     planningCycle: appliedFilters.planningCycle,

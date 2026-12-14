@@ -20,7 +20,7 @@ interface SavePresetModalProps {
 export const SavePresetModal: React.FC<SavePresetModalProps> = ({ hierarchyNodes }) => {
   const { presets, createPreset, isCreating } = usePresets();
   const { saveModalPayload, closeSavePresetModal } = usePresetStore();
-  const { scope, apg, productLevel, timeGrain, measure, customerView } = useViewStore();
+  const { scope, apg, productLevel, timeGrain, measure, customerView, salesBasis, packView } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { addToast } = useUiStore();
 
@@ -81,6 +81,8 @@ export const SavePresetModal: React.FC<SavePresetModalProps> = ({ hierarchyNodes
       timeGrain: sourceView ? sourceView.timeGrain : timeGrain,
       measure: sourceView ? sourceView.measure : measure,
       customerView: sourceView ? sourceView.customerView : customerView,
+      salesBasis: sourceView ? sourceView.salesBasis : salesBasis,
+      packView: sourceView ? sourceView.packView : packView,
       includeView,
       includeTimeRange,
     });

@@ -15,6 +15,11 @@ export class TableController {
       const planningCycle = req.query.planningCycle as string | undefined;
       const compareTo = req.query.compareTo as string | undefined;
       const activity = req.query.activity as string | undefined;
+      // TODO: apply salesBasis & packView when backend data supports it
+      const _salesBasis = req.query.salesBasis as string | undefined;
+      const _packView = req.query.packView as string | undefined;
+      void _salesBasis;
+      void _packView;
       let edits: any;
       if (typeof req.query.edits === 'string') {
         try { edits = JSON.parse(req.query.edits); } catch { edits = undefined; }

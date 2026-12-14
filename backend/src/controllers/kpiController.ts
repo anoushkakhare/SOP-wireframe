@@ -6,7 +6,8 @@ import { Uom } from '../types';
 export class KpiController {
   async getKpis(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
-      const { productLevel, scope, apg, uom, measure, timeGrain, from, to, scenarioId, planningCycle, compareTo, activity } = req.query;
+      const { productLevel, scope, apg, uom, measure, timeGrain, from, to, scenarioId, planningCycle, compareTo, activity, salesBasis: _salesBasis, packView: _packView } = req.query;
+      // TODO: apply salesBasis & packView when backend data supports it
       const kpis = await kpiService.getKpis({
         productLevel: productLevel ? Number(productLevel) : undefined,
         scope: scope as string,

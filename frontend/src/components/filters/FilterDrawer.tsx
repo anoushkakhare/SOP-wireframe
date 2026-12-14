@@ -43,12 +43,16 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     productLevel,
     measure,
     customerView,
+    salesBasis,
+    packView,
     setScope,
     setApg,
     setProductLevel,
     setTimeGrain,
     setMeasure,
     setCustomerView,
+    setSalesBasis,
+    setPackView,
   } = useViewStore();
   const { activePresetId, setActivePresetId, openSavePresetModal } = usePresetStore();
   const { presets } = usePresets();
@@ -112,6 +116,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
         timeGrain: draftView ? draftView.timeGrain : timeGrain,
         measure: draftView ? draftView.measure : measure,
         customerView: draftView ? draftView.customerView : customerView,
+        salesBasis: draftView ? (draftView.salesBasis ?? 'primary') : salesBasis,
+        packView: draftView ? (draftView.packView ?? 'unexploded') : packView,
       }),
     [
       draftSelectedPreset,
@@ -125,6 +131,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
       timeGrain,
       measure,
       customerView,
+      salesBasis,
+      packView,
     ]
   );
 
@@ -234,6 +242,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
       setTimeGrain(draftView.timeGrain);
       setMeasure(draftView.measure);
       setCustomerView(draftView.customerView);
+      setSalesBasis(draftView.salesBasis ?? 'primary');
+      setPackView(draftView.packView ?? 'unexploded');
       setProductLevel(nextLevel);
     }
     if (draftPresetId !== activePresetId) {
@@ -384,6 +394,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                     timeGrain,
                     measure,
                     customerView,
+                    salesBasis,
+                    packView,
                   },
                   fromDrawer: true,
                   onAfterSave: handleApply,

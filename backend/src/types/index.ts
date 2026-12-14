@@ -263,11 +263,16 @@ export interface PresetFilters {
   timeRange: PresetTimeRange | null;
 }
 
+export type SalesBasis = 'primary' | 'secondary';
+export type PackView = 'unexploded' | 'exploded';
+
 export interface PresetView {
   productLevel: ProductLevelNum;
   timeGrain: TimeGrain;
   measure: Uom;
   customerView: 'apg';
+  salesBasis?: SalesBasis;
+  packView?: PackView;
 }
 
 export interface Preset {
@@ -386,6 +391,8 @@ export interface DataQueryParams {
   planningCycle?: string;
   compareTo?: string;
   activity?: string;
+  salesBasis?: SalesBasis | string;
+  packView?: PackView | string;
   userId?: string;
   edits?: DraftEditOverlay[] | Record<string, DraftEditOverlay>;
 }

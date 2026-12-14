@@ -267,11 +267,16 @@ export interface PresetFilters {
   timeRange: PresetTimeRange | null;
 }
 
+export type SalesBasis = 'primary' | 'secondary';
+export type PackView = 'unexploded' | 'exploded';
+
 export interface PresetView {
   productLevel: ProductLevelNum;
   timeGrain: TimeGrain;
   measure: Uom;
   customerView: 'apg';
+  salesBasis?: SalesBasis;
+  packView?: PackView;
 }
 
 export interface Preset {

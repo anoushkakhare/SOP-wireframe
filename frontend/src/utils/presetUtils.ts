@@ -1,10 +1,12 @@
 import {
   FilterState,
   HierarchyNode,
+  PackView,
   Preset,
   PresetFilters,
   PresetView,
   ProductLevelNum,
+  SalesBasis,
   TimeGrain,
   Uom,
 } from '../types';
@@ -34,6 +36,8 @@ export interface SerializePresetInput {
   timeGrain: TimeGrain;
   measure: Uom;
   customerView: CustomerViewOption;
+  salesBasis?: SalesBasis;
+  packView?: PackView;
   includeView: boolean;
   includeTimeRange: boolean;
 }
@@ -62,6 +66,8 @@ export function serializePresetData(input: SerializePresetInput): {
       timeGrain: input.timeGrain,
       measure: input.measure,
       customerView: input.customerView,
+      salesBasis: input.salesBasis ?? 'primary',
+      packView: input.packView ?? 'unexploded',
     }
     : null;
 
@@ -140,6 +146,8 @@ export interface CurrentFilterAndViewState {
   timeGrain: TimeGrain;
   measure: Uom;
   customerView: CustomerViewOption;
+  salesBasis?: SalesBasis;
+  packView?: PackView;
 }
 
 export function isPresetModified(
@@ -182,7 +190,11 @@ export function isPresetModified(
       preset.view.productLevel !== current.productLevel ||
       preset.view.timeGrain !== current.timeGrain ||
       preset.view.measure !== current.measure ||
-      preset.view.customerView !== current.customerView
+      preset.view.customerView !== current.customerView ||
+      (current.salesBasis !== undefined &&
+        (preset.view.salesBasis ?? 'primary') !== current.salesBasis) ||
+      (current.packView !== undefined &&
+        (preset.view.packView ?? 'unexploded') !== current.packView)
     ) {
       return true;
     }

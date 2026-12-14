@@ -23,6 +23,9 @@ function extractParams(req: AuthenticatedRequest): DataQueryParams {
     planningCycle: req.query.planningCycle as string | undefined,
     compareTo: req.query.compareTo as string | undefined,
     activity: req.query.activity as string | undefined,
+    // TODO: apply salesBasis & packView when backend data supports it
+    salesBasis: req.query.salesBasis as string | undefined,
+    packView: req.query.packView as string | undefined,
     userId: req.user?.id,
     edits: parseEdits(req.query.edits ?? req.body?.edits),
   };

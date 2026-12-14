@@ -9,7 +9,7 @@ import { toMeasureUnits, editMatchesFilters } from '../utils/editsOverlay';
 import { labels } from '../constants/labels';
 
 export function useKpis() {
-  const { productLevel, scope, apg, measure, timeGrain, compare } = useViewStore();
+  const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { activeScenario } = useScenarioStore();
   const { draftEdits, savedEdits } = useTableStore();
@@ -31,6 +31,8 @@ export function useKpis() {
     planningCycle: appliedFilters.planningCycle,
     compareTo,
     activity: appliedFilters.activity,
+    salesBasis,
+    packView,
   };
 
   const query = useQuery({
