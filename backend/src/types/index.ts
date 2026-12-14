@@ -313,6 +313,31 @@ export interface UpdatePresetDto {
   view?: PresetView | null;
 }
 
+export interface MasterDataPreset {
+  id: string;
+  userId?: string;
+  name: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+  categories: string[];
+  brands: string[];
+}
+
+export interface CreateMasterDataPresetDto {
+  name: string;
+  isDefault?: boolean;
+  categories: string[];
+  brands: string[];
+}
+
+export interface UpdateMasterDataPresetDto {
+  name?: string;
+  isDefault?: boolean;
+  categories?: string[];
+  brands?: string[];
+}
+
 export interface PlanningTableRow {
   id: string;
   // Level columns (level 1..productLevel)

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "md_preset_dp_1",
+    "userId": "usr_dp_1",
+    "name": "Beauty & Wellbeing",
+    "isDefault": false,
+    "createdAt": "2026-11-10T09:00:00.000Z",
+    "updatedAt": "2026-11-10T09:00:00.000Z",
+    "categories": ["Beauty & Wellbeing"],
+    "brands": []
+  },
+  {
+    "id": "md_preset_dp_2",
+    "userId": "usr_dp_1",
+    "name": "Home & Personal Care",
+    "isDefault": false,
+    "createdAt": "2026-11-12T14:30:00.000Z",
+    "updatedAt": "2026-11-12T14:30:00.000Z",
+    "categories": ["Home Care", "Personal Care"],
+    "brands": []
+  },
+  {
+    "id": "md_preset_lead_1",
+    "userId": "usr_lead_1",
+    "name": "Beauty & Wellbeing",
+    "isDefault": false,
+    "createdAt": "2026-11-10T09:00:00.000Z",
+    "updatedAt": "2026-11-10T09:00:00.000Z",
+    "categories": ["Beauty & Wellbeing"],
+    "brands": []
+  },
+  {
+    "id": "md_preset_lead_2",
+    "userId": "usr_lead_1",
+    "name": "Home & Personal Care",
+    "isDefault": false,
+    "createdAt": "2026-11-12T14:30:00.000Z",
+    "updatedAt": "2026-11-12T14:30:00.000Z",
+    "categories": ["Home Care", "Personal Care"],
+    "brands": []
+  }
+]

@@ -3,6 +3,7 @@ import { Check, ChevronDown, X } from 'lucide-react';
 import { labels } from '../../constants/labels';
 import { useMasterDataHeaderFilters } from '../../hooks/useMasterDataFilters';
 import { Tooltip } from '../common/Tooltip';
+import { MasterDataPresetsMenu } from './MasterDataPresetsMenu';
 
 interface HeaderMultiSelectProps {
   label: string;
@@ -160,10 +161,11 @@ export const MasterDataHeaderFilters: React.FC<MasterDataHeaderFiltersProps> = (
     <div
       className={
         isMobile
-          ? 'grid grid-cols-1 sm:grid-cols-2 gap-2 w-full'
+          ? 'grid grid-cols-1 sm:grid-cols-3 gap-2 w-full'
           : 'flex items-center gap-1.5'
       }
     >
+      <MasterDataPresetsMenu disabled={isDisabled} fullWidth={isMobile} />
       <HeaderMultiSelect
         label={labels.masterData.filters.category}
         options={categoryOptions}

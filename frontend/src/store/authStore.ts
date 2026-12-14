@@ -66,6 +66,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       sessionStorage.removeItem('sop_default_preset_applied');
       sessionStorage.removeItem('sop_active_preset_id');
+      sessionStorage.removeItem('sop_md_default_preset_applied');
+      sessionStorage.removeItem('sop_md_active_preset_id');
     } catch {}
     localStorage.setItem(VERSION_KEY, String(STORE_VERSION));
     set({

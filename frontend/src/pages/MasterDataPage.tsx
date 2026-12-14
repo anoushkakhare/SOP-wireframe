@@ -7,6 +7,11 @@ import { MasterDataSectionCard } from '../components/master-data/MasterDataSecti
 import { SpecialPacksCard } from '../components/data-review/SpecialPacksCard';
 import { labels } from '../constants/labels';
 import { useAuthStore } from '../store/authStore';
+import { DEFAULT_MD_APPLIED_SESSION_KEY } from '../store/masterDataPresetStore';
+import {
+  useApplyMasterDataPreset,
+  useMasterDataPresets,
+} from '../hooks/useMasterDataPresets';
 import {
   getMasterDataFiltersFromSearch,
   getMasterDataSectionFromSearch,
@@ -17,6 +22,8 @@ export const MasterDataPage: React.FC = () => {
   const { user, layoutManifest } = useAuthStore();
   const roleTitle = layoutManifest?.roleTitle || user?.roleTitle || 'Demand Planner';
   const activeSectionId = useMasterDataNavStore((s) => s.activeSectionId);
+  const { presets, isLoading: isPresetsLoading } = useMasterDataPresets();
+  const { applyPreset } = useApplyMasterDataPreset();
 
   useEffect(() => {
     localStorage.setItem('unilever_last_page', '/master-data');
@@ -33,6 +40,22 @@ export const MasterDataPage: React.FC = () => {
     window.addEventListener('popstate', syncFromUrl);
     return () => window.removeEventListener('popstate', syncFromUrl);
   }, []);
+
+  useEffect(() => {
+    if (!user || isPresetsLoading) return;
+    try {
+      if (sessionStorage.getItem(DEFAULT_MD_APPLIED_SESSION_KEY)) return;
+      sessionStorage.setItem(DEFAULT_MD_APPLIED_SESSION_KEY, '1');
+      const { categories, brands } = getMasterDataFiltersFromSearch();
+      if (categories.length > 0 || brands.length > 0) return;
+      const defaultPreset = presets.find((p) => p.isDefault);
+      if (defaultPreset) {
+        applyPreset(defaultPreset, {
+          toastMessage: labels.masterData.presets.toastDefaultApplied(defaultPreset.name),
+        });
+      }
+    } catch {}
+  }, [user, isPresetsLoading, presets, applyPreset]);
 
   return (
     <AppShell roleTitle={roleTitle} userName={user?.name || 'Nishtha Agarwal'}>

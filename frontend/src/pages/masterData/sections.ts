@@ -93,6 +93,7 @@ interface MasterDataNavStore {
   brands: string[];
   setActiveSectionId: (id: MasterDataSectionId) => void;
   setHeaderFiltersFromUrl: (categories: string[], brands: string[]) => void;
+  applyHeaderFilters: (categories: string[], brands: string[]) => void;
   setCategories: (categories: string[], allowedBrands?: string[]) => void;
   setBrands: (brands: string[]) => void;
   clearHeaderFilters: () => void;
@@ -106,6 +107,12 @@ export const useMasterDataNavStore = create<MasterDataNavStore>((set, get) => ({
   brands: initialFilters.brands,
   setActiveSectionId: (id) => set({ activeSectionId: id }),
   setHeaderFiltersFromUrl: (categories, brands) => set({ categories, brands }),
+  applyHeaderFilters: (categories, brands) => {
+    const nextCategories = [...categories];
+    const nextBrands = [...brands];
+    set({ categories: nextCategories, brands: nextBrands });
+    syncMasterDataUrlParams(get().activeSectionId, nextCategories, nextBrands);
+  },
   setCategories: (categories, allowedBrands) => {
     const prevBrands = get().brands;
     const nextBrands = allowedBrands

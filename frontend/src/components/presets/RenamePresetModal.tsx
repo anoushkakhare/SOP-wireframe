@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Modal } from '../layout/Modal';
 import { Check, X } from 'lucide-react';
-import { Preset } from '../../types';
 import { PRESET_MAX_NAME_LENGTH } from '../../utils/presetUtils';
 
+interface RenameablePreset {
+  id: string;
+  name: string;
+}
+
 interface RenamePresetModalProps {
-  preset: Preset | null;
-  existingPresets: Preset[];
+  preset: RenameablePreset | null;
+  existingPresets: RenameablePreset[];
   onClose: () => void;
   onRename: (id: string, newName: string) => Promise<void>;
   isLoading?: boolean;
