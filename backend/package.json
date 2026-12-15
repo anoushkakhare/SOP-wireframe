@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/index.js && node -e \"require('fs').mkdirSync('dist/data',{recursive:true}); require('fs').copyFileSync('src/data/masterData.json','dist/data/masterData.json');\"",
+    "bundle": "esbuild src/index.ts --bundle --minify --platform=node --target=node22 --format=cjs --outfile=dist/index.js",
     "start": "node dist/index.js"
   },
   "dependencies": {

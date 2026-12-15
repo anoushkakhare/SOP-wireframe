@@ -1,30 +1,26 @@
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import fs from 'fs';
 import path from 'path';
 import routes from './routes';
 import { simulatedDelay } from './middleware/delay';
 import { seedDefaultData } from './data/seedData';
+import masterData from './data/masterData.json';
 
 dotenv.config();
 
-// ── Validate masterData.json at startup ────────────────────────────────────
-const MASTER_DATA_PATH = path.resolve(__dirname, '../src/data/masterData.json');
-// Also try the dist path (after build)
-const MASTER_DATA_PATH_DIST = path.resolve(__dirname, 'data/masterData.json');
-const masterDataPath = fs.existsSync(MASTER_DATA_PATH) ? MASTER_DATA_PATH : MASTER_DATA_PATH_DIST;
-
+// ── Validate masterData at startup ─────────────────────────────────────────
+// Imported (not read from disk) so a bundled build carries the data inline
+// instead of shipping it as a separate, plainly readable JSON file.
 let masterDataStats = { brands: 0, products: 0, dataLoaded: false };
 try {
-  const raw = fs.readFileSync(masterDataPath, 'utf-8');
-  const md = JSON.parse(raw);
+  const md = masterData as { items?: Array<{ brand: string; product: string }> };
   if (!md.items || !Array.isArray(md.items) || md.items.length === 0) {
     console.error('❌ FATAL: masterData.json has no items array. Check the file.');
     process.exit(1);
   }
-  const brands = new Set(md.items.map((i: any) => i.brand));
-  const products = new Set(md.items.map((i: any) => i.product));
+  const brands = new Set(md.items.map((i) => i.brand));
+  const products = new Set(md.items.map((i) => i.product));
   masterDataStats = { brands: brands.size, products: products.size, dataLoaded: true };
   console.log(`✅ masterData.json loaded: ${md.items.length} items, ${brands.size} brands, ${products.size} products`);
 } catch (err: any) {
