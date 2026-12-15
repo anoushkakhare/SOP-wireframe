@@ -1,4 +1,6 @@
-import { HierarchyNode, PackView, ProductLevelNum, SalesBasis, TimeGrain, Uom } from '../types';
+import { CurrencyCode, HierarchyNode, PackView, ProductLevelNum, SalesBasis, TimeGrain, Uom } from '../types';
+import { formatMeasurePillLabel } from '../components/header/MeasureSelect';
+import { normalizeCurrency, normalizeMeasure } from '@shared/measure';
 import { CompareState } from '../store/viewStore';
 import { LEVEL_MAP } from '../constants/hierarchy';
 import { labels } from '../constants/labels';
@@ -9,6 +11,7 @@ export interface ExportContextBlock {
   customerApg: string;
   timeRangeGrain: string;
   measure: string;
+  measureSlug: string;
   salesView: string;
   planningCycle: string;
   viewing: string;
@@ -24,6 +27,7 @@ export interface BuildExportContextInput {
   scope: string[];
   apg: string[];
   measure: Uom;
+  currency?: CurrencyCode;
   timeGrain: TimeGrain;
   salesBasis?: SalesBasis;
   packView?: PackView;
@@ -54,6 +58,7 @@ const GRAIN_LABELS: Partial<Record<TimeGrain, string>> = {
 const MEASURE_LABELS: Partial<Record<Uom, string>> = {
   units: 'Units',
   cases: 'Cases',
+  tons: 'Tons',
   value: 'Value',
   volume: 'Volume',
   revenue: 'Revenue',
@@ -79,11 +84,18 @@ export function formatTimestamp(date: Date = new Date()): string {
   return `${formatIsoDate(date)} ${hh}:${mm}`;
 }
 
-export function buildExportFileName(area: string, cycle: string, ext: string, now: Date = new Date()): string {
+export function buildExportFileName(
+  area: string,
+  cycle: string,
+  ext: string,
+  now: Date = new Date(),
+  measureSlug?: string
+): string {
   const safeArea = sanitizeFilePart(area);
   const safeCycle = sanitizeFilePart(cycle || 'Current');
+  const safeMeas = measureSlug ? `_${sanitizeFilePart(measureSlug)}` : '';
   const dateStr = formatIsoDate(now);
-  return `DemandPlanner_${safeArea}_${safeCycle}_${dateStr}.${ext}`;
+  return `DemandPlanner_${safeArea}${safeMeas}_${safeCycle}_${dateStr}.${ext}`;
 }
 
 export function buildExportContext(input: BuildExportContextInput): ExportContextBlock {
@@ -100,7 +112,10 @@ export function buildExportContext(input: BuildExportContextInput): ExportContex
   const { totalText } = formatAppliedRange(input.startDate, input.endDate, input.timeGrain);
   const grainLabel = GRAIN_LABELS[input.timeGrain] || input.timeGrain;
   const timeRangeGrain = `${totalText} (${grainLabel})`;
-  const measure = MEASURE_LABELS[input.measure] || input.measure;
+  const normMeas = normalizeMeasure(input.measure);
+  const normCurr = normalizeCurrency(input.currency);
+  const measure = formatMeasurePillLabel(normMeas, normCurr);
+  const measureSlug = normMeas === 'value' ? normCurr : (MEASURE_LABELS[normMeas] || normMeas);
   const sv = labels.header.selects.salesViewPopover;
   const salesView = sv.formatValue(
     sv.basisOptions[input.salesBasis ?? 'primary'],
@@ -126,6 +141,7 @@ export function buildExportContext(input: BuildExportContextInput): ExportContex
     customerApg,
     timeRangeGrain,
     measure,
+    measureSlug,
     salesView,
     planningCycle: planningCycleDisplay,
     viewing: input.viewing || 'Baseline',

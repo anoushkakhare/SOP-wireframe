@@ -17,6 +17,7 @@ import { useActivityPreview } from '../../hooks/useActivityPreview';
 import { ActivityWarningsDialog } from '../activities/ActivityWarningsDialog';
 import { computeTableScale } from '../../utils/tableScale';
 import { getSnapshotById } from '@shared/snapshots';
+import { convertFromBaseUnits } from '@shared/measure';
 
 interface BottomDockProps {
   tableData?: TableResponse;
@@ -77,7 +78,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   const effectiveHeight = Math.min(maxDockHeight, Math.max(140, dockHeight));
 
-  const { timeGrain, compare, productLevel, measure, activityMode, activityDraft, updateActivityDraft, resetActivity, tableVisible, setTableVisible, snapshotId } = useViewStore();
+  const { timeGrain, compare, productLevel, measure, currency, activityMode, activityDraft, updateActivityDraft, resetActivity, tableVisible, setTableVisible, snapshotId } = useViewStore();
   const { cycle } = useCycle();
   const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
   const isSnapshotReadOnly = Boolean(activeSnapshot?.frozen);
@@ -239,7 +240,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       {/* Top control bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-primary-50 border-b border-border shrink-0">
         <div className="flex-1 mr-4">
-          <ModeHint mode={mode} isDesegregated={isDesegregated} scale={tableScale} measure={measure} />
+          <ModeHint mode={mode} isDesegregated={isDesegregated} scale={tableScale} measure={measure} currency={currency} />
         </div>
         <div className="shrink-0 flex items-center gap-3">
           {hasDraft && (
@@ -352,7 +353,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               if (defType !== 'actualFcst') return;
               const upc = row.unitsPerCase || 12;
               const prc = row.price || 100;
-              const deltaMeas = measure === 'cases' ? deltaBase / upc : measure === 'value' ? deltaBase * prc : deltaBase;
+              const kg = (row as any).kgPerUnit || 0.5;
+              const deltaMeas = convertFromBaseUnits(deltaBase, measure, { unitsPerCase: upc, kgPerUnit: kg, price: prc, currency });
               const curDiff = row.diffs?.actualFcst?.[month] ?? 0;
               const nextVal = curDiff + deltaMeas;
               const nextOverrides = activityDraft.overrides.filter(

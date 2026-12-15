@@ -40,7 +40,7 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
     usePresets();
   const { applyPreset, resetToAllData } = useApplyPreset(hierarchyNodes);
   const { openSavePresetModal } = usePresetStore();
-  const { scope, apg, productLevel, timeGrain, measure, customerView, salesBasis, packView } = useViewStore();
+  const { scope, apg, productLevel, timeGrain, measure, currency, customerView, salesBasis, packView } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { addToast } = useUiStore();
 
@@ -67,11 +67,12 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
         productLevel,
         timeGrain,
         measure,
+        currency,
         customerView,
         salesBasis,
         packView,
       }),
-    [effectivePreset, scope, apg, appliedFilters, productLevel, timeGrain, measure, customerView, salesBasis, packView]
+    [effectivePreset, scope, apg, appliedFilters, productLevel, timeGrain, measure, currency, customerView, salesBasis, packView]
   );
 
   const modified = isModifiedOverride !== undefined ? isModifiedOverride : computedModified;
@@ -139,6 +140,7 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
       productLevel,
       timeGrain,
       measure,
+      currency,
       customerView,
       salesBasis,
       packView,
@@ -188,6 +190,7 @@ export const PresetsMenu: React.FC<PresetsMenuProps> = ({
         productLevel,
         timeGrain,
         measure,
+        currency,
         customerView,
         salesBasis,
         packView,

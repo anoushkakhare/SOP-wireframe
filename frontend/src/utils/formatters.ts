@@ -1,3 +1,5 @@
+import { getCurrencySymbol } from '@shared/measure';
+
 /**
  * Formats a numeric value into a concise human-readable string (e.g. 1.82M, +42K, -96K, +2.8%)
  */
@@ -7,6 +9,7 @@ export interface FormatOptions {
   withSign?: boolean;
   decimals?: number;
   measure?: string;
+  currency?: string;
 }
 
 export function formatCompactNumber(
@@ -14,17 +17,17 @@ export function formatCompactNumber(
   options: FormatOptions = {}
 ): string {
   if (value === null || value === undefined) return '–';
-  const { format = 'number', isNeutral = false, withSign = !isNeutral, decimals, measure } = options;
+  const { format = 'number', isNeutral = false, withSign = !isNeutral, decimals, measure, currency } = options;
   const isCurrency = format === 'currency' || measure === 'value';
+  const sym = isCurrency ? getCurrencySymbol(currency) : '';
 
   if (value === 0 || isNaN(value)) {
     if (format === 'percent') return '0.0%';
-    if (isCurrency) return '₹0';
+    if (isCurrency) return `${sym}0`;
     return '0';
   }
 
   const sign = value > 0 ? (withSign && !isNeutral ? '+' : '') : '-';
-  const sym = isCurrency ? '₹' : '';
   const abs = Math.abs(value);
 
   if (format === 'percent') {
@@ -56,8 +59,8 @@ export function formatCompactNumber(
   return `${sign}${sym}${formatted}`;
 }
 
-export function formatCurrencyValue(value: number, isNeutral = false): string {
-  return formatCompactNumber(value, { format: 'currency', isNeutral });
+export function formatCurrencyValue(value: number, isNeutral = false, currency?: string): string {
+  return formatCompactNumber(value, { format: 'currency', isNeutral, currency });
 }
 
 export function formatPercentValue(value: number): string {

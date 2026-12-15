@@ -138,7 +138,7 @@ export async function downloadChartPng(
   ctx: ExportContextBlock
 ): Promise<string> {
   const { dataUrl } = await captureChartPng(containerEl, title, ctx);
-  const fileName = buildExportFileName(area, ctx.rawCycle, 'png');
+  const fileName = buildExportFileName(area, ctx.rawCycle, 'png', new Date(), ctx.measureSlug);
   triggerDataUrlDownload(dataUrl, fileName);
   return fileName;
 }
@@ -309,7 +309,7 @@ export async function exportChartToExcel(
   ctxWs['!cols'] = [{ wch: 22 }, { wch: 48 }];
   XLSX.utils.book_append_sheet(wb, ctxWs, labels.exports.context.sheetName);
 
-  const fileName = buildExportFileName(area, ctx.rawCycle, 'xlsx');
+  const fileName = buildExportFileName(area, ctx.rawCycle, 'xlsx', new Date(), ctx.measureSlug);
   XLSX.writeFile(wb, fileName);
   return fileName;
 }

@@ -5,6 +5,7 @@ import { TableScale, formatScaledNumber, formatExactNumber } from '../../utils/t
 interface DeltaCellProps {
   delta: number;
   measure?: string;
+  currency?: string;
   scale?: TableScale;
 }
 
@@ -12,8 +13,8 @@ interface DeltaCellProps {
  * DeltaCell – shows a signed delta value in the delta view.
  * Positive → positive-green tinted bg; Negative → negative-red tinted bg.
  */
-export const DeltaCell: React.FC<DeltaCellProps> = ({ delta, measure, scale }) => {
-  const exactTitle = formatExactNumber(delta, { withSign: true, measure });
+export const DeltaCell: React.FC<DeltaCellProps> = ({ delta, measure, currency, scale }) => {
+  const exactTitle = formatExactNumber(delta, { withSign: true, measure, currency });
 
   if (delta === 0 || isNaN(delta)) {
     return (
@@ -26,7 +27,7 @@ export const DeltaCell: React.FC<DeltaCellProps> = ({ delta, measure, scale }) =
   const isPositive = delta > 0;
   const formatted = scale
     ? formatScaledNumber(delta, scale, { withSign: true })
-    : formatCompactNumber(delta, { withSign: true, measure });
+    : formatCompactNumber(delta, { withSign: true, measure, currency });
 
   return (
     <div

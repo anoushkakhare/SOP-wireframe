@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import { BuildupResponse, ForecastLineSeriesItem } from '../../types';
 import { formatCompactNumber } from '../../utils/formatters';
+import { formatMeasureAxisUnit } from '../header/MeasureSelect';
 import { labels } from '../../constants/labels';
 import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
@@ -390,8 +391,8 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
   visibility: externalVisibility,
 }) => {
   const { charts } = labels;
-  const { productLevel, scope, apg, measure, timeGrain } = useViewStore();
-  const measureLabel = measure === 'value' ? 'Value (₹)' : measure === 'cases' ? 'Cases' : 'Units';
+  const { productLevel, scope, apg, measure, currency, timeGrain } = useViewStore();
+  const measureLabel = formatMeasureAxisUnit(measure, currency);
 
   const [zoomRange, setZoomRange] = useState<[number, number]>([0, 100]);
   const internalVisibility = useBuildupVisibility(data);
@@ -579,7 +580,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                   tick={{ fontSize: 12, fill: AXIS_COLOR }}
                   tickLine={false}
                   axisLine={{ stroke: GRID_COLOR }}
-                  tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure })}
+                  tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure, currency })}
                   name={measureLabel}
                   domain={isZoomed ? [yMin, yMax] : [0, 'auto']}
                   allowDataOverflow={true}
@@ -628,7 +629,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                                       <span>{b.label}:</span>
                                     </span>
                                     <span className="font-semibold tabular-nums">
-                                      {formatCompactNumber(val, { isNeutral: true, measure })}
+                                      {formatCompactNumber(val, { isNeutral: true, measure, currency })}
                                     </span>
                                   </div>
                                 );
@@ -636,7 +637,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                               <div className="pt-1 border-t border-border flex justify-between gap-4 font-bold text-text-primary">
                                 <span>Total header forecast:</span>
                                 <span className="tabular-nums">
-                                  {formatCompactNumber(stackTotal, { isNeutral: true, measure })}
+                                  {formatCompactNumber(stackTotal, { isNeutral: true, measure, currency })}
                                 </span>
                               </div>
                             </div>
@@ -658,7 +659,7 @@ export const BuildupChart: React.FC<BuildupChartProps> = ({
                                     </span>
                                     <span className="font-semibold tabular-nums">
                                       {val !== null && val !== undefined
-                                        ? formatCompactNumber(val, { isNeutral: true, measure })
+                                        ? formatCompactNumber(val, { isNeutral: true, measure, currency })
                                         : '–'}
                                     </span>
                                   </div>

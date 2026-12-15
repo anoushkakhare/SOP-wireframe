@@ -134,10 +134,14 @@ const TooltipIcon: React.FC<{ text: string }> = ({ text }) => {
 };
 
 export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
-  const { measure, compare, timeGrain } = useViewStore();
+  const { measure, currency, compare, timeGrain } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { totalText } = formatAppliedRange(appliedFilters.startDate, appliedFilters.endDate, timeGrain);
   const isValue = measure === 'value';
+  const measureUnitWord = measure === 'cases' ? 'cases' : measure === 'tons' ? 'tons' : measure === 'value' ? 'value' : 'units';
+  const measureCaption = measure === 'value'
+    ? `${labels.header.selects.measurePopover.currencyOptions[currency]?.symbol || '₹'} (${currency})`
+    : labels.header.selects.measurePopover.volumeOptions[measure as 'cases' | 'units' | 'tons'] || 'Units';
 
   // ─── Merged Opportunity & Risk KPI card ──────────────────────────────────
   if (kpi.key === 'opportunity_risk' || (kpi.opportunityValue !== undefined && kpi.riskValue !== undefined)) {
@@ -148,11 +152,13 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
       format: isValue ? 'currency' : 'number',
       isNeutral: false,
       measure,
+      currency,
     });
     const formattedRisk = formatCompactNumber(riskValue, {
       format: isValue ? 'currency' : 'number',
       isNeutral: false,
       measure,
+      currency,
     });
 
     const oppDisplay  = oppValue  > 0 && !formattedOpp.startsWith('+')  ? `+${formattedOpp}`  : formattedOpp;
@@ -160,10 +166,8 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
 
     const baseTooltip = TOOLTIP_MAP.opportunity_risk || labels.kpi.tooltips.opportunityRisk || kpi.label;
     const tooltipText = `${baseTooltip
-      .replace(/\bunits\b/gi,  measure === 'cases' ? 'cases' : measure === 'value' ? 'value' : 'units')
-      .replace(/\bvolume\b/gi, measure === 'value' ? 'value' : measure === 'cases' ? 'cases' : 'volume')}\n${totalText}`;
-
-    const measureCaption = measure === 'value' ? '₹ (Value)' : measure === 'cases' ? 'Cases' : 'Units';
+      .replace(/\bunits\b/gi, measureUnitWord)
+      .replace(/\bvolume\b/gi, measure === 'value' ? 'value' : measure === 'units' ? 'volume' : measureUnitWord)}\n${totalText}`;
 
     return (
       <div className={TOKEN.cardBase} style={TOKEN.cardStyle}>
@@ -224,6 +228,7 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
         format: kpi.format === 'percent' ? 'percent' : (isValue ? 'currency' : 'number'),
         isNeutral,
         measure,
+        currency,
       });
 
   const isGrowthCard =
@@ -235,8 +240,8 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
   const signStyle  = getSignColor(kpi.value, isNeutral);
   const baseTooltip = TOOLTIP_MAP[kpi.key] || kpi.label;
   let tooltipText = baseTooltip
-    .replace(/\bunits\b/gi,  measure === 'cases' ? 'cases' : measure === 'value' ? 'value' : 'units')
-    .replace(/\bvolume\b/gi, measure === 'value' ? 'value' : measure === 'cases' ? 'cases' : 'volume');
+    .replace(/\bunits\b/gi, measureUnitWord)
+    .replace(/\bvolume\b/gi, measure === 'value' ? 'value' : measure === 'units' ? 'volume' : measureUnitWord);
 
   if (kpi.roValue !== undefined && kpi.roValue !== null) {
     const roSign = kpi.roValue >= 0 ? '+' : '';
@@ -253,8 +258,6 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
       : kpi.value > 0
         ? TrendingUp
         : TrendingDown;
-
-  const measureCaption = measure === 'value' ? '₹ (Value)' : measure === 'cases' ? 'Cases' : 'Units';
 
   let bottomCaption = measureCaption;
   if (kpi.key === 'growth_prev') {
@@ -273,6 +276,7 @@ export const KpiCard: React.FC<KpiCardProps> = ({ kpi }) => {
         format: kpi.format === 'percent' ? 'percent' : (isValue ? 'currency' : 'number'),
         isNeutral: false,
         measure,
+        currency,
       })
     : '';
   const deltaSign = (kpi.delta ?? 0) >= 0 ? '+' : '';

@@ -247,6 +247,7 @@ interface CustomizedContentProps {
   onTileClick?: (id: string) => void;
   parentIndexMap?: Map<string, number>;
   measure?: string;
+  currency?: string;
   isComparing?: boolean;
   countMode?: 'units' | 'customers';
   category?: string;
@@ -277,6 +278,7 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
     onTileClick,
     parentIndexMap,
     measure,
+    currency,
     isComparing,
     isHighlightActive,
     countMode,
@@ -290,7 +292,7 @@ const CustomizedContent: React.FC<CustomizedContentProps> = (props) => {
   const formatNodeValue = (val: number) => {
     if (countMode === 'units') return `${val} units`;
     if (countMode === 'customers') return `${val} customers`;
-    return formatCompactNumber(val, { isNeutral: true, measure });
+    return formatCompactNumber(val, { isNeutral: true, measure, currency });
   };
 
   // 1. Parent group container (depth === 1 when children exist)
@@ -545,7 +547,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
   countMode,
 }) => {
   const { charts } = labels;
-  const { measure, productLevel, compare, highlightChanges } = useViewStore();
+  const { measure, currency, productLevel, compare, highlightChanges } = useViewStore();
   const isComparing = compare.on && Boolean(compare.b);
   const isHighlightActive = highlightChanges && !isComparing;
 
@@ -652,6 +654,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
                 onTileClick={onDrillDown}
                 parentIndexMap={parentIndexMap}
                 measure={measure}
+                currency={currency}
                 isComparing={isComparing}
                 isHighlightActive={isHighlightActive}
                 countMode={countMode}
@@ -689,13 +692,13 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
                         <div className="flex justify-between gap-4">
                           <span className="text-text-secondary">Current cycle (A):</span>
                           <span className="font-semibold tabular-nums text-text-primary">
-                            {formatCompactNumber(valA, { isNeutral: true, measure })}
+                            {formatCompactNumber(valA, { isNeutral: true, measure, currency })}
                           </span>
                         </div>
                         <div className="flex justify-between gap-4">
                           <span className="text-text-secondary">{compare.b} (B):</span>
                           <span className="font-semibold tabular-nums text-text-primary">
-                            {formatCompactNumber(valB, { isNeutral: true, measure })}
+                            {formatCompactNumber(valB, { isNeutral: true, measure, currency })}
                           </span>
                         </div>
                         <div className={`pt-1 border-t border-border flex justify-between gap-4 font-bold ${
@@ -703,7 +706,7 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
                         }`}>
                           <span>Delta (B - A):</span>
                           <span className="tabular-nums">
-                            {isDeltaPos ? '+' : ''}{formatCompactNumber(delta, { measure })} ({isDeltaPos ? '+' : ''}{pct.toFixed(1)}%)
+                            {isDeltaPos ? '+' : ''}{formatCompactNumber(delta, { measure, currency })} ({isDeltaPos ? '+' : ''}{pct.toFixed(1)}%)
                           </span>
                         </div>
                       </div>
@@ -770,14 +773,14 @@ export const TreemapChart: React.FC<TreemapChartProps> = ({
                       <div className="flex justify-between gap-4 font-semibold text-text-primary">
                         <span>Value:</span>
                         <span className="tabular-nums font-mono">
-                          {formatCompactNumber(node.value || 0, { isNeutral: true, measure })}
+                          {formatCompactNumber(node.value || 0, { isNeutral: true, measure, currency })}
                         </span>
                       </div>
                       {showChange && (
                         <div className={`flex justify-between gap-4 font-semibold ${isChangePos ? 'text-positive' : 'text-negative'}`}>
                           <span>Change:</span>
                           <span className="tabular-nums font-mono">
-                            {changeDelta === 0 ? '+0' : formatCompactNumber(changeDelta, { withSign: true, measure })} ({isChangePos ? '+' : ''}{changePct.toFixed(1)}%)
+                            {changeDelta === 0 ? '+0' : formatCompactNumber(changeDelta, { withSign: true, measure, currency })} ({isChangePos ? '+' : ''}{changePct.toFixed(1)}%)
                           </span>
                         </div>
                       )}

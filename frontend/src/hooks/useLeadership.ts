@@ -4,7 +4,7 @@ import { useViewStore } from '../store/viewStore';
 import { useFilterStore } from '../store/filterStore';
 
 export function useLeadershipAdjustments() {
-  const { scope, apg, measure, timeGrain, salesBasis, packView } = useViewStore();
+  const { scope, apg, measure, currency, timeGrain, salesBasis, packView } = useViewStore();
   const { appliedFilters } = useFilterStore();
 
   const params: LeadershipQueryParams = {
@@ -12,6 +12,7 @@ export function useLeadershipAdjustments() {
     apg: apg.join(',') || undefined,
     timeGrain,
     measure,
+    currency,
     from: appliedFilters.startDate,
     to: appliedFilters.endDate,
     planningCycle: appliedFilters.planningCycle,

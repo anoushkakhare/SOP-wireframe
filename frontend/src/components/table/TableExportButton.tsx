@@ -23,7 +23,7 @@ export const TableExportButton: React.FC<TableExportButtonProps> = ({ tableData 
   const [includeContext, setIncludeContext] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
 
-  const { productLevel, scope, apg, measure, timeGrain, compare, snapshotId: viewSnapshotId } = useViewStore();
+  const { productLevel, scope, apg, measure, currency, timeGrain, compare, snapshotId: viewSnapshotId } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { mode, hiddenRows, draftEdits } = useTableStore();
   const { activeScenario, isBaselineOnly, customMixIds } = useScenarioStore();
@@ -49,6 +49,7 @@ export const TableExportButton: React.FC<TableExportButtonProps> = ({ tableData 
           apg: apg.join(',') || undefined,
           timeGrain,
           measure,
+          currency,
           from: appliedFilters.startDate,
           to: appliedFilters.endDate,
           planningCycle: resolvedSnapshotId || appliedFilters.planningCycle,
@@ -65,6 +66,7 @@ export const TableExportButton: React.FC<TableExportButtonProps> = ({ tableData 
         tableData: targetData,
         productLevel,
         measure,
+        currency,
         mode,
         hiddenRows,
         draftEdits,

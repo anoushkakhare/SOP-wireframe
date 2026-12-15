@@ -8,6 +8,7 @@ interface ModeHintProps {
   isDesegregated?: boolean;
   scale?: TableScale;
   measure?: string;
+  currency?: string;
 }
 
 /**
@@ -16,7 +17,7 @@ interface ModeHintProps {
  *
  * Mode chip replaces the old long hint strings per spec.
  */
-export const ModeHint: React.FC<ModeHintProps> = ({ mode, isDesegregated = false, scale, measure }) => {
+export const ModeHint: React.FC<ModeHintProps> = ({ mode, isDesegregated = false, scale, measure, currency }) => {
   const { modeChip, scaleChip, drillDownBanner } = labels.table;
 
   const chip: Record<TableMode, string> = {
@@ -44,7 +45,7 @@ export const ModeHint: React.FC<ModeHintProps> = ({ mode, isDesegregated = false
         {/* Scale label */}
         {scale && measure && (
           <span className="text-[11px] font-medium text-text-secondary">
-            {scaleChip.format(measure, scale.key)}
+            {scaleChip.format(measure, scale.key, currency)}
           </span>
         )}
       </div>

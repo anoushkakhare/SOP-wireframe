@@ -9,7 +9,7 @@ import { useViewStore } from '../store/viewStore';
 import { useActivities } from './useActivities';
 
 export function useActivityPreview(baseTableData?: TableResponse) {
-  const { activityMode, activityDraft, productLevel, measure } = useViewStore();
+  const { activityMode, activityDraft, productLevel, measure, currency } = useViewStore();
   const { previewActivity, isPreviewing } = useActivities();
 
   const [previewData, setPreviewData] = useState<ActivityPreviewResponse | null>(null);
@@ -35,6 +35,7 @@ export function useActivityPreview(baseTableData?: TableResponse) {
           uplift: activityDraft.uplift,
           overrides: activityDraft.overrides,
           measure,
+          currency,
         });
         setPreviewData(res);
       } catch (err: any) {
@@ -52,6 +53,7 @@ export function useActivityPreview(baseTableData?: TableResponse) {
     activityDraft?.uplift,
     activityDraft?.overrides,
     measure,
+    currency,
     previewActivity,
   ]);
 

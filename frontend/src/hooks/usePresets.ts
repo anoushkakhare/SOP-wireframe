@@ -7,6 +7,7 @@ import { useFilterStore } from '../store/filterStore';
 import { useUiStore } from '../store/uiStore';
 import { CreatePresetDto, HierarchyNode, Preset, UpdatePresetDto } from '../types';
 import { computeTargetProductLevel, resolvePresetScope } from '../utils/presetUtils';
+import { DEFAULT_CURRENCY } from '@shared/measure';
 import { getDefaultRangeForGrain } from '../utils/dateRange';
 
 export function usePresets() {
@@ -64,7 +65,7 @@ export function usePresets() {
 
 export function useApplyPreset(hierarchyNodes: HierarchyNode[]) {
   const { setActivePresetId } = usePresetStore();
-  const { setScope, setApg, setProductLevel, setTimeGrain, setMeasure, setCustomerView, setSalesBasis, setPackView, timeGrain, productLevel } =
+  const { setScope, setApg, setProductLevel, setTimeGrain, setMeasure, setCurrency, setCustomerView, setSalesBasis, setPackView, timeGrain, productLevel } =
     useViewStore();
   const { replaceAppliedFilters, resetAll } = useFilterStore();
   const { setFilterDrawerOpen, addToast } = useUiStore();
@@ -86,6 +87,7 @@ export function useApplyPreset(hierarchyNodes: HierarchyNode[]) {
       if (preset.view) {
         setTimeGrain(preset.view.timeGrain);
         setMeasure(preset.view.measure);
+        setCurrency(preset.view.currency ?? DEFAULT_CURRENCY);
         setCustomerView(preset.view.customerView);
         setSalesBasis(preset.view.salesBasis ?? 'primary');
         setPackView(preset.view.packView ?? 'unexploded');

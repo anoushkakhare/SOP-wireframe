@@ -10,7 +10,7 @@ import { labels } from '../constants/labels';
 import { getSnapshotById } from '@shared/snapshots';
 
 export function useKpis() {
-  const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView, snapshotId: viewSnapshotId } = useViewStore();
+  const { productLevel, scope, apg, measure, currency, timeGrain, compare, salesBasis, packView, snapshotId: viewSnapshotId } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { activeScenario, isBaselineOnly, customMixIds, reviewContext } = useScenarioStore();
   const { draftEdits, savedEdits } = useTableStore();
@@ -34,6 +34,7 @@ export function useKpis() {
     apg: apgStr,
     uom: measure,
     measure,
+    currency,
     timeGrain,
     from: appliedFilters.startDate,
     to: appliedFilters.endDate,
@@ -66,15 +67,16 @@ export function useKpis() {
   for (const edit of Object.values(edits)) {
     if (editMatchesFilters(edit, scope, apg)) {
       const upc = edit.unitsPerCase || 12;
+      const kg = edit.kgPerUnit || 0.5;
       const price = edit.price || 100;
       if (edit.forecast) {
-        totalForecastDelta += toMeasureUnits(edit.forecast, measure, upc, price);
+        totalForecastDelta += toMeasureUnits(edit.forecast, measure, upc, price, kg, currency);
       }
       if (edit.opportunity) {
-        totalOpportunityDelta += toMeasureUnits(edit.opportunity, measure, upc, price);
+        totalOpportunityDelta += toMeasureUnits(edit.opportunity, measure, upc, price, kg, currency);
       }
       if (edit.risk) {
-        totalRiskDelta += toMeasureUnits(edit.risk, measure, upc, price);
+        totalRiskDelta += toMeasureUnits(edit.risk, measure, upc, price, kg, currency);
       }
     }
   }

@@ -18,6 +18,7 @@ export interface DraftCellEdit {
   sop?: string;
   forecastGroup?: string;
   unitsPerCase?: number;
+  kgPerUnit?: number;
   price?: number;
 }
 

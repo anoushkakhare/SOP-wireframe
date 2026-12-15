@@ -6,6 +6,7 @@ export interface LeadershipQueryParams {
   apg?: string;
   timeGrain?: string;
   measure?: string;
+  currency?: string;
   from?: string;
   to?: string;
   planningCycle?: string;
@@ -22,6 +23,7 @@ function buildQs(params: LeadershipQueryParams): string {
   if (params.apg) p.set('apg', params.apg);
   if (params.timeGrain) p.set('timeGrain', params.timeGrain);
   if (params.measure) p.set('measure', params.measure);
+  if (params.currency) p.set('currency', params.currency);
   if (params.from) p.set('from', params.from);
   if (params.to) p.set('to', params.to);
   if (params.planningCycle) p.set('planningCycle', params.planningCycle);

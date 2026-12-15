@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { RoleBadge } from '../header/RoleBadge';
 import { LabeledSelect } from '../header/LabeledSelect';
+import { MeasureSelect } from '../header/MeasureSelect';
 import { SalesViewSelect } from '../header/SalesViewSelect';
 import { HeaderActions } from '../header/HeaderActions';
 import { ReadinessChip } from '../header/ReadinessChip';
@@ -174,11 +175,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
         onChange={(v) => onCustomerViewChange?.(v as CustomerViewOption)}
       />
       {/* Measure */}
-      <LabeledSelect
-        label={selects.measure}
-        value={measure}
-        options={resolvedMeasures}
-        onChange={(v) => onMeasureChange?.(v as Uom)}
+      <MeasureSelect
         disabled={isEntryOpen}
         title={isEntryOpen ? entryLockTooltip : undefined}
       />
@@ -340,11 +337,8 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
                 options={customerViewOptions}
                 onChange={(v) => onCustomerViewChange?.(v as CustomerViewOption)}
               />
-              <LabeledSelect
-                label={selects.measure}
-                value={measure}
-                options={resolvedMeasures}
-                onChange={(v) => onMeasureChange?.(v as Uom)}
+              <MeasureSelect
+                compact
                 disabled={isEntryOpen}
                 title={isEntryOpen ? entryLockTooltip : undefined}
               />

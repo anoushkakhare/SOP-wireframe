@@ -4,9 +4,10 @@ export type ProductLevelNum = 1 | 2 | 3 | 4 | 5;
 // Legacy compat
 export type ProductLevel = 'brand' | 'product';
 export type CustomerLevel = 'customer' | 'customer_group';
-export type Uom = 'units' | 'volume' | 'revenue' | 'cases' | 'value';
+export type Uom = 'units' | 'volume' | 'revenue' | 'cases' | 'tons' | 'value';
 export type TimeGrain = 'year' | 'half' | 'half_year' | 'quarter' | 'month' | 'week';
-export type Measure = 'cases' | 'units' | 'value';
+export type Measure = 'cases' | 'units' | 'tons' | 'value';
+export type { CurrencyCode, VolumeUnit, MeasureGroup, MeasureKey } from '@shared/measure';
 
 export interface User {
   id: string;
@@ -294,6 +295,7 @@ export interface PresetView {
   productLevel: ProductLevelNum;
   timeGrain: TimeGrain;
   measure: Uom;
+  currency?: import('@shared/measure').CurrencyCode;
   customerView: 'apg';
   salesBasis?: SalesBasis;
   packView?: PackView;
@@ -362,6 +364,7 @@ export interface PlanningTableRow {
   customer: string;
   apg?: string;
   unitsPerCase?: number;
+  kgPerUnit?: number;
   price?: number;
   definitions: {
     opportunity: Record<string, number>;
@@ -423,6 +426,7 @@ export interface DraftEditOverlay {
   sop?: string;
   forecastGroup?: string;
   unitsPerCase?: number;
+  kgPerUnit?: number;
   price?: number;
 }
 
@@ -753,6 +757,7 @@ export interface ActivityPreviewRequest {
   uplift: ActivityUplift;
   overrides?: ActivityOverride[];
   measure?: Measure | string;
+  currency?: string;
   planningCycle?: string;
   editingActivityId?: string;
   autoBalance?: boolean | { nodeId?: string; apg?: string; period?: string };

@@ -6,6 +6,7 @@ export const kpiService = {
   async getKpis(params: DataParams & {
     uom?: string;
     measure?: string;
+    currency?: string;
     timeGrain?: string;
     from?: string;
     to?: string;
@@ -17,6 +18,7 @@ export const kpiService = {
     if (params.apg) p.set('apg', params.apg);
     if (params.uom) p.set('uom', params.uom);
     if (params.measure) p.set('measure', params.measure);
+    if (params.currency) p.set('currency', params.currency);
     if (params.timeGrain) p.set('timeGrain', params.timeGrain);
     if (params.from) p.set('from', params.from);
     if (params.to) p.set('to', params.to);

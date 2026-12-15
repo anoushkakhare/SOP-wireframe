@@ -3,6 +3,8 @@ import { ROW_DEFS } from '../constants/tableRows';
 
 export type TableScaleKey = 'millions' | 'thousands' | 'units';
 
+import { getCurrencySymbol } from '@shared/measure';
+
 export interface TableScale {
   key: TableScaleKey;
   divisor: number;
@@ -79,11 +81,11 @@ export function formatScaledNumber(
 
 export function formatExactNumber(
   value: number | null | undefined,
-  options: { isNeutral?: boolean; withSign?: boolean; measure?: string } = {}
+  options: { isNeutral?: boolean; withSign?: boolean; measure?: string; currency?: string } = {}
 ): string | undefined {
   if (value === null || value === undefined || isNaN(value)) return undefined;
-  const { isNeutral = false, withSign = !isNeutral, measure } = options;
-  const sym = measure === 'value' ? '₹' : '';
+  const { isNeutral = false, withSign = !isNeutral, measure, currency } = options;
+  const sym = measure === 'value' ? getCurrencySymbol(currency) : '';
   if (value === 0) return `${sym}0`;
   const sign = value > 0 ? (withSign && !isNeutral ? '+' : '') : '-';
   const formatted = Math.abs(value).toLocaleString(undefined, { maximumFractionDigits: 6 });

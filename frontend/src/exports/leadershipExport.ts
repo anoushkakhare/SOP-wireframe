@@ -26,6 +26,7 @@ export interface CycleReviewPackInput {
   cycle?: CycleState;
   kpis: KpiItem[];
   measure: Uom;
+  currency?: import('../types').CurrencyCode;
   adjustments: LeadershipAdjustment[];
   threads: CommentThread[];
   readiness?: DataReviewReadinessResponse;
@@ -93,10 +94,10 @@ function collectOverrides(
   }));
 }
 
-function formatKpiDisplay(kpi: KpiItem, measure: Uom): { valueText: string; subText: string } {
+function formatKpiDisplay(kpi: KpiItem, measure: Uom, currency?: string): { valueText: string; subText: string } {
   if (kpi.key === 'opportunity_risk') {
-    const opp = formatCompactNumber(kpi.opportunityValue ?? 0, { withSign: true, measure });
-    const risk = formatCompactNumber(kpi.riskValue ?? 0, { withSign: true, measure });
+    const opp = formatCompactNumber(kpi.opportunityValue ?? 0, { withSign: true, measure, currency });
+    const risk = formatCompactNumber(kpi.riskValue ?? 0, { withSign: true, measure, currency });
     return { valueText: `Opp ${opp} / Risk ${risk}`, subText: '' };
   }
   if (kpi.value === null || kpi.value === undefined) return { valueText: '—', subText: '' };
@@ -104,6 +105,7 @@ function formatKpiDisplay(kpi: KpiItem, measure: Uom): { valueText: string; subT
   const valueText = formatCompactNumber(kpi.value, {
     format: isPct ? 'percent' : 'number',
     measure: isPct ? undefined : measure,
+    currency: isPct ? undefined : currency,
     withSign: isPct,
   });
   const parts: string[] = [];
@@ -111,6 +113,7 @@ function formatKpiDisplay(kpi: KpiItem, measure: Uom): { valueText: string; subT
     const cmp = formatCompactNumber(kpi.compareValue, {
       format: isPct ? 'percent' : 'number',
       measure: isPct ? undefined : measure,
+      currency: isPct ? undefined : currency,
     });
     parts.push(`${kpi.compareTo || 'Prior'}: ${cmp}`);
   }
@@ -246,7 +249,7 @@ export async function exportAdjustmentsTableExcel(
   const ctxWs = makeSheet(XLSX, ['Field', 'Value'], ctxRows);
   XLSX.utils.book_append_sheet(wb, ctxWs, 'Context');
 
-  const fileName = buildExportFileName('Leadership_Adjustments', ctx.rawCycle, 'xlsx');
+  const fileName = buildExportFileName('Leadership_Adjustments', ctx.rawCycle, 'xlsx', new Date(), ctx.measureSlug);
   XLSX.writeFile(wb, fileName);
   return fileName;
 }
@@ -258,7 +261,7 @@ async function generatePackExcel(input: CycleReviewPackInput): Promise<string> {
   // 1. KPIs
   const kpiHeaders = ['KPI', 'Value', 'Compare To', 'Compare Value', '% Change'];
   const kpiRows = input.kpis.map((k) => {
-    const disp = formatKpiDisplay(k, input.measure);
+    const disp = formatKpiDisplay(k, input.measure, input.currency);
     return [
       k.label,
       k.key === 'opportunity_risk' ? disp.valueText : (k.value ?? null),
@@ -365,7 +368,7 @@ async function generatePackExcel(input: CycleReviewPackInput): Promise<string> {
   }
   XLSX.utils.book_append_sheet(wb, makeSheet(XLSX, ['Field', 'Value'], ctxRows), 'Context');
 
-  const fileName = buildExportFileName('CycleReviewPack', input.ctx.rawCycle, 'xlsx');
+  const fileName = buildExportFileName('CycleReviewPack', input.ctx.rawCycle, 'xlsx', new Date(), input.ctx.measureSlug);
   XLSX.writeFile(wb, fileName);
   return fileName;
 }
@@ -442,7 +445,7 @@ async function generatePackPdf(
     doc.setFontSize(9);
     doc.setTextColor(90, 96, 120);
     doc.text(kpi.label, x + 4, cy + 8);
-    const { valueText, subText } = formatKpiDisplay(kpi, input.measure);
+    const { valueText, subText } = formatKpiDisplay(kpi, input.measure, input.currency);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
     doc.setTextColor(15, 14, 154);
@@ -598,7 +601,7 @@ async function generatePackPdf(
     doc.text(`Page ${p} of ${totalPages}`, pageW - margin, pageH - 8, { align: 'right' });
   }
 
-  const fileName = buildExportFileName('CycleReviewPack', input.ctx.rawCycle, 'pdf');
+  const fileName = buildExportFileName('CycleReviewPack', input.ctx.rawCycle, 'pdf', new Date(), input.ctx.measureSlug);
   doc.save(fileName);
   return fileName;
 }
@@ -706,7 +709,7 @@ async function generatePackPptx(
       rectRadius: 0.08,
     });
     kpiSlide.addText(kpi.label, { x: x + 0.18, y: y + 0.15, w: 3.5, h: 0.3, fontSize: 10, color: '5A6078' });
-    const { valueText, subText } = formatKpiDisplay(kpi, input.measure);
+    const { valueText, subText } = formatKpiDisplay(kpi, input.measure, input.currency);
     kpiSlide.addText(valueText, { x: x + 0.18, y: y + 0.5, w: 3.5, h: 0.45, fontSize: 16, bold: true, color: '0F0E9A' });
     if (subText) {
       kpiSlide.addText(subText, { x: x + 0.18, y: y + 1.0, w: 3.5, h: 0.25, fontSize: 8.5, color: '5A6078' });
@@ -796,7 +799,7 @@ async function generatePackPptx(
     [2.3, 2.1, 1.8, 5.9]
   );
 
-  const fileName = buildExportFileName('CycleReviewPack', input.ctx.rawCycle, 'pptx');
+  const fileName = buildExportFileName('CycleReviewPack', input.ctx.rawCycle, 'pptx', new Date(), input.ctx.measureSlug);
   await pptx.writeFile({ fileName });
   return fileName;
 }

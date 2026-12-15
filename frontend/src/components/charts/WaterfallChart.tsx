@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { WaterfallStep } from '../../types';
 import { formatCompactNumber } from '../../utils/formatters';
+import { formatMeasureAxisUnit } from '../header/MeasureSelect';
 import { labels } from '../../constants/labels';
 import { ChartEmptyState } from './ChartEmptyState';
 import { useViewStore } from '../../store/viewStore';
@@ -97,8 +98,8 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
   isFullscreen = false,
 }) => {
   const { charts } = labels;
-  const { measure, compare } = useViewStore();
-  const measureLabel = measure === 'value' ? 'Value (₹)' : measure === 'cases' ? 'Cases' : 'Units';
+  const { measure, currency, compare } = useViewStore();
+  const measureLabel = formatMeasureAxisUnit(measure, currency);
   const plotContainerRef = useRef<HTMLDivElement>(null);
   const [plotSize, setPlotSize] = useState({ width: 0, height: 0 });
 
@@ -224,7 +225,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
                 tick={{ fontSize: 12, fill: COLORS.axis }}
                 tickLine={false}
                 axisLine={{ stroke: COLORS.grid }}
-                tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure })}
+                tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure, currency })}
                 name={measureLabel}
               />
               <Tooltip
@@ -232,8 +233,8 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
                   if (active && payload && payload.length) {
                     const item = payload[0].payload;
                     const formattedDelta = item.isTotal
-                      ? formatCompactNumber(item.height, { isNeutral: true, measure })
-                      : formatCompactNumber(item.rawDelta, { withSign: true, measure });
+                      ? formatCompactNumber(item.height, { isNeutral: true, measure, currency })
+                      : formatCompactNumber(item.rawDelta, { withSign: true, measure, currency });
                     const drivers = item.topDrivers || [];
 
                     return (
@@ -254,7 +255,7 @@ export const WaterfallChart: React.FC<WaterfallChartProps> = ({
                                   <span className="text-text-secondary truncate">{drv.name}</span>
                                   <span className={`font-semibold tabular-nums shrink-0 ${item.isTotal ? 'text-text-primary' : (isPos ? 'text-positive' : 'text-negative')
                                     }`}>
-                                    {item.isTotal ? '' : (isPos ? '+' : '')}{formatCompactNumber(drv.value, { withSign: !item.isTotal, measure })}
+                                    {item.isTotal ? '' : (isPos ? '+' : '')}{formatCompactNumber(drv.value, { withSign: !item.isTotal, measure, currency })}
                                   </span>
                                 </div>
                               );

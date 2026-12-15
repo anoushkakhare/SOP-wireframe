@@ -37,7 +37,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
   onClose,
 }) => {
   const { isDesegregated } = useTableStore();
-  const { compare, measure, setTableVisible } = useViewStore();
+  const { compare, measure, currency, setTableVisible } = useViewStore();
   const isComparing = compare.on && Boolean(compare.b);
   const tableScale = React.useMemo(
     () => computeTableScale(tableData?.rows || [], tableData?.period || [], isComparing),
@@ -58,7 +58,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
       {/* Control bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-primary-50 border-b border-border shrink-0">
         <div className="flex-1 mr-4">
-          <ModeHint mode="view" isDesegregated={isDesegregated} scale={tableScale} measure={measure} />
+          <ModeHint mode="view" isDesegregated={isDesegregated} scale={tableScale} measure={measure} currency={currency} />
         </div>
         <div className="shrink-0 flex items-center gap-3">
           <TableRowsMenu rowLabels={tableData?.rowLabels} />

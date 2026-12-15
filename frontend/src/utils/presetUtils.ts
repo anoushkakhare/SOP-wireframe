@@ -1,4 +1,5 @@
 import {
+  CurrencyCode,
   FilterState,
   HierarchyNode,
   PackView,
@@ -12,6 +13,7 @@ import {
 } from '../types';
 import { CustomerViewOption } from '../store/viewStore';
 import { allowedLevels } from './allowedLevels';
+import { DEFAULT_CURRENCY } from '@shared/measure';
 
 const GRAIN_LABELS: Record<string, string> = {
   year: 'Year',
@@ -35,6 +37,7 @@ export interface SerializePresetInput {
   productLevel: ProductLevelNum;
   timeGrain: TimeGrain;
   measure: Uom;
+  currency?: CurrencyCode;
   customerView: CustomerViewOption;
   salesBasis?: SalesBasis;
   packView?: PackView;
@@ -65,6 +68,7 @@ export function serializePresetData(input: SerializePresetInput): {
       productLevel: input.productLevel,
       timeGrain: input.timeGrain,
       measure: input.measure,
+      ...(input.measure === 'value' || input.currency ? { currency: input.currency ?? DEFAULT_CURRENCY } : {}),
       customerView: input.customerView,
       salesBasis: input.salesBasis ?? 'primary',
       packView: input.packView ?? 'unexploded',
@@ -145,6 +149,7 @@ export interface CurrentFilterAndViewState {
   productLevel: ProductLevelNum;
   timeGrain: TimeGrain;
   measure: Uom;
+  currency?: CurrencyCode;
   customerView: CustomerViewOption;
   salesBasis?: SalesBasis;
   packView?: PackView;
@@ -190,6 +195,8 @@ export function isPresetModified(
       preset.view.productLevel !== current.productLevel ||
       preset.view.timeGrain !== current.timeGrain ||
       preset.view.measure !== current.measure ||
+      ((preset.view.measure === 'value' || current.measure === 'value') &&
+        (preset.view.currency ?? DEFAULT_CURRENCY) !== (current.currency ?? DEFAULT_CURRENCY)) ||
       preset.view.customerView !== current.customerView ||
       (current.salesBasis !== undefined &&
         (preset.view.salesBasis ?? 'primary') !== current.salesBasis) ||

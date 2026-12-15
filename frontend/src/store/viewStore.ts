@@ -4,7 +4,8 @@
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { ProductLevelNum, Uom, TimeGrain, HierarchyNode, ActivityMode, ActivityDraft, ActivityScope, ActivityFuLine, SalesBasis, PackView } from '../types';
+import { ProductLevelNum, Uom, TimeGrain, HierarchyNode, ActivityMode, ActivityDraft, ActivityScope, ActivityFuLine, SalesBasis, PackView, CurrencyCode } from '../types';
+import { DEFAULT_CURRENCY } from '@shared/measure';
 import { APG_OPTIONS } from '../constants/hierarchy';
 import { PreSnapshotTimeFilter, parseSnapshotParam } from '../utils/snapshotUtils';
 
@@ -25,6 +26,7 @@ interface ViewState {
   scope: string[];          // selected node ids (empty = all)
   customerView: CustomerViewOption;
   measure: Uom;
+  currency: CurrencyCode;
   timeGrain: TimeGrain;
   salesBasis: SalesBasis;
   packView: PackView;
@@ -43,6 +45,7 @@ interface ViewState {
   setScope: (ids: string[]) => void;
   setCustomerView: (v: CustomerViewOption) => void;
   setMeasure: (m: Uom) => void;
+  setCurrency: (c: CurrencyCode) => void;
   setTimeGrain: (grain: TimeGrain) => void;
   setSalesBasis: (basis: SalesBasis) => void;
   setPackView: (view: PackView) => void;
@@ -65,10 +68,11 @@ interface ViewState {
   resetAll: () => void;
 }
 
-const DEFAULT: Pick<ViewState, 'productLevel' | 'customerView' | 'measure' | 'timeGrain' | 'salesBasis' | 'packView'> = {
+const DEFAULT: Pick<ViewState, 'productLevel' | 'customerView' | 'measure' | 'currency' | 'timeGrain' | 'salesBasis' | 'packView'> = {
   productLevel: 3,
   customerView: 'apg',
   measure: 'units',
+  currency: DEFAULT_CURRENCY,
   timeGrain: 'month',
   salesBasis: 'primary',
   packView: 'unexploded',
@@ -81,6 +85,7 @@ export const useViewStore = create<ViewState>()(
       scope: [],
       customerView: DEFAULT.customerView,
       measure: DEFAULT.measure,
+      currency: DEFAULT.currency,
       timeGrain: DEFAULT.timeGrain,
       salesBasis: DEFAULT.salesBasis,
       packView: DEFAULT.packView,
@@ -99,6 +104,7 @@ export const useViewStore = create<ViewState>()(
       setScope: (ids) => set({ scope: ids }),
       setCustomerView: (v) => set({ customerView: v }),
       setMeasure: (m) => set({ measure: m }),
+      setCurrency: (c) => set({ currency: c }),
       setTimeGrain: (grain) => set({ timeGrain: grain }),
       setSalesBasis: (basis) => set({ salesBasis: basis }),
       setPackView: (view) => set({ packView: view }),
@@ -147,6 +153,7 @@ export const useViewStore = create<ViewState>()(
           productLevel: DEFAULT.productLevel,
           customerView: DEFAULT.customerView,
           measure: DEFAULT.measure,
+          currency: DEFAULT.currency,
           timeGrain: DEFAULT.timeGrain,
           salesBasis: DEFAULT.salesBasis,
           packView: DEFAULT.packView,
@@ -182,6 +189,7 @@ export const useViewStore = create<ViewState>()(
           scope: [],
           customerView: DEFAULT.customerView,
           measure: DEFAULT.measure,
+          currency: DEFAULT.currency,
           timeGrain: DEFAULT.timeGrain,
           salesBasis: DEFAULT.salesBasis,
           packView: DEFAULT.packView,
@@ -206,6 +214,7 @@ export const useViewStore = create<ViewState>()(
         scope: state.scope,
         customerView: state.customerView,
         measure: state.measure,
+        currency: state.currency,
         timeGrain: state.timeGrain,
         salesBasis: state.salesBasis,
         packView: state.packView,

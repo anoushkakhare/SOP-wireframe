@@ -1,9 +1,22 @@
 import { DraftCellEdit } from '../store/tableStore';
+import { convertFromBaseUnits, DEFAULT_CURRENCY } from '@shared/measure';
 
-export function toMeasureUnits(deltaBase: number, measure: string, upc = 12, price = 100): number {
-  if (measure === 'cases') return Math.round(deltaBase / (upc || 12));
-  if (measure === 'value') return Math.round(deltaBase * (price || 100));
-  return Math.round(deltaBase);
+export function toMeasureUnits(
+  deltaBase: number,
+  measure: string,
+  upc = 12,
+  price = 100,
+  kgPerUnit = 0.5,
+  currency: string = DEFAULT_CURRENCY
+): number {
+  return Math.round(
+    convertFromBaseUnits(deltaBase, measure, {
+      unitsPerCase: upc,
+      kgPerUnit,
+      price,
+      currency,
+    })
+  );
 }
 
 export function editMatchesFilters(

@@ -43,7 +43,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
   });
   const [isExporting, setIsExporting] = useState(false);
 
-  const { measure } = useViewStore();
+  const { measure, currency } = useViewStore();
   const { addToast } = useUiStore();
   const ctx = useExportContext(compareACycle);
 
@@ -95,6 +95,7 @@ export const ExportReportModal: React.FC<ExportReportModalProps> = ({
         context: ctx,
         kpis,
         measure,
+        currency,
         charts,
       });
       addToast(l.toasts.reportSuccess(fileName), 'success');

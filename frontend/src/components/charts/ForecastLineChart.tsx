@@ -28,6 +28,7 @@ import {
 } from '../../utils/xAxisLabels';
 import { CompactLegendRow, CompactLegendItem, CompactLegendTier } from './CompactLegendRow';
 import { getSnapshotById } from '@shared/snapshots';
+import { formatMeasureAxisUnit } from '../header/MeasureSelect';
 import { formatYmShort } from '../../utils/snapshotUtils';
 
 // ── Design-system colour constants (backed by CSS theme tokens in index.css)
@@ -555,9 +556,9 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
   visibility,
 }) => {
   const { charts } = labels;
-  const { productLevel, scope, apg, measure, timeGrain, compare, snapshotId } = useViewStore();
+  const { productLevel, scope, apg, measure, currency, timeGrain, compare, snapshotId } = useViewStore();
   const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
-  const measureLabel = measure === 'value' ? 'Value (₹)' : measure === 'cases' ? 'Cases' : 'Units';
+  const measureLabel = formatMeasureAxisUnit(measure, currency);
 
   const [zoomRange, setZoomRange] = useState<[number, number]>([0, 100]);
   const plotContainerRef = useRef<HTMLDivElement>(null);
@@ -863,7 +864,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                   tick={{ fontSize: 12, fill: COLORS.axis }}
                   tickLine={false}
                   axisLine={{ stroke: COLORS.grid }}
-                  tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure })}
+                  tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure, currency })}
                   domain={isZoomed ? [yMin, yMax] : ['auto', 'auto']}
                   allowDataOverflow={true}
                   name={labels.charts.axisForecast(measureLabel)}
@@ -898,7 +899,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                                 {nameA}:
                               </span>
                               <span className="font-bold tabular-nums">
-                                {formatCompactNumber(valA, { isNeutral: true, measure })}
+                                {formatCompactNumber(valA, { isNeutral: true, measure, currency })}
                               </span>
                             </div>
                             <div className="flex justify-between gap-4">
@@ -910,7 +911,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                                 {nameB}:
                               </span>
                               <span className="font-bold tabular-nums">
-                                {valB !== null && valB !== undefined ? formatCompactNumber(valB, { isNeutral: true, measure }) : '–'}
+                                {valB !== null && valB !== undefined ? formatCompactNumber(valB, { isNeutral: true, measure, currency }) : '–'}
                               </span>
                             </div>
                             {delta !== null && delta !== undefined && (
@@ -918,7 +919,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                                 }`}>
                                 <span>Delta (B - A):</span>
                                 <span className="tabular-nums">
-                                  {isDeltaPos ? '+' : ''}{formatCompactNumber(delta, { measure })} {pct ? `(${isDeltaPos ? '+' : ''}${pct}%)` : ''}
+                                  {isDeltaPos ? '+' : ''}{formatCompactNumber(delta, { measure, currency })} {pct ? `(${isDeltaPos ? '+' : ''}${pct}%)` : ''}
                                 </span>
                               </div>
                             )}
@@ -995,15 +996,15 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                                     </span>
                                     <span className="font-semibold tabular-nums">
                                       {val !== null && val !== undefined
-                                        ? formatCompactNumber(val, { isNeutral: true, measure })
+                                        ? formatCompactNumber(val, { isNeutral: true, measure, currency })
                                         : '–'}
                                     </span>
                                   </div>
                                   {showOppRisk && (
                                     <div className="pl-3.5 text-[11px] text-text-secondary tabular-nums">
                                       {charts.tooltip.oppRisk(
-                                        formatCompactNumber(rowOpp, { isNeutral: true, measure }),
-                                        formatCompactNumber(Math.abs(rowRisk), { isNeutral: true, measure })
+                                        formatCompactNumber(rowOpp, { isNeutral: true, measure, currency }),
+                                        formatCompactNumber(Math.abs(rowRisk), { isNeutral: true, measure, currency })
                                       )}
                                     </div>
                                   )}
@@ -1043,13 +1044,13 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                                 <div className="flex justify-between gap-4">
                                   <span style={{ color: COLORS.positive }}>{charts.tooltip.bestCase}:</span>
                                   <span className="font-semibold tabular-nums">
-                                    {formatCompactNumber(item.bestCase, { isNeutral: true, measure })}
+                                    {formatCompactNumber(item.bestCase, { isNeutral: true, measure, currency })}
                                   </span>
                                 </div>
                                 <div className="flex justify-between gap-4">
                                   <span style={{ color: COLORS.negative }}>{charts.tooltip.worstCase}:</span>
                                   <span className="font-semibold tabular-nums">
-                                    {formatCompactNumber(item.worstCase, { isNeutral: true, measure })}
+                                    {formatCompactNumber(item.worstCase, { isNeutral: true, measure, currency })}
                                   </span>
                                 </div>
                               </div>
@@ -1075,15 +1076,15 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                           )}
                           <div className="flex justify-between gap-4">
                             <span style={{ color: COLORS.positive }}>{charts.tooltip.bestCase}:</span>
-                            <span className="font-semibold tabular-nums">{formatCompactNumber(item.bestCase, { isNeutral: true, measure })}</span>
+                            <span className="font-semibold tabular-nums">{formatCompactNumber(item.bestCase, { isNeutral: true, measure, currency })}</span>
                           </div>
                           <div className="flex justify-between gap-4">
                             <span className="font-semibold text-text-primary">{charts.tooltip.forecast}:</span>
-                            <span className="font-bold tabular-nums">{formatCompactNumber(item.forecast, { isNeutral: true, measure })}</span>
+                            <span className="font-bold tabular-nums">{formatCompactNumber(item.forecast, { isNeutral: true, measure, currency })}</span>
                           </div>
                           <div className="flex justify-between gap-4">
                             <span style={{ color: COLORS.negative }}>{charts.tooltip.worstCase}:</span>
-                            <span className="font-semibold tabular-nums">{formatCompactNumber(item.worstCase, { isNeutral: true, measure })}</span>
+                            <span className="font-semibold tabular-nums">{formatCompactNumber(item.worstCase, { isNeutral: true, measure, currency })}</span>
                           </div>
                         </div>
                       );

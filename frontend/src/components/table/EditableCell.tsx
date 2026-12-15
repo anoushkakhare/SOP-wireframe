@@ -13,6 +13,7 @@ interface EditableCellProps {
   className?: string;
   isNegative?: boolean;
   measure?: string;
+  currency?: string;
   scale?: TableScale;
 }
 
@@ -33,6 +34,7 @@ export const EditableCell: React.FC<EditableCellProps> = ({
   className = '',
   isNegative = false,
   measure,
+  currency,
   scale,
 }) => {
   const [localVal, setLocalVal] = useState(value.toString());
@@ -58,12 +60,12 @@ export const EditableCell: React.FC<EditableCellProps> = ({
     isNeutral: !isNegative,
     withSign: isNegative || rowType === 'opportunity',
   };
-  const exactTitle = formatExactNumber(value, { ...signOpts, measure });
+  const exactTitle = formatExactNumber(value, { ...signOpts, measure, currency });
 
   if (!isEditable || !isFocused) {
     const formatted = scale
       ? formatScaledNumber(value, scale, signOpts)
-      : formatCompactNumber(value, { ...signOpts, measure });
+      : formatCompactNumber(value, { ...signOpts, measure, currency });
 
     if (!isEditable) {
       return (

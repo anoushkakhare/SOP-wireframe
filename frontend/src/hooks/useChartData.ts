@@ -91,6 +91,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     scope,
     apg,
     measure,
+    currency,
     timeGrain,
     compare,
     salesBasis,
@@ -140,6 +141,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     apg: apgStr,
     timeGrain,
     measure,
+    currency,
     from,
     to,
     planningCycle: effectivePlanningCycle,
@@ -159,6 +161,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     apgStr,
     timeGrain,
     measure,
+    currency,
     from,
     to,
     effectivePlanningCycle,
@@ -197,6 +200,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     highlightApgStr,
     timeGrain,
     measure,
+    currency,
     from,
     to,
     effectivePlanningCycle,
@@ -217,7 +221,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
   });
 
   const stackedBarBaselineQuery = useQuery({
-    queryKey: ['stacked-bar-baseline', productLevel, highlightScopeStr, timeGrain, measure, from, to, effectivePlanningCycle, snapshotId, appliedFilters.activity, salesBasis, packView],
+    queryKey: ['stacked-bar-baseline', productLevel, highlightScopeStr, timeGrain, measure, currency, from, to, effectivePlanningCycle, snapshotId, appliedFilters.activity, salesBasis, packView],
     queryFn: () =>
       chartService.getStackedBar({
         ...highlightParams,
@@ -241,7 +245,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
   });
 
   const treemapBaselineQuery = useQuery({
-    queryKey: ['treemap-baseline', productLevel, highlightScopeStr, timeGrain, measure, from, to, effectivePlanningCycle, snapshotId, appliedFilters.activity, salesBasis, packView],
+    queryKey: ['treemap-baseline', productLevel, highlightScopeStr, timeGrain, measure, currency, from, to, effectivePlanningCycle, snapshotId, appliedFilters.activity, salesBasis, packView],
     queryFn: () =>
       chartService.getTreemap({
         ...highlightParams,
@@ -310,7 +314,9 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
         edit.forecast,
         measure,
         edit.unitsPerCase,
-        edit.price
+        edit.price,
+        edit.kgPerUnit,
+        currency
       );
     }
   }
@@ -327,15 +333,16 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
           for (const edit of activeEditsList) {
             if (periodMatchesGrain(edit.period, p.time)) {
               const upc = edit.unitsPerCase || 12;
+              const kg = edit.kgPerUnit || 0.5;
               const price = edit.price || 100;
               if (edit.forecast) {
-                periodFcst += toMeasureUnits(edit.forecast, measure, upc, price);
+                periodFcst += toMeasureUnits(edit.forecast, measure, upc, price, kg, currency);
               }
               if (edit.opportunity) {
-                periodOpp += toMeasureUnits(edit.opportunity, measure, upc, price);
+                periodOpp += toMeasureUnits(edit.opportunity, measure, upc, price, kg, currency);
               }
               if (edit.risk) {
-                periodRisk += toMeasureUnits(edit.risk, measure, upc, price);
+                periodRisk += toMeasureUnits(edit.risk, measure, upc, price, kg, currency);
               }
             }
           }
@@ -519,7 +526,9 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
                       edit.forecast,
                       measure,
                       edit.unitsPerCase,
-                      edit.price
+                      edit.price,
+                      edit.kgPerUnit,
+                      currency
                     );
                   }
                 }
@@ -555,7 +564,9 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
                     edit.forecast,
                     measure,
                     edit.unitsPerCase,
-                    edit.price
+                    edit.price,
+                    edit.kgPerUnit,
+                    currency
                   );
                 }
               }

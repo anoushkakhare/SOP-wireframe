@@ -27,6 +27,7 @@ import { useKpis } from '../../hooks/useKpis';
 import { useCycle } from '../../hooks/useCycle';
 import { useComments } from '../../hooks/useComments';
 import { useDataReviewReadiness } from '../../hooks/useDataReview';
+import { getFxRate } from '@shared/measure';
 import { useViewStore } from '../../store/viewStore';
 import { useUiStore } from '../../store/uiStore';
 import { useExportContext } from '../../exports/useExportContext';
@@ -82,7 +83,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
   const { cycle } = useCycle();
   const { threads } = useComments();
   const { data: readiness } = useDataReviewReadiness();
-  const { measure } = useViewStore();
+  const { measure, currency } = useViewStore();
   const { addToast, setCommentsDrawerOpen } = useUiStore();
   const ctx = useExportContext();
 
@@ -229,6 +230,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
         cycle,
         kpis,
         measure,
+        currency,
         adjustments: sortedAdjustments,
         threads,
         readiness,
@@ -484,7 +486,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
                           </div>
                           <div className="text-[11px] font-medium opacity-85">
                             {adj.deltaValue > 0 ? '+' : ''}
-                            {formatCompactNumber(adj.deltaValue, { measure: 'value', withSign: false })}
+                            {formatCompactNumber(adj.deltaValue * getFxRate(currency), { measure: 'value', currency, withSign: false })}
                           </div>
                         </td>
                         <td className="py-2.5 px-2 whitespace-nowrap">
@@ -563,7 +565,7 @@ export const AdjustmentsCard: React.FC<AdjustmentsCardProps> = ({
                                 </div>
                                 <div className="text-[11px] opacity-85">
                                   {item.deltaValue > 0 ? '+' : ''}
-                                  {formatCompactNumber(item.deltaValue, { measure: 'value', withSign: false })}
+                                  {formatCompactNumber(item.deltaValue * getFxRate(currency), { measure: 'value', currency, withSign: false })}
                                 </div>
                               </td>
                               <td className="py-2 px-2 whitespace-nowrap text-[11px] text-text-secondary">

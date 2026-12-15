@@ -31,13 +31,14 @@ export interface ExportReportInput {
   context: ExportContextBlock;
   kpis: KpiItem[];
   measure: Uom;
+  currency?: import('../types').CurrencyCode;
   charts: ReportChartEntry[];
 }
 
-function formatKpiDisplay(kpi: KpiItem, measure: Uom): { valueText: string; subText: string } {
+function formatKpiDisplay(kpi: KpiItem, measure: Uom, currency?: string): { valueText: string; subText: string } {
   if (kpi.key === 'opportunity_risk') {
-    const opp = formatCompactNumber(kpi.opportunityValue ?? 0, { withSign: true, measure });
-    const risk = formatCompactNumber(kpi.riskValue ?? 0, { withSign: true, measure });
+    const opp = formatCompactNumber(kpi.opportunityValue ?? 0, { withSign: true, measure, currency });
+    const risk = formatCompactNumber(kpi.riskValue ?? 0, { withSign: true, measure, currency });
     return { valueText: `Opp ${opp} / Risk ${risk}`, subText: '' };
   }
   if (kpi.value === null || kpi.value === undefined) {
@@ -47,6 +48,7 @@ function formatKpiDisplay(kpi: KpiItem, measure: Uom): { valueText: string; subT
   const valueText = formatCompactNumber(kpi.value, {
     format: isPct ? 'percent' : 'number',
     measure: isPct ? undefined : measure,
+    currency: isPct ? undefined : currency,
     withSign: isPct,
   });
   const parts: string[] = [];
@@ -54,6 +56,7 @@ function formatKpiDisplay(kpi: KpiItem, measure: Uom): { valueText: string; subT
     const cmp = formatCompactNumber(kpi.compareValue, {
       format: isPct ? 'percent' : 'number',
       measure: isPct ? undefined : measure,
+      currency: isPct ? undefined : currency,
     });
     parts.push(`${kpi.compareTo || 'Prior'}: ${cmp}`);
   }
@@ -160,7 +163,7 @@ async function generatePdfReport(
       doc.setTextColor(90, 96, 120);
       doc.text(kpi.label, x + 4, cy + 8);
 
-      const { valueText, subText } = formatKpiDisplay(kpi, input.measure);
+      const { valueText, subText } = formatKpiDisplay(kpi, input.measure, input.currency);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(13);
       doc.setTextColor(15, 14, 154);
@@ -199,7 +202,7 @@ async function generatePdfReport(
     drawFooter(currentPage);
   }
 
-  const fileName = buildExportFileName('SummaryReport', input.context.rawCycle, 'pdf');
+  const fileName = buildExportFileName('SummaryReport', input.context.rawCycle, 'pdf', new Date(), input.context.measureSlug);
   doc.save(fileName);
   return fileName;
 }
@@ -322,7 +325,7 @@ async function generatePptxReport(
         { text: 'Comparison / Delta', options: { bold: true, fill: { color: '0F0E9A' }, color: 'FFFFFF' } },
       ],
       ...input.kpis.map((kpi) => {
-        const { valueText, subText } = formatKpiDisplay(kpi, input.measure);
+        const { valueText, subText } = formatKpiDisplay(kpi, input.measure, input.currency);
         return [
           { text: kpi.label, options: { bold: true, color: '1A1C2E' } },
           { text: valueText, options: { bold: true, color: '0F0E9A' } },
@@ -384,7 +387,7 @@ async function generatePptxReport(
     addFooter(slide, slideNum);
   }
 
-  const fileName = buildExportFileName('SummaryReport', input.context.rawCycle, 'pptx');
+  const fileName = buildExportFileName('SummaryReport', input.context.rawCycle, 'pptx', new Date(), input.context.measureSlug);
   await pptx.writeFile({ fileName });
   return fileName;
 }

@@ -45,7 +45,28 @@ export const labels = {
       measureOptions: {
         cases: 'Cases',
         units: 'Units',
+        tons: 'Tons',
         value: 'Value',
+      },
+      measurePopover: {
+        title: 'Measure',
+        close: 'Close measure selector',
+        groupOptions: {
+          volume: 'Volume',
+          value: 'Value',
+        },
+        volumeOptions: {
+          cases: 'Cases',
+          units: 'Units',
+          tons: 'Tons',
+        },
+        currencyOptions: {
+          INR: { code: 'INR', symbol: '₹', label: '₹ INR' },
+          USD: { code: 'USD', symbol: '$', label: '$ USD' },
+          EUR: { code: 'EUR', symbol: '€', label: '€ EUR' },
+        },
+        demoRatesNote: 'Demo rates',
+        formatPill: (group: string, leaf: string) => `${group} · ${leaf}`,
       },
       salesViewPopover: {
         title: 'Sales view',
@@ -157,7 +178,7 @@ export const labels = {
     forecastBridge: 'Forecast bridge',
     productMix: 'Product mix',
 
-    axisForecast: (measure: string = 'units') => `Forecast (${measure})`,
+    axisForecast: (measureLabel: string = 'Units') => `Forecast (${measureLabel})`,
 
     fullscreenExpand: 'Expand',
     fullscreenExit: 'Exit fullscreen',
@@ -377,17 +398,27 @@ export const labels = {
       measureLabel: {
         cases: 'Cases',
         units: 'Units',
-        value: 'Value (INR)',
+        tons: 'Tons',
+        value: '₹',
+        INR: '₹',
+        USD: '$',
+        EUR: '€',
       } as Record<string, string>,
       scaleLabel: {
         millions: 'in millions (M)',
         thousands: 'in thousands (K)',
         units: 'in units',
       },
-      format: (measure: string, scale: 'millions' | 'thousands' | 'units') => {
-        const m = labels.table.scaleChip.measureLabel[measure] || labels.table.scaleChip.measureLabel.units;
-        const s = labels.table.scaleChip.scaleLabel[scale];
-        return `${m} ${s}`;
+      shortScale: {
+        millions: '(M)',
+        thousands: '(K)',
+        units: '',
+      },
+      format: (measure: string, scale: 'millions' | 'thousands' | 'units', currency: string = 'INR') => {
+        const key = measure === 'value' ? currency : measure;
+        const m = labels.table.scaleChip.measureLabel[key] || labels.table.scaleChip.measureLabel.units;
+        const suffix = labels.table.scaleChip.shortScale[scale];
+        return suffix ? `${m} ${suffix}` : m;
       },
     },
     floatingButtons: {

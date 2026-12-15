@@ -11,7 +11,7 @@ import { formatSnapshotHorizon } from '../utils/snapshotUtils';
 
 export function useExportContext(compareACycle?: string): ExportContextBlock {
   const { user } = useAuthStore();
-  const { productLevel, scope, apg, measure, timeGrain, salesBasis, packView, compare, snapshotId } = useViewStore();
+  const { productLevel, scope, apg, measure, currency, timeGrain, salesBasis, packView, compare, snapshotId } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { activeScenario, isBaselineOnly, customMixIds } = useScenarioStore();
   const { cycle } = useCycle();
@@ -39,6 +39,7 @@ export function useExportContext(compareACycle?: string): ExportContextBlock {
     scope,
     apg,
     measure,
+    currency,
     timeGrain,
     salesBasis,
     packView,

@@ -1,4 +1,5 @@
-import { PlanningTableRow, ProductLevelNum, TableResponse, Uom } from '../types';
+import { CurrencyCode, PlanningTableRow, ProductLevelNum, TableResponse, Uom } from '../types';
+import { convertFromBaseUnits, DEFAULT_CURRENCY } from '@shared/measure';
 import { DraftCellEdit, makeDraftKey, TableMode } from '../store/tableStore';
 import { CompareState } from '../store/viewStore';
 import { LEVELS } from '../constants/hierarchy';
@@ -10,6 +11,7 @@ export interface TableExportInput {
   tableData: TableResponse;
   productLevel: ProductLevelNum;
   measure: Uom;
+  currency?: CurrencyCode;
   mode: TableMode;
   hiddenRows: string[];
   draftEdits: Record<string, DraftCellEdit>;
@@ -51,10 +53,22 @@ function getApgValue(row: PlanningTableRow): string {
   return row.apg || row.customerGroup || 'All';
 }
 
-function toMeasure(baseUnits: number, measure: Uom, upc: number, prc: number): number {
-  if (measure === 'cases') return Math.round(baseUnits / upc);
-  if (measure === 'value') return Math.round(baseUnits * prc);
-  return Math.round(baseUnits);
+function toMeasure(
+  baseUnits: number,
+  measure: Uom,
+  upc: number,
+  prc: number,
+  kg: number = 0.5,
+  currency: CurrencyCode = DEFAULT_CURRENCY
+): number {
+  return Math.round(
+    convertFromBaseUnits(baseUnits, measure, {
+      unitsPerCase: upc,
+      kgPerUnit: kg,
+      price: prc,
+      currency,
+    })
+  );
 }
 
 export function getVisibleRowDefs(
@@ -82,11 +96,13 @@ function computeCellForNormalOrDelta(
   m: string,
   isPast: boolean,
   measure: Uom,
+  currency: CurrencyCode,
   mode: TableMode,
   cellDelta: DraftCellEdit | undefined,
   fcstDeltaMeasure: number
 ): TableExportCell {
   const upc = row.unitsPerCase || 12;
+  const kg = row.kgPerUnit || 0.5;
   const prc = row.price || 100;
   const numFmt = '#,##0';
   const signedFmt = '+#,##0;-#,##0;0';
@@ -103,8 +119,8 @@ function computeCellForNormalOrDelta(
     const deltaField = def.id === 'selected' ? 'forecast' : def.id;
     const deltaBase = cellDelta?.[deltaField];
     const hasEdit = deltaBase !== undefined && deltaBase !== 0;
-    const currentVal = deltaBase !== undefined ? baseVal + toMeasure(deltaBase, measure, upc, prc) : baseVal;
-    const diffVal = hasEdit ? toMeasure(deltaBase, measure, upc, prc) : (row.diffs?.[defKey]?.[m] ?? 0);
+    const currentVal = deltaBase !== undefined ? baseVal + toMeasure(deltaBase, measure, upc, prc, kg, currency) : baseVal;
+    const diffVal = hasEdit ? toMeasure(deltaBase, measure, upc, prc, kg, currency) : (row.diffs?.[defKey]?.[m] ?? 0);
 
     if (mode === 'delta') {
       return { v: diffVal, t: 'n', z: signedFmt };
@@ -165,7 +181,7 @@ function computeCellForNormalOrDelta(
 }
 
 export function buildTableExportSheetModel(input: TableExportInput): TableExportSheetModel {
-  const { tableData, productLevel, measure, mode, hiddenRows, draftEdits, compare } = input;
+  const { tableData, productLevel, measure, currency = DEFAULT_CURRENCY, mode, hiddenRows, draftEdits, compare } = input;
   const rows = tableData.rows || [];
   const period = tableData.period || [];
   const currentMonthIndex = tableData.currentMonthIndex ?? 0;
@@ -242,15 +258,16 @@ export function buildTableExportSheetModel(input: TableExportInput): TableExport
               { v: delta, t: 'n', z: '+#,##0;-#,##0;0' }
             );
           } else {
-            const cellA = computeCellForNormalOrDelta(row, def, m, isPast, measure, 'view', undefined, 0);
+            const cellA = computeCellForNormalOrDelta(row, def, m, isPast, measure, currency, 'view', undefined, 0);
             line.push(cellA, { v: null }, { v: null });
           }
         } else {
           const cellDelta = draftEdits[makeDraftKey(fu, apg, m)];
+          const kg = row.kgPerUnit || 0.5;
           const fcstDeltaMeasure =
-            cellDelta?.forecast !== undefined ? toMeasure(cellDelta.forecast, measure, upc, prc) : 0;
+            cellDelta?.forecast !== undefined ? toMeasure(cellDelta.forecast, measure, upc, prc, kg, currency) : 0;
           line.push(
-            computeCellForNormalOrDelta(row, def, m, isPast, measure, mode, cellDelta, fcstDeltaMeasure)
+            computeCellForNormalOrDelta(row, def, m, isPast, measure, currency, mode, cellDelta, fcstDeltaMeasure)
           );
         }
       }
@@ -337,7 +354,7 @@ export async function exportTableToExcel(input: TableExportInput): Promise<strin
     XLSX.utils.book_append_sheet(wb, ctxWs, labels.exports.context.sheetName);
   }
 
-  const fileName = buildExportFileName('Table', input.context.rawCycle, 'xlsx');
+  const fileName = buildExportFileName('Table', input.context.rawCycle, 'xlsx', new Date(), input.context.measureSlug);
   XLSX.writeFile(wb, fileName);
   return fileName;
 }

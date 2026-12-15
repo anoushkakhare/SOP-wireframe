@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import { StackedBarItem, ProductLevel } from '../../types';
 import { formatCompactNumber } from '../../utils/formatters';
+import { formatMeasureAxisUnit } from '../header/MeasureSelect';
 import { labels } from '../../constants/labels';
 import {
   APG_COLORS,
@@ -120,8 +121,8 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
   isFullscreen = false,
 }) => {
   const { charts } = labels;
-  const { productLevel, scope, apg, measure, timeGrain, compare, highlightChanges } = useViewStore();
-  const measureLabel = measure === 'value' ? 'Value (₹)' : measure === 'cases' ? 'Cases' : 'Units';
+  const { productLevel, scope, apg, measure, currency, timeGrain, compare, highlightChanges } = useViewStore();
+  const measureLabel = formatMeasureAxisUnit(measure, currency);
 
   const [zoomRange, setZoomRange] = useState<[number, number]>([0, 100]);
   const [hoveredLabel, setHoveredLabel] = useState<AxisLabelHover | null>(null);
@@ -336,7 +337,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                   tick={{ fontSize: 12, fill: AXIS_COLOR }}
                   tickLine={false}
                   axisLine={{ stroke: GRID_COLOR }}
-                  tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure })}
+                  tickFormatter={(val) => formatCompactNumber(val, { isNeutral: true, measure, currency })}
                   name={measureLabel}
                   domain={isZoomed ? [yMin, yMax] : [0, 'auto']}
                   allowDataOverflow={true}
@@ -364,7 +365,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
 
                             <div className={`text-xs font-bold ${isDeltaPos ? 'text-positive' : 'text-negative'} flex items-center justify-between`}>
                               <span>Delta (B - A):</span>
-                              <span>{isDeltaPos ? '+' : ''}{formatCompactNumber(delta, { measure })} {pct ? `(${isDeltaPos ? '+' : ''}${pct}%)` : ''}</span>
+                              <span>{isDeltaPos ? '+' : ''}{formatCompactNumber(delta, { measure, currency })} {pct ? `(${isDeltaPos ? '+' : ''}${pct}%)` : ''}</span>
                             </div>
 
                             {/* Series A (Indigo) with APG split */}
@@ -377,7 +378,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                                   />
                                   {nameA} (A):
                                 </span>
-                                <span>{formatCompactNumber(totA, { isNeutral: true, measure })}</span>
+                                <span>{formatCompactNumber(totA, { isNeutral: true, measure, currency })}</span>
                               </div>
                               <div className="space-y-0.5 text-[11px] text-text-secondary">
                                 {APG_DISPLAY_ORDER.map((cg) => {
@@ -391,7 +392,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                                         />
                                         <span>{cg}:</span>
                                       </span>
-                                      <span className="tabular-nums font-medium text-text-primary">{formatCompactNumber(val, { isNeutral: true, measure })}</span>
+                                      <span className="tabular-nums font-medium text-text-primary">{formatCompactNumber(val, { isNeutral: true, measure, currency })}</span>
                                     </div>
                                   );
                                 })}
@@ -408,7 +409,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                                   />
                                   {nameB} (B):
                                 </span>
-                                <span>{formatCompactNumber(totB, { isNeutral: true, measure })}</span>
+                                <span>{formatCompactNumber(totB, { isNeutral: true, measure, currency })}</span>
                               </div>
                               <div className="space-y-0.5 text-[11px] text-text-secondary">
                                 {APG_DISPLAY_ORDER.map((cg) => {
@@ -422,7 +423,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                                         />
                                         <span>{cg}:</span>
                                       </span>
-                                      <span className="tabular-nums font-medium text-text-primary">{formatCompactNumber(val, { isNeutral: true, measure })}</span>
+                                      <span className="tabular-nums font-medium text-text-primary">{formatCompactNumber(val, { isNeutral: true, measure, currency })}</span>
                                     </div>
                                   );
                                 })}
@@ -459,13 +460,13 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                                   />
                                   <span>{p.name}:</span>
                                 </span>
-                                <span className="font-semibold tabular-nums">{formatCompactNumber(p.value, { isNeutral: true, measure })}</span>
+                                <span className="font-semibold tabular-nums">{formatCompactNumber(p.value, { isNeutral: true, measure, currency })}</span>
                               </div>
                             );
                           })}
                           <div className="pt-1 border-t border-border flex justify-between gap-4 font-bold text-text-primary">
                             <span>{charts.tooltip.total}:</span>
-                            <span className="tabular-nums">{formatCompactNumber(total, { isNeutral: true, measure })}</span>
+                            <span className="tabular-nums">{formatCompactNumber(total, { isNeutral: true, measure, currency })}</span>
                           </div>
                           {showChange && (
                             <div className={`flex justify-between gap-4 font-semibold ${isChangePos ? 'text-positive' : 'text-negative'}`}>
@@ -517,7 +518,7 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = ({
                           }
                           if (value === undefined || value === null) return null;
                           const isPos = value >= 0;
-                          const formatted = `${isPos ? '+' : ''}${formatCompactNumber(value, { measure })}`;
+                          const formatted = `${isPos ? '+' : ''}${formatCompactNumber(value, { measure, currency })}`;
                           const cx = x + width / 2;
                           const cy = y - 5;
                           const textW = measureLabelWidth(formatted, '700 10px Inter, system-ui, sans-serif');
