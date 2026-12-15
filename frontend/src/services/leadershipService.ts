@@ -9,6 +9,7 @@ export interface LeadershipQueryParams {
   from?: string;
   to?: string;
   planningCycle?: string;
+  snapshotId?: string;
   activity?: string;
   plannerId?: string;
   salesBasis?: SalesBasis;
@@ -24,6 +25,7 @@ function buildQs(params: LeadershipQueryParams): string {
   if (params.from) p.set('from', params.from);
   if (params.to) p.set('to', params.to);
   if (params.planningCycle) p.set('planningCycle', params.planningCycle);
+  if (params.snapshotId) p.set('snapshotId', params.snapshotId);
   if (params.activity) p.set('activity', params.activity);
   if (params.plannerId) p.set('plannerId', params.plannerId);
   if (params.salesBasis) p.set('salesBasis', params.salesBasis);

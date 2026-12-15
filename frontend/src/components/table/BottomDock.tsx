@@ -16,6 +16,8 @@ import { useActivities } from '../../hooks/useActivities';
 import { useActivityPreview } from '../../hooks/useActivityPreview';
 import { ActivityWarningsDialog } from '../activities/ActivityWarningsDialog';
 import { computeTableScale } from '../../utils/tableScale';
+import { useFilterStore } from '../../store/filterStore';
+import { getSnapshotById } from '@shared/snapshots';
 
 interface BottomDockProps {
   tableData?: TableResponse;
@@ -78,7 +80,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   const { timeGrain, compare, productLevel, measure, activityMode, activityDraft, updateActivityDraft, resetActivity, tableVisible, setTableVisible } = useViewStore();
   const { cycle } = useCycle();
-  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
+  const { appliedFilters } = useFilterStore();
+  const activeSnapshot = getSnapshotById(appliedFilters.planningCycle);
+  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked' || Boolean(activeSnapshot?.frozen);
   const canEdit = !isReviewMode && !isCycleFrozen && !compare.on && (timeGrain === 'month' || timeGrain === 'week');
   const { disabledReasons } = labels.table;
   const disabledReason = isReviewMode

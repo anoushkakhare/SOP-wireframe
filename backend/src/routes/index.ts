@@ -15,6 +15,8 @@ import cycleRoutes from './cycleRoutes';
 import demoRoutes from './demoRoutes';
 import leadershipRoutes from './leadershipRoutes';
 import commentRoutes from './commentRoutes';
+import { cycleController } from '../controllers/cycleController';
+import { authenticateJwt } from '../middleware/auth';
 
 const router = Router();
 
@@ -34,6 +36,7 @@ router.use('/cycle', cycleRoutes);
 router.use('/demo', demoRoutes);
 router.use('/leadership', leadershipRoutes);
 router.use('/comments', commentRoutes);
+router.get('/snapshots', authenticateJwt, (req, res) => cycleController.listSnapshots(req, res));
 
 // Convenience health route at /api/health (also served from app-level)
 router.get('/health', (_req: Request, res: Response) => {

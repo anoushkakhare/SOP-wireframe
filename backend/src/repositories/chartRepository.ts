@@ -1,4 +1,5 @@
 import { aggregate, getPeriodsForGrain, normalizeGrain } from '../utils/aggregate';
+import { getSnapshotById } from '../shared/snapshots';
 import { DATA_RANGE } from '../config';
 import masterData from '../data/masterData.json';
 import {
@@ -39,24 +40,29 @@ export class ChartRepository {
     const { activePeriods, currentPeriodIndex } = getPeriodsForGrain(
       params.timeGrain as string,
       params.from,
-      params.to
+      params.to,
+      params.snapshotId
     );
 
-    const cycleA = params.planningCycle || 'Current cycle';
+    const cycleA = params.snapshotId || params.planningCycle || 'Current cycle';
     const compareTo = params.compareTo;
 
     if (compareTo) {
       const isBActuals = compareTo.toLowerCase().includes('actual');
+      const snapA = getSnapshotById(cycleA)?.id;
+      const snapB = getSnapshotById(compareTo)?.id;
       const groupsA = aggregate({
         ...params,
         level: 5,
         planningCycle: cycleA,
+        snapshotId: snapA,
         pureForecast: true,
       });
       const groupsB = aggregate({
         ...params,
         level: 5,
         planningCycle: compareTo,
+        snapshotId: snapB,
         pureForecast: true,
       });
 
@@ -119,6 +125,7 @@ export class ChartRepository {
       from: params.from,
       to: params.to,
       planningCycle: params.planningCycle,
+      snapshotId: params.snapshotId,
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
@@ -153,15 +160,18 @@ export class ChartRepository {
     const hasChild = level < 5;
     const levelStr: ProductLevel = level <= 3 ? 'brand' : 'product';
 
-    const cycleA = params.planningCycle || 'Current cycle';
+    const cycleA = params.snapshotId || params.planningCycle || 'Current cycle';
     const compareTo = params.compareTo;
 
     if (compareTo) {
       const isActuals = compareTo.toLowerCase().includes('actual');
+      const snapA = getSnapshotById(cycleA)?.id;
+      const snapB = getSnapshotById(compareTo)?.id;
       const groupsA = aggregate({
         ...params,
         level,
         planningCycle: cycleA,
+        snapshotId: snapA,
         pureForecast: true,
         pastPeriodsOnly: isActuals,
       });
@@ -169,6 +179,7 @@ export class ChartRepository {
         ...params,
         level,
         planningCycle: compareTo,
+        snapshotId: snapB,
         pureForecast: true,
         pastPeriodsOnly: isActuals,
       });
@@ -213,6 +224,7 @@ export class ChartRepository {
       from: params.from,
       to: params.to,
       planningCycle: params.planningCycle,
+      snapshotId: params.snapshotId,
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
@@ -236,15 +248,18 @@ export class ChartRepository {
   }
 
   async getWaterfall(params: DataQueryParams = {}): Promise<WaterfallResponse> {
-    const cycleA = params.planningCycle || 'Current cycle';
+    const cycleA = params.snapshotId || params.planningCycle || 'Current cycle';
     const compareTo = params.compareTo;
 
     if (compareTo) {
       const isActuals = compareTo.toLowerCase().includes('actual');
+      const snapA = getSnapshotById(cycleA)?.id;
+      const snapB = getSnapshotById(compareTo)?.id;
       const groupsA = aggregate({
         ...params,
         level: 5,
         planningCycle: cycleA,
+        snapshotId: snapA,
         pureForecast: true,
         pastPeriodsOnly: isActuals,
       });
@@ -252,6 +267,7 @@ export class ChartRepository {
         ...params,
         level: 5,
         planningCycle: compareTo,
+        snapshotId: snapB,
         pureForecast: true,
         pastPeriodsOnly: isActuals,
       });
@@ -336,6 +352,7 @@ export class ChartRepository {
       from: params.from,
       to: params.to,
       planningCycle: params.planningCycle,
+      snapshotId: params.snapshotId,
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
@@ -400,7 +417,7 @@ export class ChartRepository {
   async getTreemap(params: DataQueryParams = {}): Promise<TreemapResponse> {
     const level = resolveProductLevel(params);
     const levelStr: ProductLevel = level <= 3 ? 'brand' : 'product';
-    const cycleA = params.planningCycle || 'Current cycle';
+    const cycleA = params.snapshotId || params.planningCycle || 'Current cycle';
     const compareTo = params.compareTo;
 
     const nodeById = new Map(masterData.nodes.map((n) => [n.id, n]));
@@ -416,11 +433,14 @@ export class ChartRepository {
 
     if (compareTo) {
       const isActuals = compareTo.toLowerCase().includes('actual');
+      const snapA = getSnapshotById(cycleA)?.id;
+      const snapB = getSnapshotById(compareTo)?.id;
       if (level === 1) {
         const groupsA = aggregate({
           ...params,
           level: 1,
           planningCycle: cycleA,
+          snapshotId: snapA,
           pureForecast: true,
           pastPeriodsOnly: isActuals,
         });
@@ -428,6 +448,7 @@ export class ChartRepository {
           ...params,
           level: 1,
           planningCycle: compareTo,
+          snapshotId: snapB,
           pureForecast: true,
           pastPeriodsOnly: isActuals,
         });
@@ -462,6 +483,7 @@ export class ChartRepository {
         ...params,
         level: parentLevel,
         planningCycle: cycleA,
+        snapshotId: snapA,
         pureForecast: true,
         pastPeriodsOnly: isActuals,
       });
@@ -469,6 +491,7 @@ export class ChartRepository {
         ...params,
         level: parentLevel,
         planningCycle: compareTo,
+        snapshotId: snapB,
         pureForecast: true,
         pastPeriodsOnly: isActuals,
       });
@@ -476,6 +499,7 @@ export class ChartRepository {
         ...params,
         level,
         planningCycle: cycleA,
+        snapshotId: snapA,
         pureForecast: true,
         pastPeriodsOnly: isActuals,
       });
@@ -483,6 +507,7 @@ export class ChartRepository {
         ...params,
         level,
         planningCycle: compareTo,
+        snapshotId: snapB,
         pureForecast: true,
         pastPeriodsOnly: isActuals,
       });
@@ -555,6 +580,7 @@ export class ChartRepository {
       from: params.from,
       to: params.to,
       planningCycle: params.planningCycle,
+      snapshotId: params.snapshotId,
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
@@ -586,6 +612,7 @@ export class ChartRepository {
       from: params.from,
       to: params.to,
       planningCycle: params.planningCycle,
+      snapshotId: params.snapshotId,
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
@@ -638,7 +665,8 @@ export class ChartRepository {
     activePeriods: Array<{ label: string; start: string }>,
     grain: string,
     baseAggParams: Omit<Parameters<typeof aggregate>[0], 'planningCycle'>,
-    planningCycle?: string
+    planningCycle?: string,
+    snapshotId?: string
   ): {
     overlayMode: boolean;
     anchorYear?: number;
@@ -666,6 +694,7 @@ export class ChartRepository {
       from: nyLabels[0],
       to: nyLabels[nyLabels.length - 1],
       planningCycle,
+      snapshotId,
     });
     return { overlayMode: true, anchorYear, nyInfo: { groups: nyGroups, labels: nyLabels } };
   }
@@ -742,7 +771,8 @@ export class ChartRepository {
     const { activePeriods, currentPeriodIndex } = getPeriodsForGrain(
       params.timeGrain as string,
       params.from,
-      params.to
+      params.to,
+      params.snapshotId
     );
     const baseAggParams = {
       scope: params.scope,
@@ -759,12 +789,12 @@ export class ChartRepository {
       itemIds: params.itemIds,
       excludeCommitted: params.excludeCommitted,
     };
-    const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
+    const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle, snapshotId: params.snapshotId });
     const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
     const mrfGroups = aggregate({ ...baseAggParams, planningCycle: 'MRF' });
     const x = activePeriods.map(p => p.label);
     const dynamicLabels = resolveDynamicLabels(activePeriods, normGrain);
-    const overlay = this.resolveOverlayContext(activePeriods, normGrain, baseAggParams, params.planningCycle);
+    const overlay = this.resolveOverlayContext(activePeriods, normGrain, baseAggParams, params.planningCycle, params.snapshotId);
     const sumPeriods = (
       sourceGroups: ReturnType<typeof aggregate>,
       labelsList: string[],
@@ -808,7 +838,8 @@ export class ChartRepository {
     const { activePeriods, currentPeriodIndex } = getPeriodsForGrain(
       params.timeGrain as string,
       params.from,
-      params.to
+      params.to,
+      params.snapshotId
     );
     const baseAggParams = {
       scope: params.scope,
@@ -825,12 +856,12 @@ export class ChartRepository {
       itemIds: params.itemIds,
       excludeCommitted: params.excludeCommitted,
     };
-    const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle });
+    const groups = aggregate({ ...baseAggParams, planningCycle: params.planningCycle, snapshotId: params.snapshotId });
     const priorCycleGroups = aggregate({ ...baseAggParams, planningCycle: 'Prior cycle snapshot' });
     const mrfGroups = aggregate({ ...baseAggParams, planningCycle: 'MRF' });
     const x = activePeriods.map(p => p.label);
     const dynamicLabels = resolveDynamicLabels(activePeriods, normGrain);
-    const overlay = this.resolveOverlayContext(activePeriods, normGrain, baseAggParams, params.planningCycle);
+    const overlay = this.resolveOverlayContext(activePeriods, normGrain, baseAggParams, params.planningCycle, params.snapshotId);
 
     const barExtractors: Record<BuildupBarId, (pLabel: string) => number> = {
       selected: p => groups.reduce((s, g) => s + (g.periodSelectedForecast[p] || 0), 0),

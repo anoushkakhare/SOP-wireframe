@@ -322,7 +322,7 @@ export class AdjustmentRepository {
     };
 
     const mrfGroups = aggregate({ ...baseParams, level: 1, planningCycle: 'MRF' });
-    const currentGroups = aggregate({ ...baseParams, level: 1, planningCycle: 'Current cycle' });
+    const currentGroups = aggregate({ ...baseParams, level: 1, planningCycle: 'Current cycle', snapshotId: filters.snapshotId });
 
     const mrfTotal = Math.round(mrfGroups.reduce((s, g) => s + g.totalForecast, 0));
     const currentTotal = Math.round(currentGroups.reduce((s, g) => s + g.totalForecast, 0));

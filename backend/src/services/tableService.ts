@@ -11,6 +11,7 @@ export class TableService {
     from?: string;
     to?: string;
     planningCycle?: string;
+    snapshotId?: string;
     compareTo?: string;
     activity?: string;
     scenarioId?: string;
@@ -23,7 +24,7 @@ export class TableService {
     return tableRepository.getTable(params);
   }
 
-  async desegregate(scope?: string, params: { timeGrain?: string; measure?: string; from?: string; to?: string; planningCycle?: string; activity?: string } = {}): Promise<TableResponse> {
+  async desegregate(scope?: string, params: { timeGrain?: string; measure?: string; from?: string; to?: string; planningCycle?: string; snapshotId?: string; activity?: string } = {}): Promise<TableResponse> {
     return tableRepository.desegregate(scope, params);
   }
 }

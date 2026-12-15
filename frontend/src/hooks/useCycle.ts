@@ -1,8 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cycleService } from '../services/cycleService';
 import { CycleActionName } from '../types';
+import { getSnapshots } from '@shared/snapshots';
 
 export const CYCLE_QUERY_KEY = ['cycle-state'] as const;
+export const SNAPSHOTS_QUERY_KEY = ['cycle-snapshots'] as const;
+
+export function useSnapshots() {
+  return useQuery({
+    queryKey: SNAPSHOTS_QUERY_KEY,
+    queryFn: () => cycleService.getSnapshots(),
+    initialData: getSnapshots,
+    staleTime: 1000 * 60 * 5,
+  });
+}
 
 export function useCycle() {
   const queryClient = useQueryClient();

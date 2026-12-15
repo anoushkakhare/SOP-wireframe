@@ -1,4 +1,5 @@
 import { aggregate, getPeriodsForGrain, normalizeGrain } from '../utils/aggregate';
+import { getSnapshotById } from '../shared/snapshots';
 import masterData from '../data/masterData.json';
 import { KpiItem, Uom } from '../types';
 
@@ -16,18 +17,21 @@ export class KpiRepository {
     itemIds?: string[];
     excludeCommitted?: boolean;
     planningCycle?: string;
+    snapshotId?: string;
     compareTo?: string;
     activity?: string;
     pastPeriodsOnly?: boolean;
     userId?: string;
   }): Promise<KpiItem[]> {
     if (params.compareTo) {
-      const cycleA = params.planningCycle || 'Current cycle';
+      const cycleA = params.snapshotId || params.planningCycle || 'Current cycle';
       const cycleB = params.compareTo;
       const isActuals = cycleB.toLowerCase().includes('actual');
+      const snapA = getSnapshotById(cycleA)?.id;
+      const snapB = getSnapshotById(cycleB)?.id;
       const [kpisA, kpisB] = await Promise.all([
-        this.getKpis({ ...params, compareTo: undefined, planningCycle: cycleA, pastPeriodsOnly: isActuals }),
-        this.getKpis({ ...params, compareTo: undefined, planningCycle: cycleB, pastPeriodsOnly: isActuals }),
+        this.getKpis({ ...params, compareTo: undefined, planningCycle: cycleA, snapshotId: snapA, pastPeriodsOnly: isActuals }),
+        this.getKpis({ ...params, compareTo: undefined, planningCycle: cycleB, snapshotId: snapB, pastPeriodsOnly: isActuals }),
       ]);
 
       const bMap = new Map(kpisB.map(b => [b.key, b]));
@@ -69,6 +73,7 @@ export class KpiRepository {
       from: params.from,
       to: params.to,
       planningCycle: params.planningCycle,
+      snapshotId: params.snapshotId,
       activity: params.activity,
       pastPeriodsOnly: params.pastPeriodsOnly,
       userId: params.userId,
@@ -96,12 +101,13 @@ export class KpiRepository {
       from: params.from,
       to: params.to,
       planningCycle: 'MRF',
+      snapshotId: params.snapshotId,
       activity: params.activity,
     });
     const baseline = Math.round(mrfGroups.reduce((s, g) => s + g.totalForecast, 0));
 
     // Actuals: actual periods in range ("–" if none)
-    const { activePeriods, allPeriods } = getPeriodsForGrain(params.timeGrain, params.from, params.to);
+    const { activePeriods, allPeriods } = getPeriodsForGrain(params.timeGrain, params.from, params.to, params.snapshotId);
     const actualPeriods = activePeriods.filter(p => p.isActual);
     let totalActuals: number | null = null;
     if (actualPeriods.length > 0) {
@@ -149,6 +155,7 @@ export class KpiRepository {
           from: prevP.label,
           to: prevP.label,
           planningCycle: params.planningCycle,
+          snapshotId: params.snapshotId,
           activity: params.activity,
         });
         const currVal = groups.reduce((s, g) => s + (g.periodForecast[currP.label] || 0), 0);

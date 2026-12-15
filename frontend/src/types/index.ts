@@ -436,6 +436,7 @@ export interface DataQueryParams {
   from?: string;
   to?: string;
   planningCycle?: string;
+  snapshotId?: string;
   compareTo?: string;
   activity?: string;
   scenarioId?: string;

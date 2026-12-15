@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { cycleRepository } from '../repositories/cycleRepository';
+import { getSnapshots } from '../shared/snapshots';
 
 function sendCycleError(res: Response, err: any, fallback: string): void {
   const status = err.statusCode || 400;
@@ -14,6 +15,10 @@ function sendCycleError(res: Response, err: any, fallback: string): void {
 export class CycleController {
   getState(_req: AuthenticatedRequest, res: Response): void {
     res.json(cycleRepository.getState());
+  }
+
+  listSnapshots(_req: AuthenticatedRequest, res: Response): void {
+    res.json(getSnapshots());
   }
 
   freeze(req: AuthenticatedRequest, res: Response): void {

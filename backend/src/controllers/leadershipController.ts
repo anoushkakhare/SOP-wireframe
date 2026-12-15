@@ -11,6 +11,7 @@ function extractFilters(req: AuthenticatedRequest): AdjustmentFilterParams {
     from: req.query.from as string | undefined,
     to: req.query.to as string | undefined,
     planningCycle: req.query.planningCycle as string | undefined,
+    snapshotId: req.query.snapshotId as string | undefined,
     activity: req.query.activity as string | undefined,
     plannerId: req.query.plannerId as string | undefined,
     // TODO: apply salesBasis & packView when backend data supports it

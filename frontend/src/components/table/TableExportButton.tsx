@@ -11,6 +11,7 @@ import { tableService } from '../../services/tableService';
 import { labels } from '../../constants/labels';
 import { useExportContext } from '../../exports/useExportContext';
 import { exportTableToExcel } from '../../exports/tableExcel';
+import { getSnapshotById } from '@shared/snapshots';
 
 interface TableExportButtonProps {
   tableData?: TableResponse;
@@ -50,6 +51,7 @@ export const TableExportButton: React.FC<TableExportButtonProps> = ({ tableData 
           from: appliedFilters.startDate,
           to: appliedFilters.endDate,
           planningCycle: appliedFilters.planningCycle,
+          snapshotId: getSnapshotById(appliedFilters.planningCycle)?.id,
           compareTo,
           activity: appliedFilters.activity,
           scenarioId,

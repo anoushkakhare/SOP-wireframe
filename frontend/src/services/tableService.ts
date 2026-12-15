@@ -13,6 +13,7 @@ export const tableService = {
     if (params.from) p.set('from', params.from);
     if (params.to) p.set('to', params.to);
     if (params.planningCycle) p.set('planningCycle', params.planningCycle);
+    if (params.snapshotId) p.set('snapshotId', params.snapshotId);
     if (params.compareTo) p.set('compareTo', params.compareTo);
     if (params.activity) p.set('activity', params.activity);
     if (params.scenarioId) p.set('scenarioId', params.scenarioId);

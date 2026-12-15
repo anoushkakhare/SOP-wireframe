@@ -7,6 +7,7 @@ import { useTableStore } from '../store/tableStore';
 import { KpiItem } from '../types';
 import { toMeasureUnits, editMatchesFilters } from '../utils/editsOverlay';
 import { labels } from '../constants/labels';
+import { getSnapshotById } from '@shared/snapshots';
 
 export function useKpis() {
   const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView } = useViewStore();
@@ -23,6 +24,7 @@ export function useKpis() {
   const scopeStr = scope.join(',') || undefined;
   const apgStr = apg.join(',') || undefined;
   const compareTo = compare.on && compare.b ? compare.b : undefined;
+  const snapshotId = getSnapshotById(appliedFilters.planningCycle)?.id;
 
   const queryParams = {
     productLevel,
@@ -37,6 +39,7 @@ export function useKpis() {
     itemIds,
     excludeCommitted,
     planningCycle: appliedFilters.planningCycle,
+    snapshotId,
     compareTo,
     activity: appliedFilters.activity,
     salesBasis,

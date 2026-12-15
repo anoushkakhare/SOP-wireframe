@@ -19,6 +19,7 @@ import { getDefaultRangeForGrain } from '../../utils/dateRange';
 import { APG_OPTIONS } from '../../constants/hierarchy';
 import { labels } from '../../constants/labels';
 import { Bookmark, ChevronDown } from 'lucide-react';
+import { useSnapshots } from '../../hooks/useCycle';
 
 interface FilterDrawerProps {
   isOpen: boolean;
@@ -65,6 +66,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     resetDraft,
     discardDraft,
   } = useFilterStore();
+  const { data: snapshots = [] } = useSnapshots();
 
   // Draft state for scope/apg/cycle/activity (committed on Apply only)
   const [draftScope, setDraftScope] = useState<string[]>([]);
@@ -316,6 +318,13 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                 <option value="Current cycle">Current cycle</option>
                 <option value="MRF">MRF</option>
                 <option value="Prior cycle snapshot">Prior cycle snapshot</option>
+                <optgroup label="Monthly snapshots">
+                  {snapshots.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}{s.frozen ? '' : ' (Live)'}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>

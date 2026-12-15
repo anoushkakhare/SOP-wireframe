@@ -15,6 +15,7 @@ export class KpiService {
     itemIds?: string[];
     excludeCommitted?: boolean;
     planningCycle?: string;
+    snapshotId?: string;
     compareTo?: string;
     activity?: string;
     userId?: string;

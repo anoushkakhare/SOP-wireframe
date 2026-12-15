@@ -1,5 +1,5 @@
 import { aggregate, getPeriodsForGrain, normalizeGrain } from '../utils/aggregate';
-import masterData from '../data/masterData.json';
+import { getSnapshotById } from '../shared/snapshots';
 import { TableResponse, PlanningTableRow, DraftEditOverlay } from '../types';
 import { TABLE_LINE_ROWS_CONFIG, TableLineKey, resolveDynamicLabels } from '../constants/buildupConfig';
 
@@ -17,6 +17,7 @@ export class TableRepository {
     from?: string;
     to?: string;
     planningCycle?: string;
+    snapshotId?: string;
     compareTo?: string;
     activity?: string;
     scenarioId?: string;
@@ -27,11 +28,13 @@ export class TableRepository {
     filters?: any;
   }): Promise<TableResponse> {
     if (params.compareTo) {
-      const cycleA = params.planningCycle || 'Current cycle';
+      const cycleA = params.snapshotId || params.planningCycle || 'Current cycle';
       const cycleB = params.compareTo;
+      const snapA = getSnapshotById(cycleA)?.id;
+      const snapB = getSnapshotById(cycleB)?.id;
       const [tableA, tableB] = await Promise.all([
-        this.getTable({ ...params, compareTo: undefined, planningCycle: cycleA }),
-        this.getTable({ ...params, compareTo: undefined, planningCycle: cycleB }),
+        this.getTable({ ...params, compareTo: undefined, planningCycle: cycleA, snapshotId: snapA }),
+        this.getTable({ ...params, compareTo: undefined, planningCycle: cycleB, snapshotId: snapB }),
       ]);
 
       const bMap = new Map(tableB.rows.map(r => [r.id, r]));
@@ -54,7 +57,8 @@ export class TableRepository {
     const { activePeriods, currentPeriodIndex } = getPeriodsForGrain(
       params.timeGrain,
       params.from,
-      params.to
+      params.to,
+      params.snapshotId
     );
 
     const groups = aggregate({
@@ -66,6 +70,7 @@ export class TableRepository {
       from: params.from,
       to: params.to,
       planningCycle: params.planningCycle,
+      snapshotId: params.snapshotId,
       activity: params.activity,
       userId: params.userId,
       scenarioId: params.scenarioId,
@@ -98,17 +103,18 @@ export class TableRepository {
         (lines as any)[def.id] = {};
       }
 
+      const hasSnapshot = Boolean(getSnapshotById(params.snapshotId || params.planningCycle));
       activePeriods.forEach((p, pIdx) => {
         if (pIdx < currentPeriodIndex) {
           pastActuals[p.label] = g.periodActuals[p.label] || 0;
-        } else {
+        } else if (!hasSnapshot || g.periodSelectedForecast[p.label] !== undefined) {
           actualFcst[p.label] = g.periodSelectedForecast[p.label] || 0;
           opportunity[p.label] = g.periodOpportunity[p.label] || 0;
           risk[p.label] = g.periodRisk[p.label] || 0;
         }
         for (const def of TABLE_LINE_ROWS_CONFIG) {
           const val = groupLineSource[def.id][p.label];
-          (lines as any)[def.id][p.label] = val !== undefined ? val : (def.kind === 'growth' || def.id === 'actualsPY1' || def.id === 'actualsPY2' ? null : 0);
+          (lines as any)[def.id][p.label] = val !== undefined ? val : (hasSnapshot || def.kind === 'growth' || def.id === 'actualsPY1' || def.id === 'actualsPY2' ? null : 0);
         }
       });
 
@@ -158,7 +164,7 @@ export class TableRepository {
     };
   }
 
-  async desegregate(scope?: string, params: { timeGrain?: string; measure?: string; from?: string; to?: string; planningCycle?: string; activity?: string } = {}): Promise<TableResponse> {
+  async desegregate(scope?: string, params: { timeGrain?: string; measure?: string; from?: string; to?: string; planningCycle?: string; snapshotId?: string; activity?: string } = {}): Promise<TableResponse> {
     return this.getTable({ productLevel: 5, scope, ...params });
   }
 }

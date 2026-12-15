@@ -24,6 +24,7 @@ export const kpiService = {
     if (params.itemIds !== undefined) p.set('itemIds', params.itemIds);
     if (params.excludeCommitted) p.set('excludeCommitted', 'true');
     if (params.planningCycle) p.set('planningCycle', params.planningCycle);
+    if (params.snapshotId) p.set('snapshotId', params.snapshotId);
     if (params.compareTo) p.set('compareTo', params.compareTo);
     if (params.activity) p.set('activity', params.activity);
     if (params.salesBasis) p.set('salesBasis', params.salesBasis);

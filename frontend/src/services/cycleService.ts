@@ -1,10 +1,22 @@
 import { request } from './apiClient';
 import { CycleActionName, CycleState, DataReviewReadinessResponse } from '../types';
 import { getCompletedStepsCount, getStepStatuses } from '@shared/readiness';
+import { getSnapshots, SnapshotSummary } from '@shared/snapshots';
 
 export const cycleService = {
   getState(): Promise<CycleState> {
     return request<CycleState>('/cycle');
+  },
+
+  async getSnapshots(): Promise<SnapshotSummary[]> {
+    try {
+      return await request<SnapshotSummary[]>('/cycle/snapshots');
+    } catch (err) {
+      if (import.meta.env.VITE_DEMO_MODE !== 'false') {
+        return getSnapshots();
+      }
+      throw err;
+    }
   },
 
   freeze(note?: string): Promise<CycleState> {

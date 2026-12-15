@@ -4,6 +4,7 @@ import { useViewStore } from '../../store/viewStore';
 import { useFilterStore } from '../../store/filterStore';
 import { labels } from '../../constants/labels';
 import { Tooltip } from '../common/Tooltip';
+import { useSnapshots } from '../../hooks/useCycle';
 
 export const ComparePopover: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -11,13 +12,16 @@ export const ComparePopover: React.FC = () => {
   const { compare, setCompare, activityMode } = useViewStore();
   const isActivityActive = activityMode !== 'none';
   const { appliedFilters } = useFilterStore();
+  const { data: snapshots = [] } = useSnapshots();
 
   const l = labels.header.compare;
   const cycleA = appliedFilters.planningCycle || l.defaultCycle;
   const otherCycles = l.cycles.filter((c) => c !== cycleA);
+  const otherSnapshots = snapshots.filter((s) => s.id !== cycleA);
 
   const options = [
     ...otherCycles.map((c) => ({ label: c, value: c })),
+    ...otherSnapshots.map((s) => ({ label: `${s.label} (${s.horizon})`, value: s.id })),
     { label: l.actualsOption, value: 'Actuals' },
   ];
 
@@ -128,7 +132,7 @@ export const ComparePopover: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5 max-h-72 overflow-y-auto">
             {options.map((opt) => {
               const isSelected = compare.on && compare.b === opt.value;
               return (

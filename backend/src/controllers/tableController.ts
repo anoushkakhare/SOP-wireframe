@@ -13,6 +13,7 @@ export class TableController {
       const from = req.query.from as string | undefined;
       const to = req.query.to as string | undefined;
       const planningCycle = req.query.planningCycle as string | undefined;
+      const snapshotId = req.query.snapshotId as string | undefined;
       const compareTo = req.query.compareTo as string | undefined;
       const activity = req.query.activity as string | undefined;
       const scenarioId = req.query.scenarioId as string | undefined;
@@ -34,7 +35,7 @@ export class TableController {
       } else if (req.body?.edits) {
         edits = req.body.edits;
       }
-      const data = await tableService.getTable({ productLevel, scope, apg, timeGrain, measure, from, to, planningCycle, compareTo, activity, scenarioId, itemIds: itemIds !== undefined ? itemIds : undefined, excludeCommitted, userId: req.user?.id, edits, filters: req.query });
+      const data = await tableService.getTable({ productLevel, scope, apg, timeGrain, measure, from, to, planningCycle, snapshotId, compareTo, activity, scenarioId, itemIds: itemIds !== undefined ? itemIds : undefined, excludeCommitted, userId: req.user?.id, edits, filters: req.query });
       res.json(data);
     } catch (err: any) {
       res.status(500).json({ error: err.message || 'Error fetching table data' });
@@ -50,6 +51,7 @@ export class TableController {
         from: req.query.from as string,
         to: req.query.to as string,
         planningCycle: req.query.planningCycle as string,
+        snapshotId: req.query.snapshotId as string,
         activity: req.query.activity as string,
       });
       res.json(data);

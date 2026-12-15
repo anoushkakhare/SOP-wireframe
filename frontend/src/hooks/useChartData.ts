@@ -6,6 +6,7 @@ import { useFilterStore } from '../store/filterStore';
 import { useTableStore } from '../store/tableStore';
 import { useScenarioStore } from '../store/scenarioStore';
 import { useActivities } from './useActivities';
+import { getSnapshotById } from '@shared/snapshots';
 import { APG_DISPLAY_ORDER, APG_NORM_MAP } from '../constants/hierarchy';
 import { ActivityFuLine, ActivityScope, HierarchyNode, ProductLevelNum, TreemapNode } from '../types';
 import {
@@ -118,6 +119,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
   const from = appliedFilters.startDate;
   const to = appliedFilters.endDate;
   const compareTo = compare.on && compare.b ? compare.b : undefined;
+  const snapshotId = getSnapshotById(appliedFilters.planningCycle)?.id;
   const isEntryPanelOpen = activityMode !== 'none' && Boolean(activityDraft?.scope);
   const isHighlightActive = highlightChanges && !compareTo;
   const highlightScopeStr = isHighlightActive
@@ -134,6 +136,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     from,
     to,
     planningCycle: appliedFilters.planningCycle,
+    snapshotId,
     compareTo,
     activity: appliedFilters.activity,
     scenarioId,
@@ -152,6 +155,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     from,
     to,
     appliedFilters.planningCycle,
+    snapshotId,
     compareTo,
     appliedFilters.activity,
     scenarioId,
