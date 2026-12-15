@@ -1012,6 +1012,8 @@ export const labels = {
       selectedCount: (count: number) => `${count} selected`,
       customerDisabledTooltip:
         'Customer records are not linked to a product, so Category and Brand filters do not apply.',
+      emptyMatch: 'No matching records',
+      hiddenNewRecordNotice: 'New record is hidden by the current filters',
     },
     presets: {
       triggerLabel: 'Presets',
