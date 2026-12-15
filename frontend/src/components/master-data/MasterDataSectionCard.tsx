@@ -22,6 +22,7 @@ import { useMasterDataNavStore } from '../../pages/masterData/sections';
 import { CatalogRecordDrawer, statusBadgeClass } from './CatalogRecordDrawer';
 import { MasterDataFilterBar } from './MasterDataFilterBar';
 import { MasterDataRowActions } from './MasterDataRowActions';
+import { MasterDataUploadMenu } from './MasterDataUploadMenu';
 
 export type SingleTabSectionId = 'customer_planning' | 'uom' | 'list_price';
 
@@ -62,11 +63,13 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
   const { data: allRecords = [], isLoading } = useMasterDataRecords();
   const {
     createRecord,
+    bulkCreateRecords,
     updateRecord,
     advanceStatus,
     sendBackToDraft,
     deleteRecord,
     isCreatePending,
+    isBulkCreatePending,
     isUpdatePending,
     isAdvancePending,
     isSendBackPending,
@@ -210,10 +213,19 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
 
   const isBusy =
     isCreatePending ||
+    isBulkCreatePending ||
     isUpdatePending ||
     isAdvancePending ||
     isSendBackPending ||
     isDeletePending;
+
+  const handleBulkImport = async (
+    inputs: MasterDataCreateInput[],
+    knownSkus: string[]
+  ) => {
+    const res = await bulkCreateRecords({ inputs, knownSkus });
+    return res.created;
+  };
 
   return (
     <div className="bg-surface rounded-card border border-border shadow-card overflow-hidden mb-6">
@@ -234,7 +246,14 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
       </div>
 
       <div className="p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-end gap-2">
+            <MasterDataUploadMenu
+              tab={tab}
+              tabLabel={title}
+              existingRecords={allRecords}
+              onImportMasterData={handleBulkImport}
+              isBusy={isBusy}
+            />
             <button
               type="button"
               onClick={handleOpenCreate}

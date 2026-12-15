@@ -20,6 +20,27 @@ export const MASTER_DATA_APG_OPTIONS = [
   'Quick commerce',
 ] as const;
 
+export const MASTER_DATA_UOM_OPTIONS = [
+  'Units',
+  'Cases',
+  'Kg',
+  'Ltr',
+  'ml',
+  'g',
+  'Packs',
+] as const;
+
+export const MASTER_DATA_PRODUCT_CHANGE_TYPES: ProductChangeType[] = [
+  'pack_size',
+  'flavour',
+  'uom',
+];
+
+export const MASTER_DATA_CUSTOMER_ACTIONS: CustomerPlanningAction[] = [
+  'add_customer',
+  'move_apg',
+];
+
 export const MASTER_DATA_STATUS_ORDER: MasterDataStatus[] = [
   'Draft',
   'Submitted',
@@ -255,25 +276,65 @@ function getCreatedCode(record: Pick<MasterDataRecord, 'tab'> & Record<string, a
   return '';
 }
 
+export interface MasterDataValidationOptions {
+  knownSkus?: string[];
+}
+
+function buildKnownSkuSet(
+  existingRecords: MasterDataRecord[],
+  knownSkus?: string[]
+): Set<string> | null {
+  if (!knownSkus || knownSkus.length === 0) return null;
+  const set = new Set<string>(knownSkus.map((s) => normalizeCode(s)).filter(Boolean));
+  for (const r of existingRecords) {
+    if (r.tab === 'new_products' && r.dummyCode) set.add(normalizeCode(r.dummyCode));
+    if (r.tab === 'transitions' && r.newSku) set.add(normalizeCode(r.newSku));
+  }
+  return set;
+}
+
 export function validateMasterDataRecord(
   candidate: MasterDataCreateInput,
   existingRecords: MasterDataRecord[],
-  excludeId?: string
+  excludeId?: string,
+  options?: MasterDataValidationOptions
 ): MasterDataValidationResult {
   const errors: string[] = [];
   const others = existingRecords.filter((r) => r.id !== excludeId);
+  const knownSkuSet = buildKnownSkuSet(others, options?.knownSkus);
+
+  const checkKnownSku = (value: string | undefined, label: string) => {
+    if (!knownSkuSet || !value?.trim()) return;
+    if (!knownSkuSet.has(normalizeCode(value))) {
+      errors.push(`Unknown SKU "${value.trim()}" in ${label}.`);
+    }
+  };
 
   if (candidate.tab === 'new_products') {
     if (!candidate.dummyCode?.trim()) errors.push('Dummy SKU code is required.');
     if (!candidate.name?.trim()) errors.push('Product name is required.');
-    if (!candidate.likeItemSku?.trim()) errors.push('Like-item SKU is required.');
+    if (!candidate.category?.trim()) errors.push('Category is required.');
+    if (!candidate.sopGroup?.trim()) errors.push('S&OP Group is required.');
+    if (!candidate.brand?.trim()) errors.push('Brand is required.');
+    if (!candidate.likeItemSku?.trim()) {
+      errors.push('Like-item SKU is required.');
+    } else {
+      checkKnownSku(candidate.likeItemSku, 'Like-item SKU');
+    }
     if (!candidate.launchDate?.trim()) {
       errors.push('Launch date is required.');
     } else if (!isDateInAllowedRange(candidate.launchDate)) {
       errors.push('Launch date must be between Jan 2025 and Dec 2027.');
     }
+    if (candidate.upliftPct !== undefined && Number.isNaN(Number(candidate.upliftPct))) {
+      errors.push('Uplift % must be a valid number.');
+    }
   } else if (candidate.tab === 'transitions') {
-    if (!candidate.oldSkuOrDummyCode?.trim()) errors.push('Old SKU or dummy code is required.');
+    if (!candidate.oldSkuOrDummyCode?.trim()) {
+      errors.push('Old SKU or dummy code is required.');
+    } else {
+      checkKnownSku(candidate.oldSkuOrDummyCode, 'Old SKU / dummy code');
+    }
     if (!candidate.newSku?.trim()) errors.push('New SKU code is required.');
     if (
       candidate.oldSkuOrDummyCode?.trim() &&
@@ -292,8 +353,20 @@ export function validateMasterDataRecord(
       errors.push('History transfer % must be between 0 and 100.');
     }
   } else if (candidate.tab === 'product_changes') {
-    if (!candidate.changeType) errors.push('Change type is required.');
-    if (!candidate.sku?.trim()) errors.push('SKU is required.');
+    if (!candidate.changeType) {
+      errors.push('Change type is required.');
+    } else if (!MASTER_DATA_PRODUCT_CHANGE_TYPES.includes(candidate.changeType)) {
+      errors.push(`Invalid change type "${candidate.changeType}".`);
+    }
+    if (!candidate.sku?.trim()) {
+      errors.push('SKU is required.');
+    } else if (
+      knownSkuSet &&
+      !knownSkuSet.has(normalizeCode(candidate.sku)) &&
+      (!candidate.skuCode?.trim() || !knownSkuSet.has(normalizeCode(candidate.skuCode)))
+    ) {
+      errors.push(`Unknown SKU "${candidate.sku.trim()}".`);
+    }
     if (!candidate.skuCode?.trim()) errors.push('SKU code is required.');
     if (!candidate.currentValue?.trim()) errors.push('Current value is required.');
     if (!candidate.newValue?.trim()) errors.push('New value is required.');
@@ -311,24 +384,47 @@ export function validateMasterDataRecord(
       errors.push('Effective date must be between Jan 2025 and Dec 2027.');
     }
   } else if (candidate.tab === 'end_of_life') {
-    if (!candidate.sku?.trim()) errors.push('SKU is required.');
+    if (!candidate.sku?.trim()) {
+      errors.push('SKU is required.');
+    } else {
+      checkKnownSku(candidate.sku, 'SKU');
+    }
     if (!candidate.lastSaleMonth?.trim()) {
       errors.push('Last sale month is required.');
     } else if (!isDateInAllowedRange(candidate.lastSaleMonth)) {
       errors.push('Last sale month must be between Jan 2025 and Dec 2027.');
     }
-    if (
-      candidate.replacementSku?.trim() &&
-      normalizeCode(candidate.replacementSku) === normalizeCode(candidate.sku)
-    ) {
-      errors.push('Replacement SKU must differ from the retiring SKU.');
+    if (candidate.replacementSku?.trim()) {
+      checkKnownSku(candidate.replacementSku, 'Replacement SKU');
+      if (normalizeCode(candidate.replacementSku) === normalizeCode(candidate.sku)) {
+        errors.push('Replacement SKU must differ from the retiring SKU.');
+      }
     }
     if (!candidate.reason?.trim()) errors.push('Reason is required.');
   } else if (candidate.tab === 'customer_planning') {
+    if (!MASTER_DATA_CUSTOMER_ACTIONS.includes(candidate.actionType)) {
+      errors.push('Action type must be add_customer or move_apg.');
+    }
     if (!candidate.customer?.trim()) errors.push('Customer is required.');
-    if (!candidate.toApg?.trim()) errors.push('To APG is required.');
+    if (!candidate.toApg?.trim()) {
+      errors.push('To APG is required.');
+    } else if (
+      !MASTER_DATA_APG_OPTIONS.some(
+        (a) => a.toLowerCase() === candidate.toApg.trim().toLowerCase()
+      )
+    ) {
+      errors.push(`Invalid To APG "${candidate.toApg.trim()}".`);
+    }
     if (candidate.actionType === 'move_apg') {
-      if (!candidate.fromApg?.trim()) errors.push('From APG is required when moving a customer.');
+      if (!candidate.fromApg?.trim()) {
+        errors.push('From APG is required when moving a customer.');
+      } else if (
+        !MASTER_DATA_APG_OPTIONS.some(
+          (a) => a.toLowerCase() === candidate.fromApg!.trim().toLowerCase()
+        )
+      ) {
+        errors.push(`Invalid From APG "${candidate.fromApg.trim()}".`);
+      }
       if (
         candidate.fromApg?.trim() &&
         candidate.toApg?.trim() &&
@@ -360,9 +456,29 @@ export function validateMasterDataRecord(
       errors.push('History transfer % must be between 0 and 100.');
     }
   } else if (candidate.tab === 'uom') {
-    if (!candidate.sku?.trim()) errors.push('SKU is required.');
-    if (!candidate.baseUom?.trim()) errors.push('Current base UoM is required.');
-    if (!candidate.newBaseUom?.trim()) errors.push('New base UoM is required.');
+    if (!candidate.sku?.trim()) {
+      errors.push('SKU is required.');
+    } else {
+      checkKnownSku(candidate.sku, 'SKU');
+    }
+    if (!candidate.baseUom?.trim()) {
+      errors.push('Current base UoM is required.');
+    } else if (
+      !MASTER_DATA_UOM_OPTIONS.some(
+        (u) => u.toLowerCase() === candidate.baseUom.trim().toLowerCase()
+      )
+    ) {
+      errors.push(`Invalid current base UoM "${candidate.baseUom.trim()}".`);
+    }
+    if (!candidate.newBaseUom?.trim()) {
+      errors.push('New base UoM is required.');
+    } else if (
+      !MASTER_DATA_UOM_OPTIONS.some(
+        (u) => u.toLowerCase() === candidate.newBaseUom.trim().toLowerCase()
+      )
+    ) {
+      errors.push(`Invalid new base UoM "${candidate.newBaseUom.trim()}".`);
+    }
     const uomNums = [
       { val: Number(candidate.unitsPerCase), label: 'Current units per case' },
       { val: Number(candidate.kgOrLPerUnit), label: 'Current kg/L per unit' },
@@ -393,7 +509,20 @@ export function validateMasterDataRecord(
       }
     }
   } else if (candidate.tab === 'list_price') {
-    if (!candidate.sku?.trim()) errors.push('SKU is required.');
+    if (!candidate.sku?.trim()) {
+      errors.push('SKU is required.');
+    } else {
+      checkKnownSku(candidate.sku, 'SKU');
+    }
+    if (
+      candidate.apg?.trim() &&
+      candidate.apg.trim().toLowerCase() !== 'all apgs' &&
+      !MASTER_DATA_APG_OPTIONS.some(
+        (a) => a.toLowerCase() === candidate.apg!.trim().toLowerCase()
+      )
+    ) {
+      errors.push(`Invalid APG "${candidate.apg.trim()}".`);
+    }
     const curr = Number(candidate.currentPricePerCase);
     const next = Number(candidate.newPricePerCase);
     if (Number.isNaN(curr) || curr <= 0) {
@@ -486,19 +615,15 @@ export function validateMasterDataRecord(
   return { valid: errors.length === 0, errors };
 }
 
-export function createMasterDataRecord(
-  records: MasterDataRecord[],
+function buildMasterDataRecord(
   input: MasterDataCreateInput,
-  userName: string
-): { record: MasterDataRecord; records: MasterDataRecord[] } {
-  const validation = validateMasterDataRecord(input, records);
-  if (!validation.valid) {
-    throw new Error(validation.errors[0]);
-  }
-
+  userName: string,
+  historyAction: string,
+  seq = 0
+): MasterDataRecord {
   const now = new Date().toISOString();
   const base: MasterDataBaseRecord = {
-    id: `md-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `md-${Date.now()}-${seq}-${Math.random().toString(36).slice(2, 6)}`,
     tab: input.tab,
     status: 'Draft',
     createdAt: now,
@@ -506,8 +631,8 @@ export function createMasterDataRecord(
     createdBy: userName,
     history: [
       {
-        id: `hist-${Date.now()}`,
-        action: 'Created',
+        id: `hist-${Date.now()}-${seq}`,
+        action: historyAction,
         status: 'Draft',
         userName,
         timestamp: now,
@@ -515,9 +640,8 @@ export function createMasterDataRecord(
     ],
   };
 
-  let record: MasterDataRecord;
   if (input.tab === 'new_products') {
-    record = {
+    return {
       ...base,
       tab: 'new_products',
       dummyCode: input.dummyCode.trim(),
@@ -529,8 +653,9 @@ export function createMasterDataRecord(
       launchDate: input.launchDate,
       upliftPct: Number(input.upliftPct) || 0,
     };
-  } else if (input.tab === 'transitions') {
-    record = {
+  }
+  if (input.tab === 'transitions') {
+    return {
       ...base,
       tab: 'transitions',
       oldSkuOrDummyCode: input.oldSkuOrDummyCode.trim(),
@@ -540,8 +665,9 @@ export function createMasterDataRecord(
         input.historyTransferPct === undefined ? 100 : Number(input.historyTransferPct),
       notes: input.notes?.trim() || undefined,
     };
-  } else if (input.tab === 'product_changes') {
-    record = {
+  }
+  if (input.tab === 'product_changes') {
+    return {
       ...base,
       tab: 'product_changes',
       changeType: input.changeType,
@@ -552,8 +678,9 @@ export function createMasterDataRecord(
       description: input.description.trim(),
       effectiveDate: input.effectiveDate,
     };
-  } else if (input.tab === 'end_of_life') {
-    record = {
+  }
+  if (input.tab === 'end_of_life') {
+    return {
       ...base,
       tab: 'end_of_life',
       sku: input.sku.trim(),
@@ -561,8 +688,9 @@ export function createMasterDataRecord(
       replacementSku: input.replacementSku?.trim() || undefined,
       reason: input.reason.trim(),
     };
-  } else if (input.tab === 'customer_planning') {
-    record = {
+  }
+  if (input.tab === 'customer_planning') {
+    return {
       ...base,
       tab: 'customer_planning',
       actionType: input.actionType,
@@ -573,8 +701,9 @@ export function createMasterDataRecord(
       historyTransferPct:
         input.historyTransferPct === undefined ? 100 : Number(input.historyTransferPct),
     };
-  } else if (input.tab === 'uom') {
-    record = {
+  }
+  if (input.tab === 'uom') {
+    return {
       ...base,
       tab: 'uom',
       sku: input.sku.trim(),
@@ -586,22 +715,199 @@ export function createMasterDataRecord(
       newKgOrLPerUnit: Number(input.newKgOrLPerUnit),
       effectiveDate: input.effectiveDate,
     };
-  } else {
-    const curr = Number(input.currentPricePerCase);
-    const next = Number(input.newPricePerCase);
-    record = {
-      ...base,
-      tab: 'list_price',
-      sku: input.sku.trim(),
-      apg: input.apg?.trim() || undefined,
-      currentPricePerCase: curr,
-      newPricePerCase: next,
-      pctChange: calculatePriceChangePct(curr, next),
-      validFrom: input.validFrom,
-    };
+  }
+  const curr = Number(input.currentPricePerCase);
+  const next = Number(input.newPricePerCase);
+  return {
+    ...base,
+    tab: 'list_price',
+    sku: input.sku.trim(),
+    apg: input.apg?.trim() && input.apg.trim().toLowerCase() !== 'all apgs' ? input.apg.trim() : undefined,
+    currentPricePerCase: curr,
+    newPricePerCase: next,
+    pctChange: calculatePriceChangePct(curr, next),
+    validFrom: input.validFrom,
+  };
+}
+
+export function createMasterDataRecord(
+  records: MasterDataRecord[],
+  input: MasterDataCreateInput,
+  userName: string
+): { record: MasterDataRecord; records: MasterDataRecord[] } {
+  const validation = validateMasterDataRecord(input, records);
+  if (!validation.valid) {
+    throw new Error(validation.errors[0]);
+  }
+  const record = buildMasterDataRecord(input, userName, 'Created');
+  return { record, records: [record, ...records] };
+}
+
+export interface BulkValidationRowInput<T = MasterDataCreateInput> {
+  rowNumber: number;
+  input: T;
+  statusInput?: string;
+  rawRow?: string[];
+}
+
+export interface BulkValidatedRow<T = MasterDataCreateInput> {
+  rowNumber: number;
+  input: T;
+  rawRow?: string[];
+}
+
+export interface BulkErrorRow<T = MasterDataCreateInput> {
+  rowNumber: number;
+  input: T;
+  errors: string[];
+  rawRow?: string[];
+}
+
+export interface BulkValidationSummary<T = MasterDataCreateInput> {
+  validRows: BulkValidatedRow<T>[];
+  errorRows: BulkErrorRow<T>[];
+}
+
+export function validateBulkMasterDataRows(
+  rows: BulkValidationRowInput<MasterDataCreateInput>[],
+  existingRecords: MasterDataRecord[],
+  options?: MasterDataValidationOptions
+): BulkValidationSummary<MasterDataCreateInput> {
+  const validRows: BulkValidatedRow<MasterDataCreateInput>[] = [];
+  const errorRows: BulkErrorRow<MasterDataCreateInput>[] = [];
+  const accumulated = [...existingRecords];
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const rowErrors: string[] = [];
+    const statusTrimmed = (row.statusInput || '').trim();
+    if (statusTrimmed && statusTrimmed.toLowerCase() !== 'draft') {
+      rowErrors.push('Bulk upload only creates Draft records (status must be Draft).');
+    }
+
+    const res = validateMasterDataRecord(row.input, accumulated, undefined, options);
+    rowErrors.push(...res.errors);
+
+    if (rowErrors.length > 0) {
+      errorRows.push({
+        rowNumber: row.rowNumber,
+        input: row.input,
+        errors: rowErrors,
+        rawRow: row.rawRow,
+      });
+    } else {
+      validRows.push({
+        rowNumber: row.rowNumber,
+        input: row.input,
+        rawRow: row.rawRow,
+      });
+      accumulated.push(buildMasterDataRecord(row.input, 'validation', 'Bulk upload', i));
+    }
   }
 
-  return { record, records: [record, ...records] };
+  return { validRows, errorRows };
+}
+
+export function bulkCreateMasterDataRecords(
+  records: MasterDataRecord[],
+  inputs: MasterDataCreateInput[],
+  userName: string,
+  options?: MasterDataValidationOptions
+): {
+  created: MasterDataRecord[];
+  records: MasterDataRecord[];
+  errors: Array<{ index: number; errors: string[] }>;
+} {
+  const accumulated = [...records];
+  const created: MasterDataRecord[] = [];
+  const errors: Array<{ index: number; errors: string[] }> = [];
+
+  for (let i = 0; i < inputs.length; i++) {
+    const input = inputs[i];
+    const res = validateMasterDataRecord(input, accumulated, undefined, options);
+    if (!res.valid) {
+      errors.push({ index: i, errors: res.errors });
+      continue;
+    }
+    const record = buildMasterDataRecord(input, userName, 'Bulk upload', i);
+    created.push(record);
+    accumulated.unshift(record);
+  }
+
+  return {
+    created,
+    records: [...[...created].reverse(), ...records],
+    errors,
+  };
+}
+
+export interface ComboPackBulkInput {
+  name: string;
+  code: string;
+  componentName: string;
+  componentCode: string;
+  quantity: number;
+}
+
+export function validateBulkComboPackRows(
+  rows: BulkValidationRowInput<ComboPackBulkInput>[],
+  existingCombos: ComboPackLike[],
+  options?: MasterDataValidationOptions
+): BulkValidationSummary<ComboPackBulkInput> {
+  const validRows: BulkValidatedRow<ComboPackBulkInput>[] = [];
+  const errorRows: BulkErrorRow<ComboPackBulkInput>[] = [];
+  const knownCodes = new Set(existingCombos.map((c) => normalizeCode(c.code)).filter(Boolean));
+  const knownSkuSet =
+    options?.knownSkus && options.knownSkus.length > 0
+      ? new Set(options.knownSkus.map((s) => normalizeCode(s)).filter(Boolean))
+      : null;
+
+  for (const row of rows) {
+    const errs: string[] = [];
+    const { name, code, componentName, componentCode, quantity } = row.input;
+    const statusTrimmed = (row.statusInput || '').trim();
+    if (statusTrimmed && statusTrimmed.toLowerCase() !== 'draft') {
+      errs.push('Bulk upload only creates Draft records (status must be Draft).');
+    }
+    if (!name?.trim()) errs.push('Combo pack name is required.');
+    if (!code?.trim()) {
+      errs.push('Combo SKU code is required.');
+    } else if (knownCodes.has(normalizeCode(code))) {
+      errs.push(`Duplicate combo SKU code "${normalizeCode(code)}".`);
+    }
+    if (!componentName?.trim()) {
+      errs.push('Component SKU is required.');
+    } else if (
+      knownSkuSet &&
+      !knownSkuSet.has(normalizeCode(componentName)) &&
+      (!componentCode?.trim() || !knownSkuSet.has(normalizeCode(componentCode)))
+    ) {
+      errs.push(`Unknown SKU "${componentName.trim()}".`);
+    }
+    if (!componentCode?.trim()) errs.push('Component code is required.');
+    const qty = Number(quantity);
+    if (Number.isNaN(qty) || qty <= 0) {
+      errs.push('Component quantity must be greater than 0.');
+    }
+
+    if (errs.length > 0) {
+      errorRows.push({
+        rowNumber: row.rowNumber,
+        input: row.input,
+        errors: errs,
+        rawRow: row.rawRow,
+      });
+    } else {
+      knownCodes.add(normalizeCode(code));
+      validRows.push({
+        rowNumber: row.rowNumber,
+        input: row.input,
+        rawRow: row.rawRow,
+      });
+    }
+  }
+
+  return { validRows, errorRows };
 }
 
 export function updateMasterDataRecord(

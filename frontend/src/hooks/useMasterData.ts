@@ -27,6 +27,17 @@ export function useMasterDataMutations() {
     onSuccess: invalidate,
   });
 
+  const bulkCreateMutation = useMutation({
+    mutationFn: ({
+      inputs,
+      knownSkus,
+    }: {
+      inputs: MasterDataCreateInput[];
+      knownSkus?: string[];
+    }) => masterDataService.bulkCreate(inputs, knownSkus),
+    onSuccess: invalidate,
+  });
+
   const updateMutation = useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: MasterDataUpdateInput }) =>
       masterDataService.update(id, patch),
@@ -53,6 +64,8 @@ export function useMasterDataMutations() {
   return {
     createRecord: createMutation.mutateAsync,
     isCreatePending: createMutation.isPending,
+    bulkCreateRecords: bulkCreateMutation.mutateAsync,
+    isBulkCreatePending: bulkCreateMutation.isPending,
     updateRecord: updateMutation.mutateAsync,
     isUpdatePending: updateMutation.isPending,
     advanceStatus: advanceMutation.mutateAsync,

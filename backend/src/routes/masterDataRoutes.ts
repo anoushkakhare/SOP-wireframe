@@ -6,6 +6,7 @@ const router = Router();
 const plannerOnly = [authenticateJwt, requireRole(['demand_planner'])];
 
 router.get('/', ...plannerOnly, (req, res) => masterDataController.list(req, res));
+router.post('/bulk', ...plannerOnly, (req, res) => masterDataController.bulkCreate(req, res));
 router.post('/', ...plannerOnly, (req, res) => masterDataController.create(req, res));
 router.put('/:id', ...plannerOnly, (req, res) => masterDataController.update(req, res));
 router.post('/:id/advance', ...plannerOnly, (req, res) => masterDataController.advanceStatus(req, res));

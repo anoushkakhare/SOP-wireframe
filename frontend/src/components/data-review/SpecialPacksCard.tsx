@@ -22,11 +22,12 @@ import {
   useDataReviewReadiness,
 } from '../../hooks/useDataReview';
 import { useUiStore } from '../../store/uiStore';
-import { filterComboPacks } from '@shared/masterData';
+import { ComboPackBulkInput, filterComboPacks } from '@shared/masterData';
 import { labels } from '../../constants/labels';
 import { useMasterDataHeaderFilters } from '../../hooks/useMasterDataFilters';
 import { useMasterDataNavStore } from '../../pages/masterData/sections';
 import { MasterDataFilterBar } from '../master-data/MasterDataFilterBar';
+import { MasterDataUploadMenu } from '../master-data/MasterDataUploadMenu';
 import { Drawer } from '../layout/Drawer';
 import { ComboPack, ComboPackComponent, HierarchyNode } from '../../types';
 
@@ -343,14 +344,39 @@ export const SpecialPacksCard: React.FC<SpecialPacksCardProps> = ({
                 Multi-SKU promotional bundles exploded into component forecast requirements
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsDrawerOpen(true)}
-              className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-primary-700 text-white hover:bg-primary-800 transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs self-start sm:self-auto"
-            >
-              <Package className="w-3.5 h-3.5" />
-              Manage combo packs
-            </button>
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              {standalone && (
+                <MasterDataUploadMenu
+                  tab="packs"
+                  tabLabel={labels.masterData.sections.packs.label}
+                  existingCombos={combos}
+                  onImportCombos={async (inputs: ComboPackBulkInput[]) => {
+                    for (const item of inputs) {
+                      await createCombo({
+                        name: item.name,
+                        code: item.code,
+                        components: [
+                          {
+                            id: `comp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                            name: item.componentName,
+                            code: item.componentCode,
+                            quantity: item.quantity,
+                          },
+                        ],
+                      });
+                    }
+                  }}
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => setIsDrawerOpen(true)}
+                className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-primary-700 text-white hover:bg-primary-800 transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+              >
+                <Package className="w-3.5 h-3.5" />
+                Manage combo packs
+              </button>
+            </div>
           </div>
 
           {/* Local Filter Bar (Master Data standalone only) */}

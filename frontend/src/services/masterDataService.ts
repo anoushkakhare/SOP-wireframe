@@ -1,6 +1,7 @@
 import { request } from './apiClient';
 import {
   advanceMasterDataRecordStatus,
+  bulkCreateMasterDataRecords,
   createMasterDataRecord,
   deleteMasterDataRecord,
   getInitialMasterDataSeed,
@@ -74,6 +75,34 @@ export const masterDataService = {
         );
         writeDemoRecords(records);
         return record;
+      }
+      throw err;
+    }
+  },
+
+  async bulkCreate(
+    inputs: MasterDataCreateInput[],
+    knownSkus?: string[]
+  ): Promise<{ created: MasterDataRecord[]; errors: Array<{ index: number; errors: string[] }> }> {
+    try {
+      return await request<{
+        created: MasterDataRecord[];
+        errors: Array<{ index: number; errors: string[] }>;
+      }>('/master-data/bulk', {
+        method: 'POST',
+        body: JSON.stringify({ records: inputs }),
+      });
+    } catch (err) {
+      if (isDemoMode()) {
+        const current = readDemoRecords();
+        const result = bulkCreateMasterDataRecords(
+          current,
+          inputs,
+          getDemoUserName(),
+          { knownSkus }
+        );
+        writeDemoRecords(result.records);
+        return { created: result.created, errors: result.errors };
       }
       throw err;
     }

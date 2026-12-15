@@ -22,6 +22,20 @@ export const masterDataController = {
     }
   },
 
+  bulkCreate(req: AuthenticatedRequest, res: Response): void {
+    try {
+      const records = Array.isArray(req.body?.records) ? req.body.records : [];
+      if (records.length === 0) {
+        res.status(400).json({ error: 'No records provided for bulk upload' });
+        return;
+      }
+      const result = masterDataRepository.bulkCreate(records, getUserName(req));
+      res.status(201).json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || 'Bulk upload failed' });
+    }
+  },
+
   update(req: AuthenticatedRequest, res: Response): void {
     try {
       const updated = masterDataRepository.update(req.params.id, req.body, getUserName(req));

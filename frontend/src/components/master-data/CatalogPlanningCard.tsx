@@ -23,6 +23,7 @@ import { useMasterDataNavStore } from '../../pages/masterData/sections';
 import { CatalogRecordDrawer, statusBadgeClass } from './CatalogRecordDrawer';
 import { MasterDataFilterBar } from './MasterDataFilterBar';
 import { MasterDataRowActions } from './MasterDataRowActions';
+import { MasterDataUploadMenu } from './MasterDataUploadMenu';
 
 const TABS: MasterDataTabId[] = [
   'new_products',
@@ -51,11 +52,13 @@ export const CatalogPlanningCard: React.FC = () => {
   const { data: allRecords = [], isLoading } = useMasterDataRecords();
   const {
     createRecord,
+    bulkCreateRecords,
     updateRecord,
     advanceStatus,
     sendBackToDraft,
     deleteRecord,
     isCreatePending,
+    isBulkCreatePending,
     isUpdatePending,
     isAdvancePending,
     isSendBackPending,
@@ -207,10 +210,19 @@ export const CatalogPlanningCard: React.FC = () => {
 
   const isBusy =
     isCreatePending ||
+    isBulkCreatePending ||
     isUpdatePending ||
     isAdvancePending ||
     isSendBackPending ||
     isDeletePending;
+
+  const handleBulkImport = async (
+    inputs: MasterDataCreateInput[],
+    knownSkus: string[]
+  ) => {
+    const res = await bulkCreateRecords({ inputs, knownSkus });
+    return res.created;
+  };
 
   const renderRowActions = (record: MasterDataRecord) => (
     <MasterDataRowActions
@@ -295,14 +307,23 @@ export const CatalogPlanningCard: React.FC = () => {
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={handleOpenCreate}
-              className="px-3.5 py-1.5 rounded-card bg-primary-700 text-white text-xs font-semibold hover:bg-primary-900 transition-colors cursor-pointer flex items-center gap-1.5 self-start sm:self-auto shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{labels.masterData.actions.create}</span>
-            </button>
+            <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+              <MasterDataUploadMenu
+                tab={activeTab}
+                tabLabel={labels.masterData.tabs[activeTab]}
+                existingRecords={allRecords}
+                onImportMasterData={handleBulkImport}
+                isBusy={isBusy}
+              />
+              <button
+                type="button"
+                onClick={handleOpenCreate}
+                className="px-3.5 py-1.5 rounded-card bg-primary-700 text-white text-xs font-semibold hover:bg-primary-900 transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{labels.masterData.actions.create}</span>
+              </button>
+            </div>
           </div>
 
           {/* Local Filter Bar */}
