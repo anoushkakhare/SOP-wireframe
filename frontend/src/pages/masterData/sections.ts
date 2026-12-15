@@ -1,5 +1,10 @@
 import { ClipboardList, Package, Users, Scale, IndianRupee, LucideIcon } from 'lucide-react';
 import { create } from 'zustand';
+import {
+  DEFAULT_MASTER_DATA_LOCAL_FILTERS,
+  MasterDataLocalFilters,
+  MasterDataTabId,
+} from '@shared/masterData';
 import { labels } from '../../constants/labels';
 
 export type MasterDataSectionId = 'catalog' | 'packs' | 'customer' | 'uom' | 'list_price';
@@ -89,9 +94,13 @@ const syncMasterDataUrlParams = (
 
 interface MasterDataNavStore {
   activeSectionId: MasterDataSectionId;
+  activeCatalogTab: MasterDataTabId;
   categories: string[];
   brands: string[];
+  localFilters: MasterDataLocalFilters;
   setActiveSectionId: (id: MasterDataSectionId) => void;
+  setActiveCatalogTab: (tab: MasterDataTabId) => void;
+  setLocalFilters: (filters: MasterDataLocalFilters) => void;
   setHeaderFiltersFromUrl: (categories: string[], brands: string[]) => void;
   applyHeaderFilters: (categories: string[], brands: string[]) => void;
   setCategories: (categories: string[], allowedBrands?: string[]) => void;
@@ -103,9 +112,18 @@ const initialFilters = getMasterDataFiltersFromSearch();
 
 export const useMasterDataNavStore = create<MasterDataNavStore>((set, get) => ({
   activeSectionId: getMasterDataSectionFromSearch(),
+  activeCatalogTab: 'new_products',
   categories: initialFilters.categories,
   brands: initialFilters.brands,
-  setActiveSectionId: (id) => set({ activeSectionId: id }),
+  localFilters: { ...DEFAULT_MASTER_DATA_LOCAL_FILTERS },
+  setActiveSectionId: (id) =>
+    set((state) =>
+      state.activeSectionId === id
+        ? state
+        : { activeSectionId: id, localFilters: { ...DEFAULT_MASTER_DATA_LOCAL_FILTERS } }
+    ),
+  setActiveCatalogTab: (activeCatalogTab) => set({ activeCatalogTab }),
+  setLocalFilters: (localFilters) => set({ localFilters }),
   setHeaderFiltersFromUrl: (categories, brands) => set({ categories, brands }),
   applyHeaderFilters: (categories, brands) => {
     const nextCategories = [...categories];

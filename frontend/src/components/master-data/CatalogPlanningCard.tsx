@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ClipboardList,
   Plus,
@@ -19,6 +19,7 @@ import {
   MasterDataUpdateInput,
 } from '@shared/masterData';
 import { useMasterDataHeaderFilters } from '../../hooks/useMasterDataFilters';
+import { useMasterDataNavStore } from '../../pages/masterData/sections';
 import { CatalogRecordDrawer, statusBadgeClass } from './CatalogRecordDrawer';
 import { MasterDataFilterBar } from './MasterDataFilterBar';
 import { MasterDataRowActions } from './MasterDataRowActions';
@@ -40,6 +41,12 @@ export const CatalogPlanningCard: React.FC = () => {
   const [duplicateRecord, setDuplicateRecord] = useState<MasterDataRecord | null>(null);
 
   const { headerFilters, hierarchyIndex, clearHeaderFilters } = useMasterDataHeaderFilters();
+
+  useEffect(() => {
+    const store = useMasterDataNavStore.getState();
+    store.setActiveCatalogTab(activeTab);
+    store.setLocalFilters({ search, status: statusFilter, apg: 'all' });
+  }, [activeTab, search, statusFilter]);
 
   const { data: allRecords = [], isLoading } = useMasterDataRecords();
   const {

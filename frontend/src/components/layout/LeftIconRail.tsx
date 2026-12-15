@@ -8,6 +8,7 @@ import { useUiStore } from '../../store/uiStore';
 import { labels } from '../../constants/labels';
 import { ROUTES } from '../../constants/routes';
 import { ConfirmDialog } from './ConfirmDialog';
+import { MasterDataExportRailAction } from '../master-data/MasterDataExportRailAction';
 import {
   SECTIONS,
   statusDotColor,
@@ -374,6 +375,9 @@ export const LeftIconRail: React.FC = () => {
         </div>
 
         {/* Pinned bottom Export action */}
+        {isMasterData ? (
+          <MasterDataExportRailAction variant="desktop" />
+        ) : (
         <div
           className="relative flex items-center justify-center w-full px-1.5 py-2 border-t border-[#E0E3EC] shrink-0"
           onMouseEnter={() => setHoveredId('__export__')}
@@ -401,6 +405,7 @@ export const LeftIconRail: React.FC = () => {
             </div>
           )}
         </div>
+        )}
       </aside>
 
       {/* Mobile Bottom Tab Bar */}
@@ -432,6 +437,9 @@ export const LeftIconRail: React.FC = () => {
             </button>
           );
         })}
+        {isMasterData ? (
+          <MasterDataExportRailAction variant="mobile" />
+        ) : (
         <button
           type="button"
           onClick={handleExportClick}
@@ -441,6 +449,7 @@ export const LeftIconRail: React.FC = () => {
           <FileDown className="w-[22px] h-[22px] shrink-0" />
           <span className="text-[10px] mt-0.5 tracking-tight">Export</span>
         </button>
+        )}
       </nav>
 
       <ConfirmDialog

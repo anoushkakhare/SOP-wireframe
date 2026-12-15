@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   LucideIcon,
@@ -18,6 +18,7 @@ import {
   MasterDataUpdateInput,
 } from '@shared/masterData';
 import { useMasterDataHeaderFilters } from '../../hooks/useMasterDataFilters';
+import { useMasterDataNavStore } from '../../pages/masterData/sections';
 import { CatalogRecordDrawer, statusBadgeClass } from './CatalogRecordDrawer';
 import { MasterDataFilterBar } from './MasterDataFilterBar';
 import { MasterDataRowActions } from './MasterDataRowActions';
@@ -49,6 +50,14 @@ export const MasterDataSectionCard: React.FC<MasterDataSectionCardProps> = ({
   const { headerFilters, hierarchyIndex, clearHeaderFilters } = useMasterDataHeaderFilters();
   const supportsApgFilter = tab === 'customer_planning' || tab === 'list_price';
   const isCustomerTab = tab === 'customer_planning';
+
+  useEffect(() => {
+    useMasterDataNavStore.getState().setLocalFilters({
+      search,
+      status: statusFilter,
+      apg: supportsApgFilter ? apgFilter : 'all',
+    });
+  }, [search, statusFilter, supportsApgFilter, apgFilter]);
 
   const { data: allRecords = [], isLoading } = useMasterDataRecords();
   const {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   PackageCheck,
   ChevronDown,
@@ -25,6 +25,7 @@ import { useUiStore } from '../../store/uiStore';
 import { filterComboPacks } from '@shared/masterData';
 import { labels } from '../../constants/labels';
 import { useMasterDataHeaderFilters } from '../../hooks/useMasterDataFilters';
+import { useMasterDataNavStore } from '../../pages/masterData/sections';
 import { MasterDataFilterBar } from '../master-data/MasterDataFilterBar';
 import { Drawer } from '../layout/Drawer';
 import { ComboPack, ComboPackComponent, HierarchyNode } from '../../types';
@@ -61,6 +62,15 @@ export const SpecialPacksCard: React.FC<SpecialPacksCardProps> = ({
     components: ComboPackComponent[];
   } | null>(null);
   const { headerFilters, hierarchyIndex, clearHeaderFilters } = useMasterDataHeaderFilters();
+
+  useEffect(() => {
+    if (!standalone) return;
+    useMasterDataNavStore.getState().setLocalFilters({
+      search,
+      status: 'all',
+      apg: 'all',
+    });
+  }, [standalone, search]);
 
   // Form state inside drawer
   const [editingCombo, setEditingCombo] = useState<ComboPack | null>(null);
