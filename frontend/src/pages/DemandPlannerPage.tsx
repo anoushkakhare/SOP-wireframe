@@ -32,6 +32,7 @@ import { useChartData } from '../hooks/useChartData';
 import { useTableData } from '../hooks/useTableData';
 import { useScenarios } from '../hooks/useScenarios';
 import { usePresets, useApplyPreset } from '../hooks/usePresets';
+import { useSnapshotController } from '../hooks/useSnapshotController';
 import { DEFAULT_APPLIED_SESSION_KEY } from '../store/presetStore';
 import { SavePresetModal } from '../components/presets/SavePresetModal';
 import { ActivityDetailsModal } from '../components/activities/ActivityDetailsModal';
@@ -49,7 +50,8 @@ import { metaService } from '../services/metaService';
 import { leadershipService } from '../services/leadershipService';
 import { labels } from '../constants/labels';
 import { allowedLevels } from '../utils/allowedLevels';
-import { setDataRange, formatAppliedRange } from '../utils/dateRange';
+import { setDataRange, formatAppliedRange, getSnapshotHorizonRangeForGrain } from '../utils/dateRange';
+import { parseSnapshotParam, toSnapshotUrlParam } from '../utils/snapshotUtils';
 import { LEVELS, LEVEL_MAP } from '../constants/hierarchy';
 import { ROW_DEFS } from '../constants/tableRows';
 import { ActivityKind, ProductLevelNum } from '../types';
@@ -57,9 +59,10 @@ import { ActivityKind, ProductLevelNum } from '../types';
 export const DemandPlannerPage: React.FC = () => {
   const { user } = useAuthStore();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const reviewId = searchParams.get('review');
   const reviewItemId = searchParams.get('item');
+  const urlSnapshotParam = searchParams.get('snapshot');
   const isReviewMode = Boolean(reviewId);
 
   React.useEffect(() => {
@@ -102,7 +105,8 @@ export const DemandPlannerPage: React.FC = () => {
   const [barDrillOn, setBarDrillOn] = React.useState(false);
   const [treemapDrillOn, setTreemapDrillOn] = React.useState(false);
 
-  const { appliedFilters, applyFilters, resetAll, syncWithGrain } = useFilterStore();
+  const { appliedFilters, applyFilters, resetAll, syncWithGrain, replaceAppliedFilters } = useFilterStore();
+  const { snapshotId, activeSnapshot, isSnapshotReadOnly, selectSnapshot } = useSnapshotController();
   const { activeScenario, isBaselineOnly, customMixIds, reviewContext, setReviewContext } = useScenarioStore();
   const {
     setDesegregated,
@@ -242,9 +246,40 @@ export const DemandPlannerPage: React.FC = () => {
   const { presets, isLoading: isPresetsLoading } = usePresets();
   const { applyPreset } = useApplyPreset(hierarchyNodes);
 
+  // Sync URL ?snapshot=MRF0926 <-> viewStore.snapshotId without fighting programmatic updates
+  const prevUrlSnapshotRef = React.useRef<string | null | undefined>(undefined);
+  React.useEffect(() => {
+    const prevUrl = prevUrlSnapshotRef.current;
+    prevUrlSnapshotRef.current = urlSnapshotParam;
+
+    if (prevUrl === undefined) {
+      // Initial mount on Summary page
+      const parsedUrl = parseSnapshotParam(urlSnapshotParam);
+      if (parsedUrl && parsedUrl !== snapshotId) {
+        selectSnapshot(parsedUrl, { syncUrl: false });
+      } else if (!urlSnapshotParam && snapshotId) {
+        const urlVal = toSnapshotUrlParam(snapshotId);
+        if (urlVal) {
+          const next = new URLSearchParams(searchParams);
+          next.set('snapshot', urlVal);
+          setSearchParams(next, { replace: true });
+        }
+      }
+      return;
+    }
+
+    if (prevUrl !== urlSnapshotParam) {
+      const parsedUrl = parseSnapshotParam(urlSnapshotParam);
+      if (parsedUrl !== snapshotId) {
+        selectSnapshot(parsedUrl, { syncUrl: false });
+      }
+    }
+  }, [urlSnapshotParam, snapshotId, selectSnapshot, searchParams, setSearchParams]);
+
   // Apply user's default preset once per session after login
   React.useEffect(() => {
     if (!user || isPresetsLoading || hierarchyNodes.length === 0) return;
+    if (urlSnapshotParam || snapshotId) return;
     try {
       if (sessionStorage.getItem(DEFAULT_APPLIED_SESSION_KEY)) return;
       sessionStorage.setItem(DEFAULT_APPLIED_SESSION_KEY, '1');
@@ -255,7 +290,7 @@ export const DemandPlannerPage: React.FC = () => {
         });
       }
     } catch {}
-  }, [user, isPresetsLoading, presets, hierarchyNodes.length, applyPreset]);
+  }, [user, isPresetsLoading, presets, hierarchyNodes.length, applyPreset, urlSnapshotParam, snapshotId]);
 
   // Allowed product levels given current scope (all 1..5 in activity edit mode or highlight-changes mode)
   const allowed: ProductLevelNum[] =
@@ -294,12 +329,36 @@ export const DemandPlannerPage: React.FC = () => {
 
   const handleTimeGrainChange = (grain: any) => {
     setTimeGrain(grain);
-    syncWithGrain(grain);
+    if (activeSnapshot?.frozen) {
+      const clamped = getSnapshotHorizonRangeForGrain(
+        activeSnapshot.horizonStart,
+        activeSnapshot.horizonEnd,
+        grain
+      );
+      replaceAppliedFilters(
+        { timeRange: clamped.range, startDate: clamped.from, endDate: clamped.to },
+        grain
+      );
+    } else {
+      syncWithGrain(grain);
+    }
   };
 
   const handleResetHeader = () => {
     resetHeaderOnly();
-    syncWithGrain('month');
+    if (activeSnapshot?.frozen) {
+      const clamped = getSnapshotHorizonRangeForGrain(
+        activeSnapshot.horizonStart,
+        activeSnapshot.horizonEnd,
+        'month'
+      );
+      replaceAppliedFilters(
+        { timeRange: clamped.range, startDate: clamped.from, endDate: clamped.to },
+        'month'
+      );
+    } else {
+      syncWithGrain('month');
+    }
   };
 
   // Scenario operations
@@ -316,8 +375,8 @@ export const DemandPlannerPage: React.FC = () => {
     setDiscardConfirmModalOpen(false);
   };
 
-  // Filter badge = scope nodes count + apg filters + non-default planning cycle / activity
-  const isPlanningCycleActive = appliedFilters.planningCycle && appliedFilters.planningCycle !== 'Current cycle';
+  // Filter badge = scope nodes count + apg filters + active snapshot / activity
+  const isPlanningCycleActive = Boolean(snapshotId);
   const isActivityActive = appliedFilters.activity && appliedFilters.activity !== 'Demand driver';
   const activeFilterCount =
     scope.length +
@@ -535,6 +594,7 @@ export const DemandPlannerPage: React.FC = () => {
       productLevel={productLevel}
       allowedLevels={allowed}
       onCreateActivity={isReviewMode ? undefined : (kind) => {
+        if (isSnapshotReadOnly) return;
         setCreateKind(kind);
         setReturnToActivityModal(false);
         setIsActivityDetailsOpen(true);
@@ -565,7 +625,7 @@ export const DemandPlannerPage: React.FC = () => {
       isDiscardModalOpen={isDiscardConfirmModalOpen}
       onCloseDiscardModal={() => setDiscardConfirmModalOpen(false)}
       onConfirmDiscard={handleConfirmDiscard}
-      selectionRow={<SelectionKpiRow hierarchyNodes={hierarchyNodes} />}
+      selectionRow={<SelectionKpiRow hierarchyNodes={hierarchyNodes} isReviewMode={isReviewMode} />}
     >
       {isReviewMode && (() => {
         const scenarioItems = reviewQuery.data?.items || [];
@@ -893,7 +953,7 @@ export const DemandPlannerPage: React.FC = () => {
       </section>
 
       {/* 3. Docked activity / adjustment entry panel (only in this flow) */}
-      {!isReviewMode && !fullscreenChartId && (
+      {!isReviewMode && !isSnapshotReadOnly && !fullscreenChartId && (
         <ActivityEntryTable
           hierarchyNodes={hierarchyNodes}
           onHeightChange={setEntryDockHeight}

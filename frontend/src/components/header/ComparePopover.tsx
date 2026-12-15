@@ -1,29 +1,40 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { GitCompare, X, Check } from 'lucide-react';
 import { useViewStore } from '../../store/viewStore';
-import { useFilterStore } from '../../store/filterStore';
 import { labels } from '../../constants/labels';
 import { Tooltip } from '../common/Tooltip';
 import { useSnapshots } from '../../hooks/useCycle';
+import { getSnapshotById } from '@shared/snapshots';
+import { buildSnapshotPickerOptions } from '../../utils/snapshotUtils';
 
 export const ComparePopover: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const { compare, setCompare, activityMode } = useViewStore();
+  const { compare, setCompare, activityMode, snapshotId } = useViewStore();
   const isActivityActive = activityMode !== 'none';
-  const { appliedFilters } = useFilterStore();
   const { data: snapshots = [] } = useSnapshots();
 
   const l = labels.header.compare;
-  const cycleA = appliedFilters.planningCycle || l.defaultCycle;
-  const otherCycles = l.cycles.filter((c) => c !== cycleA);
-  const otherSnapshots = snapshots.filter((s) => s.id !== cycleA);
+  const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
+  const cycleA = activeSnapshot?.frozen ? activeSnapshot.id : l.defaultCycle;
+  const cycleADisplay = activeSnapshot?.frozen
+    ? activeSnapshot.label
+    : labels.snapshot.currentName;
 
-  const options = [
-    ...otherCycles.map((c) => ({ label: c, value: c })),
-    ...otherSnapshots.map((s) => ({ label: `${s.label} (${s.horizon})`, value: s.id })),
-    { label: l.actualsOption, value: 'Actuals' },
-  ];
+  const snapshotOptions = useMemo(() => buildSnapshotPickerOptions(snapshots), [snapshots]);
+
+  const options = useMemo(
+    () => [
+      ...snapshotOptions
+        .filter((opt) => (opt.isCurrent ? Boolean(activeSnapshot?.frozen) : opt.value !== cycleA))
+        .map((opt) => ({
+          label: opt.label,
+          value: opt.isCurrent ? l.defaultCycle : opt.value,
+        })),
+      { label: l.actualsOption, value: 'Actuals' },
+    ],
+    [snapshotOptions, activeSnapshot?.frozen, cycleA, l.defaultCycle, l.actualsOption]
+  );
 
   // Close on click outside or Escape
   useEffect(() => {
@@ -58,8 +69,8 @@ export const ComparePopover: React.FC = () => {
   };
 
   const isCompareActive = compare.on && Boolean(compare.b);
-  const fullCompareText = isCompareActive ? l.activeTooltip(cycleA, compare.b) : l.button;
-  const shortCompareText = isCompareActive ? l.shortLabel(cycleA, compare.b) : l.button;
+  const fullCompareText = isCompareActive ? l.activeTooltip(cycleADisplay, compare.b) : l.button;
+  const shortCompareText = isCompareActive ? l.shortLabel(cycleADisplay, compare.b) : l.button;
 
   return (
     <div className="relative flex items-center shrink-0" ref={popoverRef}>
@@ -120,7 +131,7 @@ export const ComparePopover: React.FC = () => {
         <div className="absolute top-full mt-2 right-0 w-72 bg-surface border border-border rounded-lg shadow-xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-border">
             <span className="text-xs font-bold text-text-primary">
-              {l.popoverTitle(cycleA)}
+              {l.popoverTitle(cycleADisplay)}
             </span>
             <button
               type="button"

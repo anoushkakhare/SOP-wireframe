@@ -8,6 +8,7 @@ export class TableService {
     apg?: string;
     timeGrain?: string;
     measure?: string;
+    currency?: string;
     from?: string;
     to?: string;
     planningCycle?: string;
@@ -24,7 +25,7 @@ export class TableService {
     return tableRepository.getTable(params);
   }
 
-  async desegregate(scope?: string, params: { timeGrain?: string; measure?: string; from?: string; to?: string; planningCycle?: string; snapshotId?: string; activity?: string } = {}): Promise<TableResponse> {
+  async desegregate(scope?: string, params: { timeGrain?: string; measure?: string; currency?: string; from?: string; to?: string; planningCycle?: string; snapshotId?: string; activity?: string } = {}): Promise<TableResponse> {
     return tableRepository.desegregate(scope, params);
   }
 }

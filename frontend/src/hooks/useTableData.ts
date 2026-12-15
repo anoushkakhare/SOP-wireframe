@@ -7,7 +7,7 @@ import { useScenarioStore } from '../store/scenarioStore';
 import { getSnapshotById } from '@shared/snapshots';
 
 export function useTableData() {
-  const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView } = useViewStore();
+  const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView, snapshotId: viewSnapshotId } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { isDesegregated, desegregatedParent } = useTableStore();
   const { activeScenario, isBaselineOnly, customMixIds, reviewContext } = useScenarioStore();
@@ -23,7 +23,8 @@ export function useTableData() {
   const from = appliedFilters.startDate;
   const to = appliedFilters.endDate;
   const compareTo = compare.on && compare.b ? compare.b : undefined;
-  const snapshotId = getSnapshotById(appliedFilters.planningCycle)?.id;
+  const snapshotId = getSnapshotById(viewSnapshotId)?.id;
+  const effectivePlanningCycle = snapshotId || appliedFilters.planningCycle;
 
   const params = {
     productLevel,
@@ -33,7 +34,7 @@ export function useTableData() {
     measure,
     from,
     to,
-    planningCycle: appliedFilters.planningCycle,
+    planningCycle: effectivePlanningCycle,
     snapshotId,
     compareTo,
     activity: appliedFilters.activity,
@@ -45,7 +46,7 @@ export function useTableData() {
   };
 
   const query = useQuery({
-    queryKey: ['table', productLevel, scopeStr, apgStr, timeGrain, measure, from, to, isDesegregated, appliedFilters.planningCycle, snapshotId, compareTo, appliedFilters.activity, scenarioId, itemIds, excludeCommitted, salesBasis, packView],
+    queryKey: ['table', productLevel, scopeStr, apgStr, timeGrain, measure, from, to, isDesegregated, effectivePlanningCycle, snapshotId, compareTo, appliedFilters.activity, scenarioId, itemIds, excludeCommitted, salesBasis, packView],
     queryFn: () => {
       if (isDesegregated) {
         return tableService.desegregate(desegregatedParent || scopeStr, params);

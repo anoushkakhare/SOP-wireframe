@@ -16,6 +16,7 @@ export interface ExportContextBlock {
   generatedBy: string;
   generatedOn: string;
   rawCycle: string;
+  snapshotLabel?: string;
 }
 
 export interface BuildExportContextInput {
@@ -30,6 +31,8 @@ export interface BuildExportContextInput {
   endDate: string;
   planningCycle?: string;
   cycleName?: string;
+  snapshotLabel?: string;
+  snapshotHorizon?: string;
   viewing?: string;
   compare: CompareState;
   compareACycle?: string;
@@ -103,7 +106,12 @@ export function buildExportContext(input: BuildExportContextInput): ExportContex
     sv.basisOptions[input.salesBasis ?? 'primary'],
     sv.packsOptions[input.packView ?? 'unexploded']
   );
-  const rawCycle = input.cycleName || input.planningCycle || 'Current';
+  const rawCycle = input.snapshotLabel || input.cycleName || input.planningCycle || 'Current';
+  const planningCycleDisplay = input.snapshotLabel
+    ? input.snapshotHorizon
+      ? `${input.snapshotLabel} · ${input.snapshotHorizon}`
+      : input.snapshotLabel
+    : rawCycle;
   const compareAb =
     input.compare.on && input.compare.b
       ? `${input.compareACycle || rawCycle} vs ${input.compare.b}`
@@ -119,12 +127,13 @@ export function buildExportContext(input: BuildExportContextInput): ExportContex
     timeRangeGrain,
     measure,
     salesView,
-    planningCycle: rawCycle,
+    planningCycle: planningCycleDisplay,
     viewing: input.viewing || 'Baseline',
     compareAb,
     generatedBy,
     generatedOn: formatTimestamp(input.now),
     rawCycle,
+    snapshotLabel: input.snapshotLabel,
   };
 }
 

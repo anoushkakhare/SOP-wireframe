@@ -4,6 +4,10 @@ import { Search, ChevronRight, Plus, Minus, Maximize2, Minimize2 } from 'lucide-
 import { HierarchyNode } from '../../types';
 import { LEVELS, LEVEL_MAP, APG_OPTIONS } from '../../constants/hierarchy';
 import { buildCalendarWeeks, getWeekSplitInfo, WeekSplitInfo } from '../../utils/weekSplit';
+import { useViewStore } from '../../store/viewStore';
+import { getSnapshotById } from '@shared/snapshots';
+import { isPeriodInHorizon, isYearInHorizon } from '../../utils/dateRange';
+import { labels } from '../../constants/labels';
 
 export type HierarchyMode = 'product' | 'customer' | 'time';
 
@@ -179,6 +183,10 @@ export const HierarchyNetwork: React.FC<HierarchyNetworkProps> = ({
 }) => {
   const chartRef = useRef<HTMLDivElement>(null);
   const chartInstanceRef = useRef<echarts.ECharts | null>(null);
+  const snapshotId = useViewStore((s) => s.snapshotId);
+  const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
+  const horizonStart = activeSnapshot?.frozen ? activeSnapshot.horizonStart : undefined;
+  const horizonEnd = activeSnapshot?.frozen ? activeSnapshot.horizonEnd : undefined;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -422,9 +430,9 @@ export const HierarchyNetwork: React.FC<HierarchyNetworkProps> = ({
     const weeks = buildCalendarWeeks();
 
     // Determine target year range from visibleRange or default to all allowed years
-    let targetYears = [2025, 2026, 2027];
+    let targetYears = [2025, 2026, 2027].filter((y) => isYearInHorizon(y, horizonStart, horizonEnd));
     if (visibleRange?.from || visibleRange?.to) {
-      const matchYears = [2025, 2026, 2027].filter(y => {
+      const matchYears = targetYears.filter(y => {
         const y2 = String(y).slice(2);
         return visibleRange.from?.includes(String(y)) || visibleRange.to?.includes(String(y)) ||
                visibleRange.from?.includes(y2) || visibleRange.to?.includes(y2);
@@ -600,6 +608,8 @@ export const HierarchyNetwork: React.FC<HierarchyNetworkProps> = ({
           }
         }
 
+        const grainForCol = (['year', 'half', 'quarter', 'month', 'week'] as const)[c];
+        const inHorizon = isPeriodInHorizon(id, grainForCol, horizonStart, horizonEnd);
         const isMatch = query ? rawName.toLowerCase().includes(query) || id.toLowerCase().includes(query) : false;
         const expanded = isExpanded(id);
 
@@ -632,33 +642,36 @@ export const HierarchyNetwork: React.FC<HierarchyNetworkProps> = ({
           isExpanded: expanded,
           symbolSize: isStraddling ? 14 : hasChildren ? 12 : 9,
           itemStyle: {
-            color: isMatch ? '#EAB308' : nodeColor,
-            borderColor: isStraddling ? '#B7791F' : isMatch ? '#CA8A04' : '#FFFFFF',
+            color: !inHorizon ? '#9AA0B4' : isMatch ? '#EAB308' : nodeColor,
+            borderColor: !inHorizon ? '#E0E3EC' : isStraddling ? '#B7791F' : isMatch ? '#CA8A04' : '#FFFFFF',
             borderWidth: isStraddling ? 2 : 1.5,
+            opacity: inHorizon ? 1 : 0.45,
           },
           label: {
             show: true,
             position: 'right',
-            color: isMatch ? '#CA8A04' : isStraddling ? '#B7791F' : '#1A1C2E',
+            color: !inHorizon ? '#9AA0B4' : isMatch ? '#CA8A04' : isStraddling ? '#B7791F' : '#1A1C2E',
             fontWeight: isMatch || isStraddling ? 'bold' : 'normal',
             fontSize: 11,
           },
-          tooltip: straddlingTooltip
-            ? {
-                formatter: () => `
+          tooltip: !inHorizon
+            ? { formatter: () => labels.snapshot.outsideHorizonTooltip }
+            : straddlingTooltip
+              ? {
+                  formatter: () => `
                   <div class="p-1.5 font-sans">
                     <div class="font-bold text-amber-700">${straddlingTooltip}</div>
                     <div class="text-[10px] text-gray-500 mt-0.5">Straddles two months with proportional daily allocation</div>
                   </div>
                 `,
-              }
-            : undefined,
+                }
+              : undefined,
         });
       });
     }
 
     return { nodes: visibleNodes, links: visibleLinks, totalHeight };
-  }, [mode, visibleRange, searchQuery, expandedTimeNodeIds, expandAllToggle]);
+  }, [mode, visibleRange, searchQuery, expandedTimeNodeIds, expandAllToggle, horizonStart, horizonEnd]);
 
   // ─── 4. ECharts Initialization and Rendering ───────────────────────────────
   useEffect(() => {

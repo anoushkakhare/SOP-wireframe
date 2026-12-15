@@ -77,12 +77,16 @@ export function getSnapshots(): SnapshotSummary[] {
   }));
 }
 
-export function getSnapshotById(id?: string): ForecastSnapshot | undefined {
+export function getSnapshotById(id?: string | null): ForecastSnapshot | undefined {
   if (!id) return undefined;
   const norm = id.trim().toLowerCase();
   if (!norm) return undefined;
+  const compact = norm.replace(/\s+/g, '');
   return SNAPSHOTS.find(
-    (s) => s.id.toLowerCase() === norm || s.label.toLowerCase() === norm
+    (s) =>
+      s.id.toLowerCase() === norm ||
+      s.label.toLowerCase() === norm ||
+      s.id.replace(/\s+/g, '').toLowerCase() === compact
   );
 }
 

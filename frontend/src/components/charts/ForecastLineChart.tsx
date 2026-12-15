@@ -27,6 +27,8 @@ import {
   FormattedTimeLabel,
 } from '../../utils/xAxisLabels';
 import { CompactLegendRow, CompactLegendItem, CompactLegendTier } from './CompactLegendRow';
+import { getSnapshotById } from '@shared/snapshots';
+import { formatYmShort } from '../../utils/snapshotUtils';
 
 // ── Design-system colour constants (backed by CSS theme tokens in index.css)
 const COLORS = {
@@ -553,7 +555,8 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
   visibility,
 }) => {
   const { charts } = labels;
-  const { productLevel, scope, apg, measure, timeGrain, compare } = useViewStore();
+  const { productLevel, scope, apg, measure, timeGrain, compare, snapshotId } = useViewStore();
+  const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
   const measureLabel = measure === 'value' ? 'Value (₹)' : measure === 'cases' ? 'Cases' : 'Units';
 
   const [zoomRange, setZoomRange] = useState<[number, number]>([0, 100]);
@@ -1140,7 +1143,7 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                       />
                     )}
 
-                    {/* "Today" marker at the actual/forecast boundary (non-overlay only) */}
+                    {/* "Today" / "Last actual" marker at the actual/forecast boundary (non-overlay only) */}
                     {!overlayMode && hasApiSeries && lastActualIndex >= 0 && currentPeriodIndex > 0 && currentPeriodIndex < chartData.length && (
                       <ReferenceLine
                         x={chartData[lastActualIndex].time}
@@ -1148,10 +1151,29 @@ export const ForecastLineChart: React.FC<ForecastLineChartProps> = ({
                         strokeDasharray="3 3"
                         strokeWidth={1}
                         label={{
-                          value: 'Today',
+                          value: activeSnapshot?.frozen ? charts.lastActual : 'Today',
                           position: 'insideTopRight',
                           fill: 'var(--color-text-secondary)',
                           fontSize: 10,
+                        }}
+                      />
+                    )}
+
+                    {/* "Last actual" cutoff marker when clamped snapshot horizon starts right after actualsCutoff */}
+                    {activeSnapshot?.frozen && hasApiSeries && lastActualIndex < 0 && chartData.length > 0 && (
+                      <ReferenceLine
+                        x={chartData[0].time}
+                        stroke="var(--color-border-strong)"
+                        strokeDasharray="3 3"
+                        strokeWidth={1.5}
+                        label={{
+                          value: labels.snapshot.lastActualWithCutoff(
+                            formatYmShort(activeSnapshot.actualsCutoff)
+                          ),
+                          position: 'insideTopLeft',
+                          fill: 'var(--color-text-secondary)',
+                          fontSize: 10,
+                          fontWeight: 500,
                         }}
                       />
                     )}

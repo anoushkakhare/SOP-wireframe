@@ -81,7 +81,7 @@ export const BottomDockInline: React.FC<BottomDockInlineProps> = ({
         <PlanningTable
           rows={tableData?.rows || []}
           period={tableData?.period || []}
-          currentMonthIndex={tableData?.currentMonthIndex || 5}
+          currentMonthIndex={tableData?.currentMonthIndex ?? 0}
           level={level}
           productLevelNum={productLevelNum}
           rowLabels={tableData?.rowLabels}

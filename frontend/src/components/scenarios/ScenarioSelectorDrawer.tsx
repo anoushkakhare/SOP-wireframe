@@ -31,6 +31,8 @@ import { useActivities } from '../../hooks/useActivities';
 import { useCycle } from '../../hooks/useCycle';
 import { useScenarioStore } from '../../store/scenarioStore';
 import { useUiStore } from '../../store/uiStore';
+import { useViewStore } from '../../store/viewStore';
+import { getSnapshotById } from '@shared/snapshots';
 import { loadActivityIntoEditor } from '../../utils/activityEditor';
 import { labels } from '../../constants/labels';
 
@@ -69,6 +71,10 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
   const { cycle } = useCycle();
   const { activeScenario, isBaselineOnly, customMixIds, toggleCustomMixItem, clearCustomMix } = useScenarioStore();
   const { setDeleteScenarioTarget, addToast } = useUiStore();
+  const snapshotId = useViewStore((s) => s.snapshotId);
+  const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
+  const isSnapshotReadOnly = Boolean(activeSnapshot?.frozen);
+  const snapshotDisabledTooltip = labels.snapshot.disabledTooltip(activeSnapshot?.label);
 
   const [mode, setMode] = useState<DrawerMode>('list');
   const [detailScenarioId, setDetailScenarioId] = useState<string | null>(null);
@@ -83,7 +89,7 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
 
   const { scenarioDrawer: l } = labels;
   const { toasts: actToasts } = labels.activity;
-  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked';
+  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked' || isSnapshotReadOnly;
 
   const committedScenario = useMemo(
     () => scenarios.find((s) => s.status === 'committed'),
@@ -206,20 +212,23 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
   };
 
   const handleEditActivity = (activity: Activity) => {
+    if (isSnapshotReadOnly) return;
     loadActivityIntoEditor(activity, undefined, handleClose);
   };
 
   const handleOpenVersion = (activity: Activity, snapshot: ActivityVersionSnapshot) => {
+    if (isSnapshotReadOnly) return;
     setVersionsTarget(null);
     loadActivityIntoEditor(activity, snapshot, handleClose);
   };
 
   const handleToggleActivity = (activity: Activity) => {
-    if (!isBaselineView) return;
+    if (!isBaselineView || isSnapshotReadOnly) return;
     toggleCustomMixItem(activity.id);
   };
 
   const handleDuplicateActivity = async (activity: Activity) => {
+    if (isSnapshotReadOnly) return;
     try {
       await duplicateActivity(activity.id);
       addToast(actToasts.duplicated, 'success');
@@ -229,6 +238,7 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
   };
 
   const handleRequestDeleteActivity = (item: Activity) => {
+    if (isSnapshotReadOnly) return;
     const usedBy = scenarios.filter((s) => (s.items || []).some((ref) => ref.activityId === item.id));
     if (usedBy.length > 0) {
       const names = usedBy.map((s) => `"${s.name}"`).join(', ');
@@ -261,6 +271,8 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
             committedScenario={committedScenario}
             initialSelectedIds={createInitialIds}
             isCycleFrozen={isCycleFrozen}
+            isSnapshotReadOnly={isSnapshotReadOnly}
+            snapshotDisabledTooltip={snapshotDisabledTooltip}
             isSubmitting={isCreating}
             onCancel={() => {
               setCreateInitialIds(undefined);
@@ -276,6 +288,8 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
             nodeById={nodeById}
             committedScenario={committedScenario}
             isCycleFrozen={isCycleFrozen}
+            isSnapshotReadOnly={isSnapshotReadOnly}
+            snapshotDisabledTooltip={snapshotDisabledTooltip}
             isUpdating={isUpdating}
             isCommitting={isCommitting}
             onBack={() => {
@@ -297,22 +311,28 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                   {isBaselineView && customMixIds.length >= 1 && (
                     <button
                       type="button"
+                      disabled={isSnapshotReadOnly}
+                      title={isSnapshotReadOnly ? snapshotDisabledTooltip : undefined}
                       onClick={() => {
+                        if (isSnapshotReadOnly) return;
                         setCreateInitialIds(customMixIds);
                         setMode('create');
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-card border border-primary-700 text-primary-700 bg-primary-50 hover:bg-primary-100 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-card border border-primary-700 text-primary-700 bg-primary-50 hover:bg-primary-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Save as scenario
                     </button>
                   )}
                   <button
                     type="button"
+                    disabled={isSnapshotReadOnly}
+                    title={isSnapshotReadOnly ? snapshotDisabledTooltip : undefined}
                     onClick={() => {
+                      if (isSnapshotReadOnly) return;
                       setCreateInitialIds(undefined);
                       setMode('create');
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-card bg-primary-700 text-white hover:bg-primary-800 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-card bg-primary-700 text-white hover:bg-primary-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Create scenario
@@ -350,6 +370,8 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                       isActive={Boolean(activeScenario?.id && activeScenario.id === scen.id)}
                       outdatedItems={getOutdatedItems(scen)}
                       isUpdating={isUpdating}
+                      readOnly={isSnapshotReadOnly}
+                      readOnlyTooltip={snapshotDisabledTooltip}
                       onSelect={(s) => {
                         setDetailScenarioId(s.id);
                         setMode('detail');
@@ -390,7 +412,9 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                       activity={act}
                       drivers={drivers}
                       nodeById={nodeById}
-                      readOnly={!isBaselineView}
+                      readOnly={!isBaselineView || isSnapshotReadOnly}
+                      actionsDisabled={isSnapshotReadOnly}
+                      actionsDisabledTooltip={snapshotDisabledTooltip}
                       onToggleEnabled={handleToggleActivity}
                       onEdit={handleEditActivity}
                       onVersions={setVersionsTarget}
@@ -430,7 +454,9 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
                       activity={adj}
                       drivers={drivers}
                       nodeById={nodeById}
-                      readOnly={!isBaselineView}
+                      readOnly={!isBaselineView || isSnapshotReadOnly}
+                      actionsDisabled={isSnapshotReadOnly}
+                      actionsDisabledTooltip={snapshotDisabledTooltip}
                       onToggleEnabled={handleToggleActivity}
                       onEdit={handleEditActivity}
                       onVersions={setVersionsTarget}
@@ -450,6 +476,8 @@ export const ScenarioSelectorDrawer: React.FC<ScenarioSelectorDrawerProps> = ({
         onClose={() => setVersionsTarget(null)}
         fetchVersions={getActivityVersions}
         onOpenVersion={handleOpenVersion}
+        readOnly={isSnapshotReadOnly}
+        readOnlyTooltip={snapshotDisabledTooltip}
       />
 
       <DeleteActivityModal

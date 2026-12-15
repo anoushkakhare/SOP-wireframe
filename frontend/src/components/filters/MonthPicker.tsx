@@ -4,9 +4,14 @@ import {
   YEARS,
   getWeeksInYear,
   isPeriodActualized,
+  isPeriodInHorizon,
   isYearFullyActualized,
+  isYearInHorizon,
   normalizeGrain,
 } from '../../utils/dateRange';
+import { getSnapshotById } from '@shared/snapshots';
+import { useViewStore } from '../../store/viewStore';
+import { labels } from '../../constants/labels';
 
 interface MonthPickerProps {
   label: string;
@@ -24,6 +29,11 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
   className,
 }) => {
   const g = normalizeGrain(grain);
+  const snapshotId = useViewStore((s) => s.snapshotId);
+  const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
+  const horizonStart = activeSnapshot?.frozen ? activeSnapshot.horizonStart : undefined;
+  const horizonEnd = activeSnapshot?.frozen ? activeSnapshot.horizonEnd : undefined;
+  const actualsCutoff = activeSnapshot?.frozen ? activeSnapshot.actualsCutoff : undefined;
 
   const containerClass =
     className !== undefined
@@ -56,13 +66,14 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
           className="w-full text-xs font-semibold text-text-primary bg-transparent focus:outline-none cursor-pointer border-b border-border pb-0.5"
         >
           {YEARS.map((y) => {
-            const act = isPeriodActualized(`FY${y}`, 'year');
+            const act = isPeriodActualized(`FY${y}`, 'year', actualsCutoff);
+            const outOfHorizon = !isYearInHorizon(y, horizonStart, horizonEnd);
             return (
               <option
                 key={y}
                 value={y}
-                disabled={act.actualized}
-                title={act.tooltip}
+                disabled={act.actualized || outOfHorizon}
+                title={outOfHorizon ? labels.snapshot.outsideHorizonTooltip : act.tooltip}
                 className="text-text-primary bg-surface disabled:text-text-secondary/50"
               >
                 {y}
@@ -93,13 +104,14 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
             className="w-1/2 text-xs font-semibold text-text-primary bg-transparent focus:outline-none cursor-pointer border-b border-border pb-0.5"
           >
             {(['H1', 'H2'] as const).map((h) => {
-              const act = isPeriodActualized(`${h} ${currentYear}`, 'half');
+              const act = isPeriodActualized(`${h} ${currentYear}`, 'half', actualsCutoff);
+              const outOfHorizon = !isPeriodInHorizon(`${h} ${currentYear}`, 'half', horizonStart, horizonEnd);
               return (
                 <option
                   key={h}
                   value={h}
-                  disabled={act.actualized}
-                  title={act.tooltip}
+                  disabled={act.actualized || outOfHorizon}
+                  title={outOfHorizon ? labels.snapshot.outsideHorizonTooltip : act.tooltip}
                   className="text-text-primary bg-surface disabled:text-text-secondary/50"
                 >
                   {h}
@@ -114,13 +126,14 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
             className="w-1/2 text-xs font-semibold text-text-primary bg-transparent focus:outline-none cursor-pointer border-b border-border pb-0.5"
           >
             {YEARS.map((y) => {
-              const act = isYearFullyActualized(y, 'half');
+              const act = isYearFullyActualized(y, 'half', actualsCutoff);
+              const outOfHorizon = !isYearInHorizon(y, horizonStart, horizonEnd);
               return (
                 <option
                   key={y}
                   value={y}
-                  disabled={act.actualized}
-                  title={act.tooltip}
+                  disabled={act.actualized || outOfHorizon}
+                  title={outOfHorizon ? labels.snapshot.outsideHorizonTooltip : act.tooltip}
                   className="text-text-primary bg-surface disabled:text-text-secondary/50"
                 >
                   {y}
@@ -153,13 +166,14 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
             className="w-1/2 text-xs font-semibold text-text-primary bg-transparent focus:outline-none cursor-pointer border-b border-border pb-0.5"
           >
             {quarters.map((q) => {
-              const act = isPeriodActualized(`${q} ${currentYear}`, 'quarter');
+              const act = isPeriodActualized(`${q} ${currentYear}`, 'quarter', actualsCutoff);
+              const outOfHorizon = !isPeriodInHorizon(`${q} ${currentYear}`, 'quarter', horizonStart, horizonEnd);
               return (
                 <option
                   key={q}
                   value={q}
-                  disabled={act.actualized}
-                  title={act.tooltip}
+                  disabled={act.actualized || outOfHorizon}
+                  title={outOfHorizon ? labels.snapshot.outsideHorizonTooltip : act.tooltip}
                   className="text-text-primary bg-surface disabled:text-text-secondary/50"
                 >
                   {q}
@@ -174,13 +188,14 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
             className="w-1/2 text-xs font-semibold text-text-primary bg-transparent focus:outline-none cursor-pointer border-b border-border pb-0.5"
           >
             {YEARS.map((y) => {
-              const act = isYearFullyActualized(y, 'quarter');
+              const act = isYearFullyActualized(y, 'quarter', actualsCutoff);
+              const outOfHorizon = !isYearInHorizon(y, horizonStart, horizonEnd);
               return (
                 <option
                   key={y}
                   value={y}
-                  disabled={act.actualized}
-                  title={act.tooltip}
+                  disabled={act.actualized || outOfHorizon}
+                  title={outOfHorizon ? labels.snapshot.outsideHorizonTooltip : act.tooltip}
                   className="text-text-primary bg-surface disabled:text-text-secondary/50"
                 >
                   {y}
@@ -218,13 +233,14 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
             className="w-1/2 text-xs font-semibold text-text-primary bg-transparent focus:outline-none cursor-pointer border-b border-border pb-0.5"
           >
             {weekOptions.map((w) => {
-              const act = isPeriodActualized(`${w} ${currentYear}`, 'week');
+              const act = isPeriodActualized(`${w} ${currentYear}`, 'week', actualsCutoff);
+              const outOfHorizon = !isPeriodInHorizon(`${w} ${currentYear}`, 'week', horizonStart, horizonEnd);
               return (
                 <option
                   key={w}
                   value={w}
-                  disabled={act.actualized}
-                  title={act.tooltip}
+                  disabled={act.actualized || outOfHorizon}
+                  title={outOfHorizon ? labels.snapshot.outsideHorizonTooltip : act.tooltip}
                   className="text-text-primary bg-surface disabled:text-text-secondary/50"
                 >
                   {w}
@@ -245,13 +261,14 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
             className="w-1/2 text-xs font-semibold text-text-primary bg-transparent focus:outline-none cursor-pointer border-b border-border pb-0.5"
           >
             {YEARS.map((y) => {
-              const act = isYearFullyActualized(y, 'week');
+              const act = isYearFullyActualized(y, 'week', actualsCutoff);
+              const outOfHorizon = !isYearInHorizon(y, horizonStart, horizonEnd);
               return (
                 <option
                   key={y}
                   value={y}
-                  disabled={act.actualized}
-                  title={act.tooltip}
+                  disabled={act.actualized || outOfHorizon}
+                  title={outOfHorizon ? labels.snapshot.outsideHorizonTooltip : act.tooltip}
                   className="text-text-primary bg-surface disabled:text-text-secondary/50"
                 >
                   {y}
@@ -282,13 +299,14 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
           className="w-1/2 text-xs font-semibold text-text-primary bg-transparent focus:outline-none cursor-pointer border-b border-border pb-0.5"
         >
           {MONTHS.map((m) => {
-            const act = isPeriodActualized(`${m} ${currentYear}`, 'month');
+            const act = isPeriodActualized(`${m} ${currentYear}`, 'month', actualsCutoff);
+            const outOfHorizon = !isPeriodInHorizon(`${m} ${currentYear}`, 'month', horizonStart, horizonEnd);
             return (
               <option
                 key={m}
                 value={m}
-                disabled={act.actualized}
-                title={act.tooltip}
+                disabled={act.actualized || outOfHorizon}
+                title={outOfHorizon ? labels.snapshot.outsideHorizonTooltip : act.tooltip}
                 className="text-text-primary bg-surface disabled:text-text-secondary/50"
               >
                 {m}
@@ -303,13 +321,14 @@ export const MonthPicker: React.FC<MonthPickerProps> = ({
           className="w-1/2 text-xs font-semibold text-text-primary bg-transparent focus:outline-none cursor-pointer border-b border-border pb-0.5"
         >
           {YEARS.map((y) => {
-            const act = isYearFullyActualized(y, 'month');
+            const act = isYearFullyActualized(y, 'month', actualsCutoff);
+            const outOfHorizon = !isYearInHorizon(y, horizonStart, horizonEnd);
             return (
               <option
                 key={y}
                 value={y}
-                disabled={act.actualized}
-                title={act.tooltip}
+                disabled={act.actualized || outOfHorizon}
+                title={outOfHorizon ? labels.snapshot.outsideHorizonTooltip : act.tooltip}
                 className="text-text-primary bg-surface disabled:text-text-secondary/50"
               >
                 {y}

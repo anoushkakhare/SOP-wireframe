@@ -16,6 +16,8 @@ interface ScenarioDetailViewProps {
   nodeById: Map<string, HierarchyNode>;
   committedScenario?: Scenario;
   isCycleFrozen: boolean;
+  isSnapshotReadOnly?: boolean;
+  snapshotDisabledTooltip?: string;
   isUpdating: boolean;
   isCommitting: boolean;
   onBack: () => void;
@@ -30,6 +32,8 @@ export const ScenarioDetailView: React.FC<ScenarioDetailViewProps> = ({
   nodeById,
   committedScenario,
   isCycleFrozen,
+  isSnapshotReadOnly = false,
+  snapshotDisabledTooltip,
   isUpdating,
   isCommitting,
   onBack,
@@ -52,6 +56,7 @@ export const ScenarioDetailView: React.FC<ScenarioDetailViewProps> = ({
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSnapshotReadOnly) return;
     const trimmed = name.trim();
     if (!trimmed) {
       setNameError('Enter a scenario name.');
@@ -66,6 +71,7 @@ export const ScenarioDetailView: React.FC<ScenarioDetailViewProps> = ({
   };
 
   const handleUpdateItemVersion = async (activityId: string, latestVersion: number) => {
+    if (isSnapshotReadOnly) return;
     const nextItems = scenario.items.map((ref) =>
       ref.activityId === activityId ? { ...ref, version: latestVersion } : ref
     );
@@ -108,15 +114,18 @@ export const ScenarioDetailView: React.FC<ScenarioDetailViewProps> = ({
           <input
             type="text"
             value={name}
+            disabled={isSnapshotReadOnly}
+            title={isSnapshotReadOnly ? snapshotDisabledTooltip : undefined}
             onChange={(e) => {
               setName(e.target.value);
               setNameError('');
             }}
-            className="flex-1 px-3 py-1.5 text-xs bg-surface border border-border rounded-card focus:outline-none focus:border-primary-700"
+            className="flex-1 px-3 py-1.5 text-xs bg-surface border border-border rounded-card focus:outline-none focus:border-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
           />
           <button
             type="submit"
-            disabled={!nameChanged || isUpdating}
+            disabled={isSnapshotReadOnly || !nameChanged || isUpdating}
+            title={isSnapshotReadOnly ? snapshotDisabledTooltip : undefined}
             className="px-3 py-1.5 text-xs font-semibold rounded-card bg-primary-700 text-white hover:bg-primary-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             Save
@@ -132,7 +141,13 @@ export const ScenarioDetailView: React.FC<ScenarioDetailViewProps> = ({
             type="button"
             disabled={isCycleFrozen || isCommitting}
             onClick={handleCommitClick}
-            title={isCycleFrozen ? 'Planning cycle is frozen or locked' : 'Commit this scenario'}
+            title={
+              isSnapshotReadOnly
+                ? snapshotDisabledTooltip
+                : isCycleFrozen
+                  ? 'Planning cycle is frozen or locked'
+                  : 'Commit this scenario'
+            }
             className="w-full py-2 px-3 rounded-card text-xs font-semibold flex items-center justify-center gap-1.5 bg-primary-700 text-white hover:bg-primary-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             <CloudUpload className="w-3.5 h-3.5" />
@@ -228,9 +243,10 @@ export const ScenarioDetailView: React.FC<ScenarioDetailViewProps> = ({
                     </span>
                     <button
                       type="button"
-                      disabled={isUpdating}
+                      disabled={isSnapshotReadOnly || isUpdating}
+                      title={isSnapshotReadOnly ? snapshotDisabledTooltip : undefined}
                       onClick={() => handleUpdateItemVersion(ref.activityId, act.version)}
-                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-card bg-amber-100 text-amber-900 hover:bg-amber-200 disabled:opacity-50 cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-card bg-amber-100 text-amber-900 hover:bg-amber-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0"
                     >
                       <RefreshCw className="w-3 h-3" />
                       Update to v{act.version}

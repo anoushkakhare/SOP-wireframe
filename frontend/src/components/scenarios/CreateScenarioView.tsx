@@ -19,6 +19,8 @@ interface CreateScenarioViewProps {
   committedScenario?: Scenario;
   initialSelectedIds?: string[];
   isCycleFrozen: boolean;
+  isSnapshotReadOnly?: boolean;
+  snapshotDisabledTooltip?: string;
   isSubmitting: boolean;
   onCancel: () => void;
   onCreate: (dto: CreateScenarioDto) => Promise<void>;
@@ -31,6 +33,8 @@ export const CreateScenarioView: React.FC<CreateScenarioViewProps> = ({
   committedScenario,
   initialSelectedIds,
   isCycleFrozen,
+  isSnapshotReadOnly = false,
+  snapshotDisabledTooltip,
   isSubmitting,
   onCancel,
   onCreate,
@@ -285,8 +289,9 @@ export const CreateScenarioView: React.FC<CreateScenarioViewProps> = ({
         </button>
         <button
           type="submit"
-          disabled={isSubmitting}
-          className="px-3.5 py-1.5 text-xs font-semibold rounded-card bg-primary-700 text-white hover:bg-primary-800 disabled:opacity-50 cursor-pointer"
+          disabled={isSubmitting || isSnapshotReadOnly}
+          title={isSnapshotReadOnly ? snapshotDisabledTooltip : undefined}
+          className="px-3.5 py-1.5 text-xs font-semibold rounded-card bg-primary-700 text-white hover:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         >
           {isSubmitting ? 'Creating…' : confirmReplace ? 'Confirm & Create' : 'Create scenario'}
         </button>

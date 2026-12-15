@@ -297,13 +297,22 @@ function weekEndIso(period: string): string | null {
  */
 export function isPeriodActualized(
   period: string,
-  grain: TimeGrain | string = 'month'
+  grain: TimeGrain | string = 'month',
+  actualsCutoffYm?: string
 ): { actualized: boolean; tooltip?: string } {
   const g = normalizeGrain(grain);
-  const cutoffYm = ACTUALS_CUTOFF.slice(0, 7); // '2026-11'
+  const cutoffYm = actualsCutoffYm || ACTUALS_CUTOFF.slice(0, 7); // '2026-11'
+  const isCutoffInclusive = Boolean(actualsCutoffYm);
 
   if (g === 'week') {
     const endIso = weekEndIso(period);
+    if (isCutoffInclusive) {
+      const endYm = endIso ? endIso.slice(0, 7) : null;
+      if (endYm && endYm <= cutoffYm) {
+        return { actualized: true, tooltip: 'Actualized' };
+      }
+      return { actualized: false };
+    }
     if (endIso && endIso < ACTUALS_CUTOFF) {
       return { actualized: true, tooltip: 'Actualized' };
     }
@@ -313,7 +322,7 @@ export function isPeriodActualized(
   if (g === 'month') {
     const startMy = periodToMonthYear(period, 'start');
     const ym = monthYearToYm(startMy);
-    if (ym && ym < cutoffYm) {
+    if (ym && (isCutoffInclusive ? ym <= cutoffYm : ym < cutoffYm)) {
       return { actualized: true, tooltip: 'Actualized' };
     }
     return { actualized: false };
@@ -322,7 +331,7 @@ export function isPeriodActualized(
   // Coarse grains: quarter, half, year
   const startMy = periodToMonthYear(period, 'start');
   const startYm = monthYearToYm(startMy);
-  if (startYm && startYm < cutoffYm) {
+  if (startYm && (isCutoffInclusive ? startYm <= cutoffYm : startYm < cutoffYm)) {
     return {
       actualized: true,
       tooltip: 'Contains actualized months – switch to Month',
@@ -333,7 +342,8 @@ export function isPeriodActualized(
 
 export function isYearFullyActualized(
   year: number,
-  grain: TimeGrain | string = 'month'
+  grain: TimeGrain | string = 'month',
+  actualsCutoffYm?: string
 ): { actualized: boolean; tooltip?: string } {
   const g = normalizeGrain(grain);
   const periods = getGrainPeriods(g).filter((p) => {
@@ -341,11 +351,87 @@ export function isYearFullyActualized(
     return norm.endsWith(String(year));
   });
   if (periods.length === 0) return { actualized: false };
-  const results = periods.map((p) => isPeriodActualized(p, g));
+  const results = periods.map((p) => isPeriodActualized(p, g, actualsCutoffYm));
   if (results.every((r) => r.actualized)) {
     return { actualized: true, tooltip: results[0]?.tooltip };
   }
   return { actualized: false };
+}
+
+function periodBoundsYm(period: string): { startYm: string | null; endYm: string | null } {
+  const startYm = monthYearToYm(periodToMonthYear(period, 'start'));
+  const endYm = monthYearToYm(periodToMonthYear(period, 'end'));
+  return { startYm, endYm };
+}
+
+export function isPeriodInHorizon(
+  period: string,
+  grain: TimeGrain | string = 'month',
+  horizonStart?: string,
+  horizonEnd?: string
+): boolean {
+  if (!horizonStart || !horizonEnd) return true;
+  const g = normalizeGrain(grain);
+  if (g === 'month') {
+    const ym = monthYearToYm(periodToMonthYear(period, 'start'));
+    return ym ? ym >= horizonStart && ym <= horizonEnd : true;
+  }
+  const { startYm, endYm } = periodBoundsYm(period);
+  if (!startYm || !endYm) return true;
+  return endYm >= horizonStart && startYm <= horizonEnd;
+}
+
+export function isYearInHorizon(
+  year: number,
+  horizonStart?: string,
+  horizonEnd?: string
+): boolean {
+  if (!horizonStart || !horizonEnd) return true;
+  const startYr = parseInt(horizonStart.slice(0, 4), 10);
+  const endYr = parseInt(horizonEnd.slice(0, 4), 10);
+  return year >= startYr && year <= endYr;
+}
+
+export function getSnapshotHorizonIndices(
+  grain: TimeGrain | string,
+  horizonStart: string,
+  horizonEnd: string
+): [number, number] {
+  const g = normalizeGrain(grain);
+  const periods = getGrainPeriods(g);
+  let minIdx = -1;
+  let maxIdx = -1;
+  periods.forEach((p, idx) => {
+    if (isPeriodInHorizon(p, g, horizonStart, horizonEnd)) {
+      if (minIdx === -1) minIdx = idx;
+      maxIdx = idx;
+    }
+  });
+  if (minIdx === -1) return [0, Math.max(1, periods.length - 1)];
+  if (maxIdx <= minIdx) maxIdx = Math.min(periods.length - 1, minIdx + 1);
+  if (maxIdx - minIdx + 1 > 104) {
+    maxIdx = minIdx + 103;
+  }
+  return [minIdx, maxIdx];
+}
+
+export function getSnapshotHorizonRangeForGrain(
+  horizonStart: string,
+  horizonEnd: string,
+  grain?: TimeGrain | string
+): {
+  from: string;
+  to: string;
+  range: [number, number];
+} {
+  const g = normalizeGrain(grain);
+  const periods = getGrainPeriods(g);
+  const [minIdx, maxIdx] = getSnapshotHorizonIndices(g, horizonStart, horizonEnd);
+  return {
+    from: periods[minIdx],
+    to: periods[maxIdx],
+    range: [minIdx, maxIdx],
+  };
 }
 
 export function clipRangeToForecast(

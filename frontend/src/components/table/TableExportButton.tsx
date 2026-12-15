@@ -23,7 +23,7 @@ export const TableExportButton: React.FC<TableExportButtonProps> = ({ tableData 
   const [includeContext, setIncludeContext] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
 
-  const { productLevel, scope, apg, measure, timeGrain, compare } = useViewStore();
+  const { productLevel, scope, apg, measure, timeGrain, compare, snapshotId: viewSnapshotId } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { mode, hiddenRows, draftEdits } = useTableStore();
   const { activeScenario, isBaselineOnly, customMixIds } = useScenarioStore();
@@ -43,6 +43,7 @@ export const TableExportButton: React.FC<TableExportButtonProps> = ({ tableData 
         const isBaseline = isBaselineOnly || !activeScenario || activeScenario.status === 'committed';
         const scenarioId = isBaseline ? 'baseline' : activeScenario.id;
         const itemIds = isBaseline && customMixIds.length > 0 ? customMixIds.join(',') : undefined;
+        const resolvedSnapshotId = getSnapshotById(viewSnapshotId)?.id;
         targetData = await tableService.getTable({
           productLevel,
           apg: apg.join(',') || undefined,
@@ -50,8 +51,8 @@ export const TableExportButton: React.FC<TableExportButtonProps> = ({ tableData 
           measure,
           from: appliedFilters.startDate,
           to: appliedFilters.endDate,
-          planningCycle: appliedFilters.planningCycle,
-          snapshotId: getSnapshotById(appliedFilters.planningCycle)?.id,
+          planningCycle: resolvedSnapshotId || appliedFilters.planningCycle,
+          snapshotId: resolvedSnapshotId,
           compareTo,
           activity: appliedFilters.activity,
           scenarioId,

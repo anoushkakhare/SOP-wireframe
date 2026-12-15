@@ -100,6 +100,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     activityMode,
     activityDraft,
     activityPreviewFuLines,
+    snapshotId: viewSnapshotId,
   } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { draftEdits, savedEdits } = useTableStore();
@@ -112,14 +113,20 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     : (isBaseline && customMixIds.length > 0 ? customMixIds.join(',') : undefined);
   const excludeCommitted = Boolean(reviewContext);
 
-  const edits = Object.keys(draftEdits).length > 0 ? draftEdits : savedEdits;
+  const activeSnapshot = getSnapshotById(viewSnapshotId);
+  const snapshotId = activeSnapshot?.id;
+  const effectivePlanningCycle = snapshotId || appliedFilters.planningCycle;
+  const edits = activeSnapshot?.frozen
+    ? {}
+    : Object.keys(draftEdits).length > 0
+      ? draftEdits
+      : savedEdits;
 
   const scopeStr = scope.join(',') || undefined;
   const apgStr = apg.join(',') || undefined;
   const from = appliedFilters.startDate;
   const to = appliedFilters.endDate;
   const compareTo = compare.on && compare.b ? compare.b : undefined;
-  const snapshotId = getSnapshotById(appliedFilters.planningCycle)?.id;
   const isEntryPanelOpen = activityMode !== 'none' && Boolean(activityDraft?.scope);
   const isHighlightActive = highlightChanges && !compareTo;
   const highlightScopeStr = isHighlightActive
@@ -135,7 +142,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     measure,
     from,
     to,
-    planningCycle: appliedFilters.planningCycle,
+    planningCycle: effectivePlanningCycle,
     snapshotId,
     compareTo,
     activity: appliedFilters.activity,
@@ -154,7 +161,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     measure,
     from,
     to,
-    appliedFilters.planningCycle,
+    effectivePlanningCycle,
     snapshotId,
     compareTo,
     appliedFilters.activity,
@@ -192,7 +199,8 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
     measure,
     from,
     to,
-    appliedFilters.planningCycle,
+    effectivePlanningCycle,
+    snapshotId,
     compareTo,
     appliedFilters.activity,
     scenarioId,
@@ -209,7 +217,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
   });
 
   const stackedBarBaselineQuery = useQuery({
-    queryKey: ['stacked-bar-baseline', productLevel, highlightScopeStr, timeGrain, measure, from, to, appliedFilters.planningCycle, appliedFilters.activity, salesBasis, packView],
+    queryKey: ['stacked-bar-baseline', productLevel, highlightScopeStr, timeGrain, measure, from, to, effectivePlanningCycle, snapshotId, appliedFilters.activity, salesBasis, packView],
     queryFn: () =>
       chartService.getStackedBar({
         ...highlightParams,
@@ -233,7 +241,7 @@ export function useChartData(hierarchyNodes: HierarchyNode[] = []) {
   });
 
   const treemapBaselineQuery = useQuery({
-    queryKey: ['treemap-baseline', productLevel, highlightScopeStr, timeGrain, measure, from, to, appliedFilters.planningCycle, appliedFilters.activity, salesBasis, packView],
+    queryKey: ['treemap-baseline', productLevel, highlightScopeStr, timeGrain, measure, from, to, effectivePlanningCycle, snapshotId, appliedFilters.activity, salesBasis, packView],
     queryFn: () =>
       chartService.getTreemap({
         ...highlightParams,

@@ -15,6 +15,8 @@ interface ActivityCardProps {
   drivers: DemandDriver[];
   nodeById: Map<string, HierarchyNode>;
   readOnly?: boolean;
+  actionsDisabled?: boolean;
+  actionsDisabledTooltip?: string;
   onToggleEnabled: (activity: Activity) => void;
   onEdit: (activity: Activity) => void;
   onVersions: (activity: Activity) => void;
@@ -27,6 +29,8 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   drivers,
   nodeById,
   readOnly = false,
+  actionsDisabled = false,
+  actionsDisabledTooltip,
   onToggleEnabled,
   onEdit,
   onVersions,
@@ -65,7 +69,10 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           </span>
         </div>
 
-        <label className={`inline-flex items-center gap-1.5 shrink-0 select-none ${readOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+        <label
+          title={readOnly && actionsDisabled ? actionsDisabledTooltip : undefined}
+          className={`inline-flex items-center gap-1.5 shrink-0 select-none ${readOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+        >
           <span className="text-[10px] font-medium text-text-secondary">{l.enabledLabel}</span>
           <button
             type="button"
@@ -117,10 +124,11 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => onEdit(activity)}
-            title={l.edit}
+            disabled={actionsDisabled}
+            onClick={() => !actionsDisabled && onEdit(activity)}
+            title={actionsDisabled ? actionsDisabledTooltip : l.edit}
             aria-label={`${l.edit}: ${activity.name}`}
-            className="w-6 h-6 flex items-center justify-center rounded-card border border-border hover:border-primary-700 hover:bg-primary-50 text-text-secondary hover:text-primary-700 transition-colors"
+            className="w-6 h-6 flex items-center justify-center rounded-card border border-border hover:border-primary-700 hover:bg-primary-50 text-text-secondary hover:text-primary-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Edit2 className="w-3 h-3" />
           </button>
@@ -135,19 +143,21 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onDuplicate(activity)}
-            title={l.duplicate}
+            disabled={actionsDisabled}
+            onClick={() => !actionsDisabled && onDuplicate(activity)}
+            title={actionsDisabled ? actionsDisabledTooltip : l.duplicate}
             aria-label={`${l.duplicate}: ${activity.name}`}
-            className="w-6 h-6 flex items-center justify-center rounded-card border border-border hover:border-primary-700 hover:bg-primary-50 text-text-secondary hover:text-primary-700 transition-colors"
+            className="w-6 h-6 flex items-center justify-center rounded-card border border-border hover:border-primary-700 hover:bg-primary-50 text-text-secondary hover:text-primary-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Copy className="w-3 h-3" />
           </button>
           <button
             type="button"
-            onClick={() => onDelete(activity)}
-            title={l.delete}
+            disabled={actionsDisabled}
+            onClick={() => !actionsDisabled && onDelete(activity)}
+            title={actionsDisabled ? actionsDisabledTooltip : l.delete}
             aria-label={`${l.delete}: ${activity.name}`}
-            className="w-6 h-6 flex items-center justify-center rounded-card border border-border hover:border-negative hover:bg-negative-bg text-text-secondary hover:text-negative transition-colors"
+            className="w-6 h-6 flex items-center justify-center rounded-card border border-border hover:border-negative hover:bg-negative-bg text-text-secondary hover:text-negative transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Trash2 className="w-3 h-3" />
           </button>

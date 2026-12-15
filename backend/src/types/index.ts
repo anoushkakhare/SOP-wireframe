@@ -1,9 +1,10 @@
 export type Role = 'demand_planner' | 'leadership';
 
 export type ProductLevelNum = 1 | 2 | 3 | 4 | 5;
-export type Uom = 'units' | 'volume' | 'revenue' | 'cases' | 'value';
+export type Uom = 'units' | 'volume' | 'revenue' | 'cases' | 'tons' | 'value';
 export type TimeGrain = 'year' | 'half' | 'half_year' | 'quarter' | 'month' | 'week';
-export type Measure = 'cases' | 'units' | 'value';
+export type Measure = 'cases' | 'units' | 'tons' | 'value';
+export type CurrencyCode = 'INR' | 'USD' | 'EUR';
 
 // Keep old aliases for backward compat during migration
 export type ProductLevel = 'brand' | 'product';
@@ -352,6 +353,7 @@ export interface PlanningTableRow {
   customer: string;
   apg?: string;
   unitsPerCase?: number;
+  kgPerUnit?: number;
   price?: number;
   definitions: {
     opportunity: Record<string, number>;
@@ -413,6 +415,7 @@ export interface DraftEditOverlay {
   sop?: string;
   forecastGroup?: string;
   unitsPerCase?: number;
+  kgPerUnit?: number;
   price?: number;
 }
 
@@ -423,6 +426,7 @@ export interface DataQueryParams {
   apg?: string;          // comma-separated APG names
   timeGrain?: TimeGrain | string;
   measure?: Measure | string;
+  currency?: CurrencyCode | string;
   uom?: Uom | string;
   from?: string;
   to?: string;

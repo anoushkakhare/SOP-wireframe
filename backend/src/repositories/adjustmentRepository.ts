@@ -316,6 +316,7 @@ export class AdjustmentRepository {
       apg: filters.apg,
       timeGrain: filters.timeGrain,
       measure: filters.measure,
+      currency: filters.currency,
       from: filters.from,
       to: filters.to,
       activity: filters.activity,

@@ -401,6 +401,7 @@ export const labels = {
     disabledReasons: {
       reviewMode: 'Table editing disabled in review mode',
       cycleFrozen: 'Table editing disabled while cycle is frozen or locked',
+      snapshotReadOnly: 'Editing is disabled while viewing a snapshot',
       compareMode: 'Table editing disabled in compare mode',
       timeGrain: 'Switch to Month or Week to edit',
     },
@@ -1098,5 +1099,29 @@ export const labels = {
       instructionsSheet: 'Instructions',
       templateSheet: 'Template',
     },
+  },
+
+  // ─── Snapshots ────────────────────────────────────────────────────────
+  snapshot: {
+    cycleCardLabel: 'Cycle',
+    pickerAriaLabel: 'Select forecast cycle or snapshot',
+    currentName: 'MRF 1226',
+    currentOption: (label: string) => `${label} · Current`,
+    optionLabel: (label: string, horizon: string, months: number) =>
+      `${label} · ${horizon} · ${months} ${months === 1 ? 'month' : 'months'}`,
+    bannerText: (label: string, horizon: string) =>
+      `Viewing snapshot ${label} · ${horizon} · read-only`,
+    backToCurrent: 'Back to current',
+    viewingLockedLabel: (label: string) => `Viewing: ${label}`,
+    viewingLockedTooltip: (label: string) =>
+      `Locked while viewing snapshot ${label} (read-only)`,
+    disabledTooltip: (label?: string) =>
+      label
+        ? `Disabled while viewing snapshot ${label} (read-only)`
+        : 'Disabled while viewing a snapshot (read-only)',
+    outsideHorizonTooltip: 'Outside snapshot horizon',
+    lastActualWithCutoff: (cutoff: string) => `Last actual (${cutoff})`,
+    exportReportHeaderTitle: (baseTitle: string, label: string) =>
+      `${baseTitle} · ${label}`,
   },
 } as const;

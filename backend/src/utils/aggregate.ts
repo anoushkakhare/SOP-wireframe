@@ -13,6 +13,12 @@ import {
   isMonthActualInSnapshot,
   isMonthInHorizon,
 } from '../shared/snapshots';
+import {
+  convertFromBaseUnits,
+  normalizeCurrency,
+  normalizeMeasure,
+} from '../shared/measure';
+export { normalizeMeasure };
 
 export type MasterItem = typeof masterData.items[number];
 
@@ -88,15 +94,6 @@ export function normalizeGrain(grain?: string): 'year' | 'half' | 'quarter' | 'm
   if (g === 'month') return 'month';
   if (g === 'week') return 'week';
   return 'month';
-}
-
-/** Normalize measure name */
-export function normalizeMeasure(measure?: string): 'cases' | 'units' | 'value' {
-  if (!measure) return 'units';
-  const m = measure.toLowerCase().trim();
-  if (m === 'cases') return 'cases';
-  if (m === 'value' || m === 'revenue') return 'value';
-  return 'units';
 }
 
 /** Normalize period label for matching */
@@ -332,6 +329,7 @@ export interface AggregateParams {
   apg?: string;
   timeGrain?: string;
   measure?: string;
+  currency?: string;
   from?: string;
   to?: string;
   planningCycle?: string;
@@ -469,9 +467,10 @@ export const APG_DISPLAY_NAMES: Record<string, string> = {
 };
 
 export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
-  const { scope, level = 3, apg, timeGrain, measure, from, to, planningCycle, activity } = params;
+  const { scope, level = 3, apg, timeGrain, measure, currency, from, to, planningCycle, activity } = params;
   const normGrain = normalizeGrain(timeGrain);
   const normMeas = normalizeMeasure(measure);
+  const normCurr = normalizeCurrency(currency);
   const normCycle = (planningCycle || 'Current cycle').toLowerCase().trim();
   const normActivity = (activity || 'Demand driver').toLowerCase().trim();
   const snapshot: ForecastSnapshot | undefined = getSnapshotById(
@@ -738,6 +737,7 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
     g.items.push(it);
 
     const unitsPerCase = it.unitsPerCase || 12;
+    const kgPerUnit = it.kgPerUnit || 0.5;
     const price = it.price || 100;
 
     const isActualsCycle = normCycle.includes('actual');
@@ -769,11 +769,13 @@ export function aggregate(params: AggregateParams = {}): AggregatedGroup[] {
     }
     const factor = (snapshot ? snapshot.driftFactor : cycleFactor) * activityFactor;
 
-    const convert = (baseUnits: number): number => {
-      if (normMeas === 'cases') return baseUnits / unitsPerCase;
-      if (normMeas === 'value') return baseUnits * price;
-      return baseUnits;
-    };
+    const convert = (baseUnits: number): number =>
+      convertFromBaseUnits(baseUnits, normMeas, {
+        unitsPerCase,
+        kgPerUnit,
+        price,
+        currency: normCurr,
+      });
 
     // Aggregate for each active period
     for (const p of activePeriods) {

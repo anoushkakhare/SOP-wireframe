@@ -28,6 +28,7 @@ function extractParams(req: AuthenticatedRequest): DataQueryParams {
     apg: req.query.apg as string | undefined,
     timeGrain: req.query.timeGrain as string | undefined,
     measure: (req.query.measure || req.query.uom) as string | undefined,
+    currency: req.query.currency as string | undefined,
     from: req.query.from as string | undefined,
     to: req.query.to as string | undefined,
     planningCycle: req.query.planningCycle as string | undefined,

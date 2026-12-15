@@ -3,9 +3,12 @@ import { MonthPicker } from './MonthPicker';
 import {
   dateStringToMonthIndex,
   getGrainPeriods,
+  getSnapshotHorizonIndices,
   normalizeGrain,
   YEARS,
 } from '../../utils/dateRange';
+import { getSnapshotById } from '@shared/snapshots';
+import { useViewStore } from '../../store/viewStore';
 import { labels } from '../../constants/labels';
 import { TimeGrain } from '../../types';
 
@@ -14,6 +17,7 @@ interface TimeRangeSliderProps {
   startDate: string;
   endDate: string;
   grain?: TimeGrain | string;
+  snapshotIdOverride?: string | null;
   onChangeRange: (newRange: [number, number]) => void;
   onChangeStartDate: (date: string) => void;
   onChangeEndDate: (date: string) => void;
@@ -41,15 +45,22 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
   startDate,
   endDate,
   grain = 'month',
+  snapshotIdOverride,
   onChangeRange,
   onChangeStartDate,
   onChangeEndDate,
 }) => {
+  const storeSnapshotId = useViewStore((s) => s.snapshotId);
+  const effectiveSnapshotId = snapshotIdOverride !== undefined ? snapshotIdOverride : storeSnapshotId;
+  const activeSnapshot = effectiveSnapshotId ? getSnapshotById(effectiveSnapshotId) : undefined;
   const periods = getGrainPeriods(grain);
   const maxIdx = Math.max(1, periods.length - 1);
+  const [horizonMinIdx, horizonMaxIdx] = activeSnapshot?.frozen
+    ? getSnapshotHorizonIndices(grain, activeSnapshot.horizonStart, activeSnapshot.horizonEnd)
+    : [0, maxIdx];
 
-  const startIdx = Math.max(0, Math.min(maxIdx - 1, range[0]));
-  const endIdx = Math.max(startIdx + 1, Math.min(maxIdx, range[1]));
+  const startIdx = Math.max(horizonMinIdx, Math.min(horizonMaxIdx - 1, range[0]));
+  const endIdx = Math.max(startIdx + 1, Math.min(horizonMaxIdx, range[1]));
 
   const { fields } = labels.filterDrawer;
   const { startLabel, endLabel } = getGrainPopoverLabels(grain);
@@ -168,9 +179,9 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
     if (!isDraggingStart || !trackRef.current) return;
     const rect = trackRef.current.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    let newStart = Math.max(0, Math.min(endIdx - 1, Math.round(pct * maxIdx)));
+    let newStart = Math.max(horizonMinIdx, Math.min(endIdx - 1, Math.round(pct * maxIdx)));
     if (endIdx - newStart + 1 > 104) {
-      newStart = endIdx - 103;
+      newStart = Math.max(horizonMinIdx, endIdx - 103);
     }
 
     if (newStart !== startIdx) {
@@ -204,9 +215,9 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
     if (!isDraggingEnd || !trackRef.current) return;
     const rect = trackRef.current.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    let newEnd = Math.max(startIdx + 1, Math.min(maxIdx, Math.round(pct * maxIdx)));
+    let newEnd = Math.max(startIdx + 1, Math.min(horizonMaxIdx, Math.round(pct * maxIdx)));
     if (newEnd - startIdx + 1 > 104) {
-      newEnd = startIdx + 103;
+      newEnd = Math.min(horizonMaxIdx, startIdx + 103);
     }
 
     if (newEnd !== endIdx) {
@@ -228,14 +239,14 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
     let target = startIdx;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') target = startIdx - 1;
     else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') target = startIdx + 1;
-    else if (e.key === 'Home') target = 0;
+    else if (e.key === 'Home') target = horizonMinIdx;
     else if (e.key === 'End') target = endIdx - 1;
     else return;
     e.preventDefault();
 
-    let newStart = Math.max(0, Math.min(endIdx - 1, target));
+    let newStart = Math.max(horizonMinIdx, Math.min(endIdx - 1, target));
     if (endIdx - newStart + 1 > 104) {
-      newStart = endIdx - 103;
+      newStart = Math.max(horizonMinIdx, endIdx - 103);
     }
     if (newStart !== startIdx) {
       onChangeRange([newStart, endIdx]);
@@ -248,13 +259,13 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
     if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') target = endIdx - 1;
     else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') target = endIdx + 1;
     else if (e.key === 'Home') target = startIdx + 1;
-    else if (e.key === 'End') target = maxIdx;
+    else if (e.key === 'End') target = horizonMaxIdx;
     else return;
     e.preventDefault();
 
-    let newEnd = Math.max(startIdx + 1, Math.min(maxIdx, target));
+    let newEnd = Math.max(startIdx + 1, Math.min(horizonMaxIdx, target));
     if (newEnd - startIdx + 1 > 104) {
-      newEnd = startIdx + 103;
+      newEnd = Math.min(horizonMaxIdx, startIdx + 103);
     }
     if (newEnd !== endIdx) {
       onChangeRange([startIdx, newEnd]);
@@ -268,27 +279,27 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
     if (!trackRef.current) return;
     const rect = trackRef.current.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const clickedIdx = Math.round(pct * maxIdx);
+    const clickedIdx = Math.max(horizonMinIdx, Math.min(horizonMaxIdx, Math.round(pct * maxIdx)));
 
     if (clickedIdx < startIdx) {
-      let newStart = clickedIdx;
-      if (endIdx - newStart + 1 > 104) newStart = endIdx - 103;
+      let newStart = Math.max(horizonMinIdx, clickedIdx);
+      if (endIdx - newStart + 1 > 104) newStart = Math.max(horizonMinIdx, endIdx - 103);
       onChangeRange([newStart, endIdx]);
       onChangeStartDate(periods[newStart]);
     } else if (clickedIdx > endIdx) {
-      let newEnd = clickedIdx;
-      if (newEnd - startIdx + 1 > 104) newEnd = startIdx + 103;
+      let newEnd = Math.min(horizonMaxIdx, clickedIdx);
+      if (newEnd - startIdx + 1 > 104) newEnd = Math.min(horizonMaxIdx, startIdx + 103);
       onChangeRange([startIdx, newEnd]);
       onChangeEndDate(periods[newEnd]);
     } else {
       if (clickedIdx - startIdx <= endIdx - clickedIdx) {
-        let newStart = Math.min(endIdx - 1, clickedIdx);
-        if (endIdx - newStart + 1 > 104) newStart = endIdx - 103;
+        let newStart = Math.max(horizonMinIdx, Math.min(endIdx - 1, clickedIdx));
+        if (endIdx - newStart + 1 > 104) newStart = Math.max(horizonMinIdx, endIdx - 103);
         onChangeRange([newStart, endIdx]);
         onChangeStartDate(periods[newStart]);
       } else {
-        let newEnd = Math.max(startIdx + 1, clickedIdx);
-        if (newEnd - startIdx + 1 > 104) newEnd = startIdx + 103;
+        let newEnd = Math.min(horizonMaxIdx, Math.max(startIdx + 1, clickedIdx));
+        if (newEnd - startIdx + 1 > 104) newEnd = Math.min(horizonMaxIdx, startIdx + 103);
         onChangeRange([startIdx, newEnd]);
         onChangeEndDate(periods[newEnd]);
       }
@@ -297,13 +308,13 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
 
   // Dropdown handlers inside popovers
   const handleStartPicker = (date: string) => {
-    const idx = dateStringToMonthIndex(date, grain);
+    const idx = Math.max(horizonMinIdx, Math.min(horizonMaxIdx - 1, dateStringToMonthIndex(date, grain)));
     let newEnd = endIdx;
     if (idx >= newEnd) {
-      newEnd = Math.min(maxIdx, idx + 1);
+      newEnd = Math.min(horizonMaxIdx, idx + 1);
     }
     if (newEnd - idx + 1 > 104) {
-      newEnd = idx + 103;
+      newEnd = Math.min(horizonMaxIdx, idx + 103);
     }
 
     onChangeRange([idx, newEnd]);
@@ -314,13 +325,13 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
   };
 
   const handleEndPicker = (date: string) => {
-    const idx = dateStringToMonthIndex(date, grain);
+    const idx = Math.max(horizonMinIdx + 1, Math.min(horizonMaxIdx, dateStringToMonthIndex(date, grain)));
     let newStart = startIdx;
     if (idx <= newStart) {
-      newStart = Math.max(0, idx - 1);
+      newStart = Math.max(horizonMinIdx, idx - 1);
     }
     if (idx - newStart + 1 > 104) {
-      newStart = idx - 103;
+      newStart = Math.max(horizonMinIdx, idx - 103);
     }
 
     onChangeRange([newStart, idx]);
@@ -407,7 +418,7 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
               role="slider"
               aria-label={`${startLabel} slider`}
               aria-valuenow={startIdx}
-              aria-valuemin={0}
+              aria-valuemin={horizonMinIdx}
               aria-valuemax={endIdx}
               aria-valuetext={startDate}
               className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-surface border-2 border-primary-700 shadow-sm -ml-2 cursor-grab active:cursor-grabbing focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-1 select-none pointer-events-auto"
@@ -459,7 +470,7 @@ export const TimeRangeSlider: React.FC<TimeRangeSliderProps> = ({
               aria-label={`${endLabel} slider`}
               aria-valuenow={endIdx}
               aria-valuemin={startIdx}
-              aria-valuemax={maxIdx}
+              aria-valuemax={horizonMaxIdx}
               aria-valuetext={endDate}
               className="absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-primary-700 border-2 border-surface shadow-sm -ml-2 cursor-grab active:cursor-grabbing focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-1 select-none pointer-events-auto"
               onPointerDown={handleEndPointerDown}

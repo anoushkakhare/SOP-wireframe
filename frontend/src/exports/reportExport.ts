@@ -1,5 +1,6 @@
 import { KpiItem, Uom } from '../types';
 import { formatCompactNumber } from '../utils/formatters';
+import { labels } from '../constants/labels';
 import {
   ExportContextBlock,
   buildExportFileName,
@@ -91,13 +92,17 @@ async function generatePdfReport(
     });
   };
 
+  const reportHeaderTitle = input.context.snapshotLabel
+    ? labels.snapshot.exportReportHeaderTitle('Demand Planner — Summary Report', input.context.snapshotLabel)
+    : 'Demand Planner — Summary Report';
+
   // Page 1: Title + Context
   doc.setFillColor(15, 14, 154); // primary-700
   doc.rect(0, 0, pageW, 28, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(20);
-  doc.text('Demand Planner — Summary Report', margin, 17);
+  doc.text(reportHeaderTitle, margin, 17);
 
   doc.setTextColor(26, 28, 46);
   doc.setFont('helvetica', 'bold');
@@ -239,6 +244,10 @@ async function generatePptxReport(
     });
   };
 
+  const reportHeaderTitle = input.context.snapshotLabel
+    ? labels.snapshot.exportReportHeaderTitle('Demand Planner — Summary Report', input.context.snapshotLabel)
+    : 'Demand Planner — Summary Report';
+
   // Slide 1: Title + editable context
   const titleSlide = pptx.addSlide();
   titleSlide.addShape(pptx.ShapeType.rect, {
@@ -248,7 +257,7 @@ async function generatePptxReport(
     h: 1.25,
     fill: { color: '0F0E9A' },
   });
-  titleSlide.addText('Demand Planner — Summary Report', {
+  titleSlide.addText(reportHeaderTitle, {
     x: 0.5,
     y: 0.3,
     w: 12.33,

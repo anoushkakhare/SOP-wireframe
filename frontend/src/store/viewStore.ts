@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { ProductLevelNum, Uom, TimeGrain, HierarchyNode, ActivityMode, ActivityDraft, ActivityScope, ActivityFuLine, SalesBasis, PackView } from '../types';
 import { APG_OPTIONS } from '../constants/hierarchy';
+import { PreSnapshotTimeFilter, parseSnapshotParam } from '../utils/snapshotUtils';
 
 export type CustomerViewOption = 'apg';
 
@@ -35,6 +36,8 @@ interface ViewState {
   activityPreviewFuLines: ActivityFuLine[];
   highlightChanges: boolean;
   tableVisible: boolean;
+  snapshotId: string | null;
+  preSnapshotTimeFilter: PreSnapshotTimeFilter | null;
 
   setProductLevel: (level: ProductLevelNum) => void;
   setScope: (ids: string[]) => void;
@@ -57,6 +60,8 @@ interface ViewState {
   resetActivity: () => void;
   setTableVisible: (visible: boolean) => void;
   toggleTableVisible: () => void;
+  setSnapshotId: (snapshotId: string | null) => void;
+  setPreSnapshotTimeFilter: (filter: PreSnapshotTimeFilter | null) => void;
   resetAll: () => void;
 }
 
@@ -87,6 +92,8 @@ export const useViewStore = create<ViewState>()(
       activityPreviewFuLines: [],
       highlightChanges: false,
       tableVisible: false,
+      snapshotId: null,
+      preSnapshotTimeFilter: null,
 
       setProductLevel: (level) => set({ productLevel: level }),
       setScope: (ids) => set({ scope: ids }),
@@ -164,6 +171,8 @@ export const useViewStore = create<ViewState>()(
       resetActivity: () => set({ activityMode: 'none', activityDraft: null, activityPreviewFuLines: [] }),
       setTableVisible: (visible) => set({ tableVisible: visible }),
       toggleTableVisible: () => set((state) => ({ tableVisible: !state.tableVisible })),
+      setSnapshotId: (snapshotId) => set({ snapshotId: parseSnapshotParam(snapshotId) }),
+      setPreSnapshotTimeFilter: (preSnapshotTimeFilter) => set({ preSnapshotTimeFilter }),
       resetAll: () => {
         try {
           localStorage.removeItem('view-store-v4');
@@ -184,6 +193,8 @@ export const useViewStore = create<ViewState>()(
           activityPreviewFuLines: [],
           highlightChanges: false,
           tableVisible: false,
+          snapshotId: null,
+          preSnapshotTimeFilter: null,
         });
       },
     }),

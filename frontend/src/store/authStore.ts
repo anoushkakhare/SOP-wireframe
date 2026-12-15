@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { User, LayoutManifest, LoginResponse } from '../types';
 import { clearSavedRedirectState } from '../constants/routes';
+import { useViewStore } from './viewStore';
 
 // ── Store version: bump this whenever the shape of persisted auth data changes.
 // On mismatch the stored token/user/layout are cleared so a fresh login is forced.
@@ -50,6 +51,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     localStorage.setItem('sop_token', data.token);
     localStorage.setItem('sop_user', JSON.stringify(data.user));
     localStorage.setItem('sop_layout', JSON.stringify(data.layoutManifest));
+    useViewStore.getState().setSnapshotId(null);
+    useViewStore.getState().setPreSnapshotTimeFilter(null);
     set({
       user: data.user,
       token: data.token,
@@ -70,6 +73,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       sessionStorage.removeItem('sop_md_active_preset_id');
     } catch {}
     localStorage.setItem(VERSION_KEY, String(STORE_VERSION));
+    useViewStore.getState().setSnapshotId(null);
+    useViewStore.getState().setPreSnapshotTimeFilter(null);
     set({
       user: null,
       token: null,

@@ -16,7 +16,6 @@ import { useActivities } from '../../hooks/useActivities';
 import { useActivityPreview } from '../../hooks/useActivityPreview';
 import { ActivityWarningsDialog } from '../activities/ActivityWarningsDialog';
 import { computeTableScale } from '../../utils/tableScale';
-import { useFilterStore } from '../../store/filterStore';
 import { getSnapshotById } from '@shared/snapshots';
 
 interface BottomDockProps {
@@ -78,20 +77,22 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
   const effectiveHeight = Math.min(maxDockHeight, Math.max(140, dockHeight));
 
-  const { timeGrain, compare, productLevel, measure, activityMode, activityDraft, updateActivityDraft, resetActivity, tableVisible, setTableVisible } = useViewStore();
+  const { timeGrain, compare, productLevel, measure, activityMode, activityDraft, updateActivityDraft, resetActivity, tableVisible, setTableVisible, snapshotId } = useViewStore();
   const { cycle } = useCycle();
-  const { appliedFilters } = useFilterStore();
-  const activeSnapshot = getSnapshotById(appliedFilters.planningCycle);
-  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked' || Boolean(activeSnapshot?.frozen);
+  const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
+  const isSnapshotReadOnly = Boolean(activeSnapshot?.frozen);
+  const isCycleFrozen = cycle?.status === 'frozen' || cycle?.status === 'locked' || isSnapshotReadOnly;
   const canEdit = !isReviewMode && !isCycleFrozen && !compare.on && (timeGrain === 'month' || timeGrain === 'week');
   const { disabledReasons } = labels.table;
   const disabledReason = isReviewMode
     ? disabledReasons.reviewMode
-    : isCycleFrozen
-      ? disabledReasons.cycleFrozen
-      : compare.on
-        ? disabledReasons.compareMode
-        : disabledReasons.timeGrain;
+    : isSnapshotReadOnly
+      ? disabledReasons.snapshotReadOnly
+      : isCycleFrozen
+        ? disabledReasons.cycleFrozen
+        : compare.on
+          ? disabledReasons.compareMode
+          : disabledReasons.timeGrain;
 
   const { setDiscardConfirmModalOpen, addToast } = useUiStore();
   const { createActivity, isCreating, updateActivity, isUpdating } = useActivities();
@@ -338,7 +339,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         <PlanningTable
           rows={effectiveTableData?.rows || []}
           period={effectiveTableData?.period || []}
-          currentMonthIndex={effectiveTableData?.currentMonthIndex || 5}
+          currentMonthIndex={effectiveTableData?.currentMonthIndex ?? 0}
           level={effectiveTableData?.level || level}
           productLevelNum={effectiveTableData?.productLevelNum ?? productLevelNum}
           rowLabels={effectiveTableData?.rowLabels}

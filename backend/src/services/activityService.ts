@@ -36,6 +36,11 @@ import {
   DisaggItemInput,
   SHARE_HISTORY_MONTHS,
 } from '../shared/activityDisaggregation';
+import {
+  convertFromBaseUnits,
+  convertToBaseUnits,
+  normalizeCurrency,
+} from '../shared/measure';
 import { ActivityFuDeltaEntry, activityRepository, StoredActivity } from '../repositories/activityRepository';
 import { scenarioRepository } from '../repositories/scenarioRepository';
 
@@ -94,6 +99,7 @@ export class ActivityService {
     const scope = req.scope;
     const grain = normalizeGrain(scope?.timeGrain || 'month');
     const measure = normalizeMeasure(req.measure as string);
+    const currency = normalizeCurrency((req as any).currency as string);
     const planningCycle = req.planningCycle || 'Current cycle';
     const normCycle = planningCycle.toLowerCase().trim();
 
@@ -266,21 +272,21 @@ export class ActivityService {
     const periodLabels = activePeriods.map((p) => p.label);
     const grainWeights = getWeekWeightsForGrain(grain);
 
-    const convert = (baseUnits: number, it: any): number => {
-      const unitsPerCase = it.unitsPerCase || 12;
-      const price = it.price || 100;
-      if (measure === 'cases') return baseUnits / unitsPerCase;
-      if (measure === 'value') return baseUnits * price;
-      return baseUnits;
-    };
+    const convert = (baseUnits: number, it: any): number =>
+      convertFromBaseUnits(baseUnits, measure, {
+        unitsPerCase: it.unitsPerCase,
+        kgPerUnit: it.kgPerUnit,
+        price: it.price,
+        currency,
+      });
 
-    const toBaseUnits = (measVal: number, it: any): number => {
-      const unitsPerCase = it.unitsPerCase || 12;
-      const price = it.price || 100;
-      if (measure === 'cases') return measVal * unitsPerCase;
-      if (measure === 'value') return measVal / price;
-      return measVal;
-    };
+    const toBaseUnits = (measVal: number, it: any): number =>
+      convertToBaseUnits(measVal, measure, {
+        unitsPerCase: it.unitsPerCase,
+        kgPerUnit: it.kgPerUnit,
+        price: it.price,
+        currency,
+      });
 
     const cycleKey = normCycle.includes('mrf')
       ? 'MRF'
@@ -425,6 +431,7 @@ export class ActivityService {
         level: lvl,
         timeGrain: grain,
         measure,
+        currency,
         from: fromLabel,
         to: toLabel,
         planningCycle,

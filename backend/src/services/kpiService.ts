@@ -8,6 +8,7 @@ export class KpiService {
     apg?: string;
     uom?: Uom;
     measure?: string;
+    currency?: string;
     timeGrain?: string;
     from?: string;
     to?: string;

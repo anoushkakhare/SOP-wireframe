@@ -14,6 +14,9 @@ import {
 import { useDataReviewCalendarFeeds } from '../../hooks/useDataReview';
 import { getFeedDisplayName, openFeed } from '../../constants/feedConfig';
 import { labels } from '../../constants/labels';
+import { useViewStore } from '../../store/viewStore';
+import { getSnapshotById } from '@shared/snapshots';
+import { formatSnapshotHorizon } from '../../utils/snapshotUtils';
 
 export const CalendarPopover: React.FC = () => {
   const navigate = useNavigate();
@@ -21,9 +24,31 @@ export const CalendarPopover: React.FC = () => {
   const popoverRef = useRef<HTMLDivElement>(null);
 
   const today = new Date();
+  const snapshotId = useViewStore((s) => s.snapshotId);
+  const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
+  const horizonStart = activeSnapshot?.frozen ? activeSnapshot.horizonStart : null;
+  const horizonEnd = activeSnapshot?.frozen ? activeSnapshot.horizonEnd : null;
+
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(today.getMonth()); // 0-indexed
   const [selectedDay, setSelectedDay] = useState<number | null>(today.getDate());
+
+  const currentYm = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+  const todayYm = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+  const isAtMinHorizon = Boolean(horizonStart && currentYm <= horizonStart);
+  const isAtMaxHorizon = Boolean(horizonEnd && currentYm >= horizonEnd);
+  const isTodayInHorizon = !horizonStart || !horizonEnd || (todayYm >= horizonStart && todayYm <= horizonEnd);
+
+  useEffect(() => {
+    if (!horizonStart || !horizonEnd) return;
+    if (currentYm < horizonStart || currentYm > horizonEnd) {
+      const targetYm = currentYm < horizonStart ? horizonStart : horizonEnd;
+      const [yStr, mStr] = targetYm.split('-');
+      setCurrentYear(parseInt(yStr, 10));
+      setCurrentMonth(parseInt(mStr, 10) - 1);
+      setSelectedDay(null);
+    }
+  }, [horizonStart, horizonEnd, currentYm]);
 
   const { data: calendarFeeds = [] } = useDataReviewCalendarFeeds();
 
@@ -43,6 +68,7 @@ export const CalendarPopover: React.FC = () => {
   }, [isOpen]);
 
   const handlePrevMonth = () => {
+    if (isAtMinHorizon) return;
     if (currentMonth === 0) {
       setCurrentMonth(11);
       setCurrentYear(y => y - 1);
@@ -53,6 +79,7 @@ export const CalendarPopover: React.FC = () => {
   };
 
   const handleNextMonth = () => {
+    if (isAtMaxHorizon) return;
     if (currentMonth === 11) {
       setCurrentMonth(0);
       setCurrentYear(y => y + 1);
@@ -63,6 +90,7 @@ export const CalendarPopover: React.FC = () => {
   };
 
   const handleGoToday = () => {
+    if (!isTodayInHorizon) return;
     setCurrentYear(today.getFullYear());
     setCurrentMonth(today.getMonth());
     setSelectedDay(today.getDate());
@@ -161,10 +189,17 @@ export const CalendarPopover: React.FC = () => {
               <span className="font-semibold text-gray-900 text-sm">
                 {monthNames[currentMonth]} {currentYear}
               </span>
+              {horizonStart && horizonEnd && (
+                <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-primary-50 text-primary-700 border border-primary-100">
+                  {formatSnapshotHorizon(horizonStart, horizonEnd)}
+                </span>
+              )}
               <button
                 type="button"
                 onClick={handleGoToday}
-                className="px-2 py-0.5 text-[11px] font-medium bg-gray-200 hover:bg-gray-300 rounded text-gray-700 transition-colors"
+                disabled={!isTodayInHorizon}
+                title={!isTodayInHorizon ? labels.snapshot.outsideHorizonTooltip : undefined}
+                className="px-2 py-0.5 text-[11px] font-medium bg-gray-200 hover:bg-gray-300 rounded text-gray-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Today
               </button>
@@ -173,7 +208,9 @@ export const CalendarPopover: React.FC = () => {
               <button
                 type="button"
                 onClick={handlePrevMonth}
-                className="p-1 hover:bg-gray-200 rounded text-gray-600 transition-colors"
+                disabled={isAtMinHorizon}
+                title={isAtMinHorizon ? labels.snapshot.outsideHorizonTooltip : undefined}
+                className="p-1 hover:bg-gray-200 rounded text-gray-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 aria-label="Previous month"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -181,7 +218,9 @@ export const CalendarPopover: React.FC = () => {
               <button
                 type="button"
                 onClick={handleNextMonth}
-                className="p-1 hover:bg-gray-200 rounded text-gray-600 transition-colors"
+                disabled={isAtMaxHorizon}
+                title={isAtMaxHorizon ? labels.snapshot.outsideHorizonTooltip : undefined}
+                className="p-1 hover:bg-gray-200 rounded text-gray-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 aria-label="Next month"
               >
                 <ChevronRight className="w-4 h-4" />

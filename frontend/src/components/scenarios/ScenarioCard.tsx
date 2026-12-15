@@ -17,6 +17,8 @@ interface ScenarioCardProps {
   isActive?: boolean;
   outdatedItems?: OutdatedScenarioItem[];
   isUpdating?: boolean;
+  readOnly?: boolean;
+  readOnlyTooltip?: string;
   onSelect: (scenario: Scenario) => void;
   onUpdateItems?: (scenario: Scenario) => Promise<void> | void;
   onDelete: (scenario: Scenario) => void;
@@ -27,6 +29,8 @@ export const ScenarioCard: React.FC<ScenarioCardProps> = ({
   isActive = false,
   outdatedItems = [],
   isUpdating = false,
+  readOnly = false,
+  readOnlyTooltip,
   onSelect,
   onUpdateItems,
   onDelete,
@@ -121,14 +125,16 @@ export const ScenarioCard: React.FC<ScenarioCardProps> = ({
 
                     <button
                       type="button"
-                      disabled={isUpdating}
+                      disabled={isUpdating || readOnly}
+                      title={readOnly ? readOnlyTooltip : undefined}
                       onClick={async () => {
+                        if (readOnly) return;
                         if (onUpdateItems) {
                           await onUpdateItems(scenario);
                         }
                         setShowUpdatePopover(false);
                       }}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-card bg-primary-700 text-white hover:bg-primary-800 disabled:opacity-50 cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-card bg-primary-700 text-white hover:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <RefreshCw className="w-3 h-3" />
                       {isUpdating ? 'Updating…' : 'Update scenario'}
@@ -151,10 +157,11 @@ export const ScenarioCard: React.FC<ScenarioCardProps> = ({
         >
           <button
             type="button"
-            onClick={() => onDelete(scenario)}
-            title={actions.delete}
+            disabled={readOnly}
+            onClick={() => !readOnly && onDelete(scenario)}
+            title={readOnly ? readOnlyTooltip : actions.delete}
             aria-label={`${actions.delete}: ${scenario.name}`}
-            className="w-7 h-7 flex items-center justify-center rounded-card border border-border hover:border-negative hover:bg-negative-bg text-text-secondary hover:text-negative transition-colors cursor-pointer"
+            className="w-7 h-7 flex items-center justify-center rounded-card border border-border hover:border-negative hover:bg-negative-bg text-text-secondary hover:text-negative transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>

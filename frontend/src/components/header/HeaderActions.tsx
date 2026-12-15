@@ -5,6 +5,7 @@ import { SalesViewPanel, formatSalesViewLabel } from './SalesViewSelect';
 import { labels } from '../../constants/labels';
 import { ActivityKind } from '../../types';
 import { useViewStore } from '../../store/viewStore';
+import { getSnapshotById } from '@shared/snapshots';
 
 interface HeaderActionsProps {
   onOpenFilter: () => void;
@@ -25,7 +26,10 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
 }) => {
   const { actions } = labels.header;
   const { createMenu } = labels.activity;
-  const { activityMode, salesBasis, packView } = useViewStore();
+  const { activityMode, salesBasis, packView, snapshotId } = useViewStore();
+  const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
+  const isSnapshotReadOnly = Boolean(activeSnapshot?.frozen);
+  const snapshotDisabledTooltip = labels.snapshot.disabledTooltip(activeSnapshot?.label);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isSalesViewOpen, setIsSalesViewOpen] = useState(false);
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
@@ -33,6 +37,8 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
   const createMenuRef = useRef<HTMLDivElement>(null);
 
   const isActivityActive = activityMode !== 'none';
+  const createDisabled = isActivityActive || isSnapshotReadOnly;
+  const createTooltip = isSnapshotReadOnly ? snapshotDisabledTooltip : actions.createActivity;
 
   useEffect(() => {
     if (!isMoreOpen && !isSalesViewOpen && !isCreateMenuOpen) return;
@@ -104,10 +110,10 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
           <div className="relative" ref={createMenuRef}>
             <HeaderIconButton
               icon={<PlusCircle className="w-4 h-4" />}
-              tooltip={actions.createActivity}
+              tooltip={createTooltip}
               tooltipAlign="right"
-              onClick={isActivityActive ? () => {} : () => setIsCreateMenuOpen((o) => !o)}
-              disabled={isActivityActive}
+              onClick={createDisabled ? () => {} : () => setIsCreateMenuOpen((o) => !o)}
+              disabled={createDisabled}
               active={isActivityActive || isCreateMenuOpen}
               ariaLabel={actions.createActivity}
             />
@@ -204,7 +210,8 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
                 </div>
                 <button
                   type="button"
-                  disabled={isActivityActive}
+                  disabled={createDisabled}
+                  title={createDisabled ? createTooltip : undefined}
                   onClick={() => handleSelectCreateKind('activity')}
                   className="w-full p-2 text-left rounded-card border border-border hover:border-primary-400 hover:bg-primary-50/60 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
@@ -216,7 +223,8 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({
                 </button>
                 <button
                   type="button"
-                  disabled={isActivityActive}
+                  disabled={createDisabled}
+                  title={createDisabled ? createTooltip : undefined}
                   onClick={() => handleSelectCreateKind('adjustment')}
                   className="w-full p-2 text-left rounded-card border border-border hover:border-primary-400 hover:bg-primary-50/60 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >

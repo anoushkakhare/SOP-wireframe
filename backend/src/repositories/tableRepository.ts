@@ -14,6 +14,7 @@ export class TableRepository {
     apg?: string;
     timeGrain?: string;
     measure?: string;
+    currency?: string;
     from?: string;
     to?: string;
     planningCycle?: string;
@@ -67,6 +68,7 @@ export class TableRepository {
       level,
       timeGrain: params.timeGrain,
       measure: params.measure,
+      currency: params.currency,
       from: params.from,
       to: params.to,
       planningCycle: params.planningCycle,
@@ -131,6 +133,7 @@ export class TableRepository {
         customer: params.apg || 'All',
         apg: params.apg || 'All',
         unitsPerCase: sample?.unitsPerCase || 12,
+        kgPerUnit: sample?.kgPerUnit || 0.5,
         price: sample?.price || 100,
         pastActuals,
         definitions: { opportunity, actualFcst, risk },
@@ -164,7 +167,7 @@ export class TableRepository {
     };
   }
 
-  async desegregate(scope?: string, params: { timeGrain?: string; measure?: string; from?: string; to?: string; planningCycle?: string; snapshotId?: string; activity?: string } = {}): Promise<TableResponse> {
+  async desegregate(scope?: string, params: { timeGrain?: string; measure?: string; currency?: string; from?: string; to?: string; planningCycle?: string; snapshotId?: string; activity?: string } = {}): Promise<TableResponse> {
     return this.getTable({ productLevel: 5, scope, ...params });
   }
 }

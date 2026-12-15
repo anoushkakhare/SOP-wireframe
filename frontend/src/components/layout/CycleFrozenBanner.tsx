@@ -1,6 +1,8 @@
 import React from 'react';
 import { Lock, Snowflake } from 'lucide-react';
 import { useCycle } from '../../hooks/useCycle';
+import { useViewStore } from '../../store/viewStore';
+import { getSnapshotById } from '@shared/snapshots';
 import { labels } from '../../constants/labels';
 
 interface CycleFrozenBannerProps {
@@ -9,7 +11,13 @@ interface CycleFrozenBannerProps {
 
 export const CycleFrozenBanner: React.FC<CycleFrozenBannerProps> = ({ className = '' }) => {
   const { cycle } = useCycle();
+  const snapshotId = useViewStore((s) => s.snapshotId);
+  const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
   const status = cycle?.status;
+
+  if (activeSnapshot?.frozen) {
+    return null;
+  }
 
   if (status !== 'frozen' && status !== 'locked') {
     return null;

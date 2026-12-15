@@ -9,6 +9,8 @@ interface ActivityVersionsModalProps {
   onClose: () => void;
   fetchVersions: (id: string) => Promise<ActivityVersionSnapshot[]>;
   onOpenVersion: (activity: Activity, snapshot: ActivityVersionSnapshot) => void;
+  readOnly?: boolean;
+  readOnlyTooltip?: string;
 }
 
 export const ActivityVersionsModal: React.FC<ActivityVersionsModalProps> = ({
@@ -16,6 +18,8 @@ export const ActivityVersionsModal: React.FC<ActivityVersionsModalProps> = ({
   onClose,
   fetchVersions,
   onOpenVersion,
+  readOnly = false,
+  readOnlyTooltip,
 }) => {
   const [versions, setVersions] = useState<ActivityVersionSnapshot[]>([]);
   const [loading, setLoading] = useState(false);
@@ -94,8 +98,10 @@ export const ActivityVersionsModal: React.FC<ActivityVersionsModalProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => onOpenVersion(activity, v)}
-                    className="shrink-0 px-2.5 py-1 text-xs font-semibold text-primary-700 bg-surface border border-primary-700/40 rounded-card hover:bg-primary-50 transition-colors"
+                    disabled={readOnly}
+                    title={readOnly ? readOnlyTooltip : undefined}
+                    onClick={() => !readOnly && onOpenVersion(activity, v)}
+                    className="shrink-0 px-2.5 py-1 text-xs font-semibold text-primary-700 bg-surface border border-primary-700/40 rounded-card hover:bg-primary-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {l.openVersion}
                   </button>

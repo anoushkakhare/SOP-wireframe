@@ -10,6 +10,7 @@ export class KpiRepository {
     apg?: string;
     uom?: Uom;
     measure?: string;
+    currency?: string;
     timeGrain?: string;
     from?: string;
     to?: string;
@@ -70,6 +71,7 @@ export class KpiRepository {
       level: params.productLevel || 3,
       timeGrain: params.timeGrain,
       measure: meas,
+      currency: params.currency,
       from: params.from,
       to: params.to,
       planningCycle: params.planningCycle,
@@ -98,6 +100,7 @@ export class KpiRepository {
       level: params.productLevel || 3,
       timeGrain: params.timeGrain,
       measure: meas,
+      currency: params.currency,
       from: params.from,
       to: params.to,
       planningCycle: 'MRF',
@@ -152,6 +155,7 @@ export class KpiRepository {
           level: params.productLevel || 3,
           timeGrain: params.timeGrain,
           measure: meas,
+      currency: params.currency,
           from: prevP.label,
           to: prevP.label,
           planningCycle: params.planningCycle,

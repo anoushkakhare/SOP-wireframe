@@ -15,11 +15,14 @@ import {
   isPresetModified,
   resolvePresetScope,
 } from '../../utils/presetUtils';
-import { getDefaultRangeForGrain } from '../../utils/dateRange';
+import { getDefaultRangeForGrain, getSnapshotHorizonRangeForGrain } from '../../utils/dateRange';
 import { APG_OPTIONS } from '../../constants/hierarchy';
 import { labels } from '../../constants/labels';
 import { Bookmark, ChevronDown } from 'lucide-react';
 import { useSnapshots } from '../../hooks/useCycle';
+import { useSnapshotController } from '../../hooks/useSnapshotController';
+import { buildSnapshotPickerOptions, parseSnapshotParam } from '../../utils/snapshotUtils';
+import { getSnapshotById } from '@shared/snapshots';
 
 interface FilterDrawerProps {
   isOpen: boolean;
@@ -67,12 +70,14 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     discardDraft,
   } = useFilterStore();
   const { data: snapshots = [] } = useSnapshots();
+  const { snapshotId, selectSnapshot } = useSnapshotController();
+  const snapshotOptions = useMemo(() => buildSnapshotPickerOptions(snapshots), [snapshots]);
 
   // Draft state for scope/apg/cycle/activity (committed on Apply only)
   const [draftScope, setDraftScope] = useState<string[]>([]);
   const [draftApg, setDraftApg] = useState<string[]>([]);
   const [draftPlanningCycle, setDraftPlanningCycle] = useState<string>(
-    appliedFilters.planningCycle || 'Current cycle'
+    snapshotId || ''
   );
   const [draftActivity, setDraftActivity] = useState<string>(
     appliedFilters.activity || 'Demand driver'
@@ -88,14 +93,14 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     if (isOpen) {
       setDraftScope([...scope]);
       setDraftApg([...apg]);
-      setDraftPlanningCycle(appliedFilters.planningCycle || 'Current cycle');
+      setDraftPlanningCycle(snapshotId || '');
       setDraftActivity(appliedFilters.activity || 'Demand driver');
       setDraftPlannerId(appliedFilters.plannerId || '');
       setDraftPresetId(activePresetId);
       setDraftView(null);
       discardDraft();
     }
-  }, [isOpen, scope, apg, appliedFilters, activePresetId, discardDraft]);
+  }, [isOpen, scope, apg, snapshotId, appliedFilters, activePresetId, discardDraft]);
 
   const draftSelectedPreset = useMemo(
     () => presets.find((p) => p.id === draftPresetId) || null,
@@ -108,7 +113,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
         scope: draftScope,
         apg: draftApg,
         appliedFilters: {
-          planningCycle: draftPlanningCycle,
+          planningCycle: draftPlanningCycle || 'Current cycle',
           activity: draftActivity,
           timeRange: draftFilters.timeRange,
           startDate: draftFilters.startDate,
@@ -144,7 +149,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
       setDraftView(null);
       setDraftScope([]);
       setDraftApg([]);
-      setDraftPlanningCycle('Current cycle');
+      setDraftPlanningCycle('');
       setDraftActivity('Demand driver');
       resetDraft(timeGrain);
       return;
@@ -154,7 +159,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     setDraftPresetId(preset.id);
     setDraftScope(validScope);
     setDraftApg([...(preset.filters.apg || [])]);
-    setDraftPlanningCycle(preset.filters.planningCycle || 'Current cycle');
+    setDraftPlanningCycle(parseSnapshotParam(preset.filters.planningCycle) || '');
     setDraftActivity(preset.filters.activity || 'Demand driver');
     setDraftView(preset.view);
 
@@ -187,8 +192,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
       if (!apgSet.has(a)) return true;
     }
 
-    // 3. Compare planning cycle
-    if (draftPlanningCycle !== (appliedFilters.planningCycle || 'Current cycle')) {
+    // 3. Compare snapshot / planning cycle
+    if (draftPlanningCycle !== (snapshotId || '')) {
       return true;
     }
 
@@ -221,6 +226,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     draftPlanningCycle,
     draftActivity,
     draftPlannerId,
+    snapshotId,
     appliedFilters,
     draftFilters,
     draftPresetId,
@@ -231,7 +237,11 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   const handleApply = () => {
     setScope(draftScope);
     setApg(draftApg);
-    setDraftFilter('planningCycle', draftPlanningCycle);
+    const nextSnapshotId = parseSnapshotParam(draftPlanningCycle);
+    if (nextSnapshotId !== (snapshotId || null)) {
+      selectSnapshot(nextSnapshotId, { syncUrl: true });
+    }
+    setDraftFilter('planningCycle', nextSnapshotId || 'Current cycle');
     setDraftFilter('activity', draftActivity);
     setDraftFilter('plannerId', draftPlannerId);
     applyFilters();
@@ -259,7 +269,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     // Clears the DRAFT only (nothing changes in applied state until Apply)
     setDraftScope([]);
     setDraftApg([]);
-    setDraftPlanningCycle('Current cycle');
+    setDraftPlanningCycle('');
     setDraftActivity('Demand driver');
     setDraftPlannerId('');
     resetDraft(timeGrain);
@@ -269,7 +279,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
     // Discard draft – revert to current applied store values
     setDraftScope([...scope]);
     setDraftApg([...apg]);
-    setDraftPlanningCycle(appliedFilters.planningCycle || 'Current cycle');
+    setDraftPlanningCycle(snapshotId || '');
     setDraftActivity(appliedFilters.activity || 'Demand driver');
     setDraftPlannerId(appliedFilters.plannerId || '');
     discardDraft();
@@ -292,6 +302,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
           {/* Time range slider */}
           <TimeRangeSlider
             grain={timeGrain}
+            snapshotIdOverride={draftPlanningCycle || null}
             range={draftFilters.timeRange}
             startDate={draftFilters.startDate}
             endDate={draftFilters.endDate}
@@ -304,27 +315,41 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
             }}
           />
 
-          {/* Planning cycle single-select */}
+          {/* Planning cycle / Snapshot single-select */}
           <div className="relative">
             <label className="block text-[11px] font-semibold text-text-secondary uppercase tracking-wider mb-1">
-              Planning cycle
+              {labels.exports.context.planningCycle}
             </label>
             <div className="relative">
               <select
                 value={draftPlanningCycle}
-                onChange={(e) => setDraftPlanningCycle(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setDraftPlanningCycle(val);
+                  const snap = val ? getSnapshotById(val) : undefined;
+                  if (snap?.frozen) {
+                    const clamped = getSnapshotHorizonRangeForGrain(
+                      snap.horizonStart,
+                      snap.horizonEnd,
+                      timeGrain
+                    );
+                    setDraftFilter('timeRange', clamped.range);
+                    setDraftFilter('startDate', clamped.from);
+                    setDraftFilter('endDate', clamped.to);
+                  } else {
+                    const def = getDefaultRangeForGrain(timeGrain);
+                    setDraftFilter('timeRange', def.range);
+                    setDraftFilter('startDate', def.from);
+                    setDraftFilter('endDate', def.to);
+                  }
+                }}
                 className="w-full text-xs font-medium text-text-primary bg-surface border border-border rounded-card px-3 py-2 pr-8 appearance-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus:border-primary-700 cursor-pointer hover:border-border-strong transition-colors"
               >
-                <option value="Current cycle">Current cycle</option>
-                <option value="MRF">MRF</option>
-                <option value="Prior cycle snapshot">Prior cycle snapshot</option>
-                <optgroup label="Monthly snapshots">
-                  {snapshots.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}{s.frozen ? '' : ' (Live)'}
-                    </option>
-                  ))}
-                </optgroup>
+                {snapshotOptions.map((opt) => (
+                  <option key={opt.value || '__current__'} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-text-secondary absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>

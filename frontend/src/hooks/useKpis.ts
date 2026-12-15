@@ -10,7 +10,7 @@ import { labels } from '../constants/labels';
 import { getSnapshotById } from '@shared/snapshots';
 
 export function useKpis() {
-  const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView } = useViewStore();
+  const { productLevel, scope, apg, measure, timeGrain, compare, salesBasis, packView, snapshotId: viewSnapshotId } = useViewStore();
   const { appliedFilters } = useFilterStore();
   const { activeScenario, isBaselineOnly, customMixIds, reviewContext } = useScenarioStore();
   const { draftEdits, savedEdits } = useTableStore();
@@ -24,7 +24,9 @@ export function useKpis() {
   const scopeStr = scope.join(',') || undefined;
   const apgStr = apg.join(',') || undefined;
   const compareTo = compare.on && compare.b ? compare.b : undefined;
-  const snapshotId = getSnapshotById(appliedFilters.planningCycle)?.id;
+  const activeSnapshot = getSnapshotById(viewSnapshotId);
+  const snapshotId = activeSnapshot?.id;
+  const effectivePlanningCycle = snapshotId || appliedFilters.planningCycle;
 
   const queryParams = {
     productLevel,
@@ -38,7 +40,7 @@ export function useKpis() {
     scenarioId,
     itemIds,
     excludeCommitted,
-    planningCycle: appliedFilters.planningCycle,
+    planningCycle: effectivePlanningCycle,
     snapshotId,
     compareTo,
     activity: appliedFilters.activity,
@@ -52,7 +54,11 @@ export function useKpis() {
     staleTime: 1000 * 60 * 5,
   });
 
-  const edits = Object.keys(draftEdits).length > 0 ? draftEdits : savedEdits;
+  const edits = activeSnapshot?.frozen
+    ? {}
+    : Object.keys(draftEdits).length > 0
+      ? draftEdits
+      : savedEdits;
   let totalForecastDelta = 0;
   let totalOpportunityDelta = 0;
   let totalRiskDelta = 0;

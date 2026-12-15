@@ -14,6 +14,7 @@ import { ActiveScenarioChip } from '../header/ActiveScenarioChip';
 import { DataReviewNav } from '../header/DataReviewNav';
 import { MasterDataNav } from '../header/MasterDataNav';
 import { MasterDataHeaderFilters } from '../header/MasterDataHeaderFilters';
+import { SnapshotBanner } from './SnapshotBanner';
 import { useMasterDataNavStore } from '../../pages/masterData/sections';
 import { Uom, ProductLevelNum, TimeGrain, ActivityKind } from '../../types';
 import { CustomerViewOption, useViewStore } from '../../store/viewStore';
@@ -210,7 +211,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
     <header className="sticky top-0 z-30 w-full shadow-sm">
       {/* 1. Header bar */}
       <div className="w-full bg-primary-700 px-3 min-[1500px]:px-6 py-2.5 min-h-[56px]">
-        <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-2 min-[1500px]:gap-4">
+        <div className="max-w-[1600px] mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 min-[1500px]:gap-4">
           {/* 1. Left: Unilever logo + Role badge */}
           <div className="flex items-center gap-2 min-[1500px]:gap-4 shrink-0">
             <img
@@ -224,7 +225,7 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
           {selects_desktop}
 
           {/* Right side: Readiness chip, cycle status chip, calendar icon, compare popover, and actions */}
-          <div className="flex items-center gap-1.5 min-[1500px]:gap-2.5 shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-1.5 min-[1500px]:gap-2.5 min-w-0 sm:shrink-0 ml-auto">
             {isMasterData && (
               <>
                 <div className="hidden md:flex items-center">
@@ -383,6 +384,9 @@ export const StickyHeader: React.FC<StickyHeaderProps> = ({
           </div>
         </div>
       )}
+
+      {/* 3. Snapshot read-only banner (when viewing a historical snapshot) */}
+      {!isSectionedPage && !isLeadership && <SnapshotBanner />}
     </header>
   );
 };

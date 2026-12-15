@@ -1,15 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Eye, ChevronDown, Check } from 'lucide-react';
+import { Eye, ChevronDown, Check, Lock } from 'lucide-react';
 import { useScenarios } from '../../hooks/useScenarios';
 import { useScenarioStore } from '../../store/scenarioStore';
 import { useViewStore } from '../../store/viewStore';
+import { getSnapshotById } from '@shared/snapshots';
+import { labels } from '../../constants/labels';
+import { Tooltip } from '../common/Tooltip';
 
 export const ActiveScenarioChip: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { scenarios } = useScenarios();
   const { activeScenario, isBaselineOnly, customMixIds, setActiveScenario, setBaselineOnly, reviewContext } = useScenarioStore();
-  const { activityMode, compare, highlightChanges, setHighlightChanges } = useViewStore();
+  const { activityMode, compare, highlightChanges, setHighlightChanges, snapshotId } = useViewStore();
+  const activeSnapshot = snapshotId ? getSnapshotById(snapshotId) : undefined;
+  const isSnapshotReadOnly = Boolean(activeSnapshot?.frozen);
   const isActivityActive = activityMode !== 'none';
   const isCompareActive = compare.on && Boolean(compare.b);
 
@@ -41,6 +46,27 @@ export const ActiveScenarioChip: React.FC = () => {
   const switchDisabled = isCompareActive || !hasChangeContext;
   const chipTooltip =
     'Choose which scenario layers on top of Baseline (system forecast + committed plan).';
+
+  if (isSnapshotReadOnly && activeSnapshot) {
+    const lockedLabel = labels.snapshot.viewingLockedLabel(activeSnapshot.label);
+    const lockedTooltip = labels.snapshot.viewingLockedTooltip(activeSnapshot.label);
+    return (
+      <div className="relative flex items-center shrink-0">
+        <Tooltip content={lockedTooltip}>
+          <div
+            role="status"
+            aria-label={lockedLabel}
+            className="h-8 min-[1500px]:h-9 px-2 sm:px-2.5 flex items-center gap-1 sm:gap-1.5 rounded-full border border-white/30 bg-white/15 text-white/95 shadow-sm max-w-[108px] sm:max-w-[210px] min-[1500px]:max-w-[260px] cursor-not-allowed select-none"
+          >
+            <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="text-[11px] min-[1500px]:text-xs font-medium truncate">
+              {lockedLabel}
+            </span>
+          </div>
+        </Tooltip>
+      </div>
+    );
+  }
 
   if (reviewContext) {
     return (
