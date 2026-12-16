@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import JavaScriptObfuscator from 'javascript-obfuscator';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const demoPkgDir = path.join(rootDir, 'demo-package');
@@ -12,6 +14,32 @@ const run = (cmd, args, cwd = rootDir) => {
   execFileSync(cmd, args, { cwd, stdio: 'inherit' });
 };
 
+// Conservative settings: real obstruction (renamed identifiers, encoded
+// strings) without control-flow flattening or dead-code injection, which are
+// the transforms most likely to break a large bundle (echarts/recharts on
+// the frontend, express/jsonwebtoken on the backend) or blow up build time.
+const obfuscate = (code) =>
+  JavaScriptObfuscator.obfuscate(code, {
+    compact: true,
+    identifierNamesGenerator: 'hexadecimal',
+    renameGlobals: false,
+    controlFlowFlattening: false,
+    deadCodeInjection: false,
+    stringArray: true,
+    stringArrayEncoding: ['base64'],
+    stringArrayThreshold: 0.75,
+    selfDefending: false,
+    disableConsoleOutput: false,
+    numbersToExpressions: false,
+    simplify: true,
+  }).getObfuscatedCode();
+
+const obfuscateFile = (filePath) => {
+  const before = fs.readFileSync(filePath, 'utf-8');
+  const after = obfuscate(before);
+  fs.writeFileSync(filePath, after);
+};
+
 run('npm', ['run', 'build:frontend']);
 run('npm', ['run', 'bundle:backend']);
 
@@ -19,15 +47,30 @@ const stageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sop-demo-zip-'));
 const appDir = path.join(stageRoot, 'SOP-Wireframe-Demo');
 
 try {
-  fs.mkdirSync(path.join(appDir, 'backend', 'dist', 'data'), { recursive: true });
+  fs.mkdirSync(path.join(appDir, 'backend', 'dist'), { recursive: true });
   fs.cpSync(path.join(rootDir, 'frontend', 'dist'), path.join(appDir, 'frontend', 'dist'), { recursive: true });
   fs.copyFileSync(path.join(rootDir, 'backend', 'dist', 'index.js'), path.join(appDir, 'backend', 'dist', 'index.js'));
-  fs.copyFileSync(
-    path.join(rootDir, 'backend', 'dist', 'data', 'masterData.json'),
-    path.join(appDir, 'backend', 'dist', 'data', 'masterData.json'),
-  );
   fs.copyFileSync(path.join(demoPkgDir, 'launch.js'), path.join(appDir, 'launch.js'));
   fs.copyFileSync(path.join(demoPkgDir, 'Start Demo.bat'), path.join(appDir, 'Start Demo.bat'));
+
+  // ── Harden: obfuscate the backend bundle and the frontend's own app
+  // chunk (not the third-party library chunks, which are large and whose
+  // obfuscation buys little while adding real risk of breakage). ──────────
+  console.log('Obfuscating backend bundle...');
+  obfuscateFile(path.join(appDir, 'backend', 'dist', 'index.js'));
+
+  const assetsDir = path.join(appDir, 'frontend', 'dist', 'assets');
+  const appChunks = fs.readdirSync(assetsDir).filter((f) => /^index-[^.]+\.js$/.test(f));
+  for (const chunk of appChunks) {
+    console.log(`Obfuscating frontend chunk ${chunk}...`);
+    obfuscateFile(path.join(assetsDir, chunk));
+  }
+
+  // ── Harden: replace the source-hardcoded JWT fallback with a secret
+  // generated fresh for this package, picked up by dotenv at launch so the
+  // same secret isn't baked into every build. ────────────────────────────
+  const jwtSecret = crypto.randomBytes(32).toString('hex');
+  fs.writeFileSync(path.join(appDir, '.env'), `JWT_SECRET=${jwtSecret}\n`);
 
   if (fs.existsSync(zipPath)) {
     try {
