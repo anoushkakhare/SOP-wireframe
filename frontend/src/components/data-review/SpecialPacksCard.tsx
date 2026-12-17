@@ -439,39 +439,41 @@ export const SpecialPacksCard: React.FC<SpecialPacksCardProps> = ({
           </div>
           )}
 
-          {/* Reviewed tick bar - feeds sign-off checklist */}
-          <div className="flex items-center justify-between p-3.5 bg-amber-50/50 border border-amber-200 rounded-lg">
-            <div className="text-xs text-amber-900">
-              <span className="font-bold">Manual Review Status:</span>{' '}
-              {isComboPacksChecked
-                ? 'Special packs and combo bundles marked as reviewed for this cycle.'
-                : 'Requires planner verification before readiness sign-off.'}
+          {/* Reviewed tick bar - feeds sign-off checklist (Data Review only) */}
+          {!standalone && (
+            <div className="flex items-center justify-between p-3.5 bg-amber-50/50 border border-amber-200 rounded-lg">
+              <div className="text-xs text-amber-900">
+                <span className="font-bold">Manual Review Status:</span>{' '}
+                {isComboPacksChecked
+                  ? 'Special packs and combo bundles marked as reviewed for this cycle.'
+                  : 'Requires planner verification before readiness sign-off.'}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  updateReadiness({ comboPacksReviewed: !isComboPacksChecked })
+                }
+                disabled={isUpdateReadinessPending}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  isComboPacksChecked
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200'
+                    : 'bg-primary-700 text-white border-primary-800 hover:bg-primary-800'
+                }`}
+              >
+                {isComboPacksChecked ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>✓ Marked Reviewed</span>
+                  </>
+                ) : (
+                  <>
+                    <Square className="w-3.5 h-3.5" />
+                    <span>Mark Combo Packs as Reviewed</span>
+                  </>
+                )}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                updateReadiness({ comboPacksReviewed: !isComboPacksChecked })
-              }
-              disabled={isUpdateReadinessPending}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer flex items-center gap-1.5 ${
-                isComboPacksChecked
-                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200'
-                  : 'bg-primary-700 text-white border-primary-800 hover:bg-primary-800'
-              }`}
-            >
-              {isComboPacksChecked ? (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>✓ Marked Reviewed</span>
-                </>
-              ) : (
-                <>
-                  <Square className="w-3.5 h-3.5" />
-                  <span>Mark Combo Packs as Reviewed</span>
-                </>
-              )}
-            </button>
-          </div>
+          )}
         </div>
       )}
 
